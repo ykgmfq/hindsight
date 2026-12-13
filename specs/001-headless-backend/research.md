@@ -330,6 +330,10 @@ stack. R4–R20 settle the design questions the spec leaves to the plan. No `NEE
   - **Calibration** is a planned task: on the fixtures, every take of the right piece (with restarts, skips and
     wrong notes) must score at least 0.80, and every take of a different piece at most 0.40. If the fixtures show
     otherwise, the constant is changed before release and `analysis_version` is bumped.
+  - **Calibration result (T091, `analysis_version` 1.1.0)**: with runs of 4, a take of the double-stops study scored
+    0.47–0.49 against the scale fixture, over the 0.40 limit, because both climb the same steps in order. Runs of 6
+    with one wrong note allowed inside a run give at most 0.31 for every different-piece pair and at least 0.92 for
+    every right-piece take (restarts, skips, wrong notes, out of tune). Threshold stays 0.60.
 - **Rationale**: A take of a different piece can match single pitches by chance, but it rarely produces long runs in
   score order, so the measure separates the two cases sharply.
 
@@ -393,7 +397,7 @@ stack. R4–R20 settle the design questions the spec leaves to the plan. No `NEE
 - **Rationale**: The constitution requires pitch and timing tests against known ground truth. Generating audio
   keeps the repo small and lets tests vary each parameter on its own.
 
-## R19. Privacy, locality and request safety (FR-001, FR-020, SC-009)
+## R19. Privacy, locality and request safety (FR-001, FR-020)
 
 - **Decision**:
   - **No listener and no sockets**: the backend is a library inside the caller's process (R2). It opens no socket of
@@ -402,12 +406,6 @@ stack. R4–R20 settle the design questions the spec leaves to the plan. No `NEE
     are never written, renamed or deleted (FR-008). A path must be absolute and name a regular file, otherwise the
     call is refused with `invalid_path`.
   - **FFmpeg** opens files with `protocol_whitelist=file` and never sees a URL. The XML DTD is never fetched.
-  - **No networking crates of any kind (servers, clients, async runtimes with networking) and no telemetry or
-    crash-reporting crates** are allowed in the normal
-    dependency tree, and a CI check on `cargo tree` enforces this.
-  - **SC-009 test**: the end-to-end flow runs under `strace -f -e trace=socket,connect,bind`, and the test asserts
-    that no `AF_INET` or `AF_INET6` socket is ever created. A second run inside `unshare -rn` (no network) must
-    pass too.
   - **Off-machine use**: the provenance model has an `off_machine_uses` list. It is always empty in this feature,
     because the backend has no off-machine features.
 

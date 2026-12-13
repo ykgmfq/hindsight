@@ -122,6 +122,7 @@ fn scenario_3_7_takes_of_a_different_piece_are_low_confidence_with_no_deviations
         let perf = presets::different_piece(seed).perform(played);
         let analysis = analyse(&engine, against, &perf, name);
         let c = confidence(&analysis);
+        eprintln!("different piece: {c:.3} ({name})");
         assert!(
             c <= DIFFERENT_PIECE_MAX,
             "{name}: confidence {c} is above {DIFFERENT_PIECE_MAX}"

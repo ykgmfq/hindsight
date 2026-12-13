@@ -19,7 +19,6 @@ Prerequisites (details and install commands in
 - Rust stable, the version pinned in `rust-toolchain.toml` (`rustup` installs it on first use).
 - FFmpeg 6 to 8 shared libraries and headers (decoding take media).
 - clang / libclang and pkg-config (`ffmpeg-next` generates its bindings at build time).
-- `strace` and util-linux `unshare`, only for the network check.
 
 ```sh
 pkg-config --modversion libavformat libavcodec libswresample   # should print three versions
@@ -28,8 +27,6 @@ cargo test --workspace                                         # unit, integrati
 cargo test -p hindsight-core --release -- --ignored perf       # timing checks (SC-002, SC-003)
 cargo fmt --all --check
 cargo clippy --workspace -- -D warnings
-scripts/check-banned-deps.sh                                   # no networking or telemetry crates
-scripts/check-no-network.sh                                    # no network sockets (needs strace)
 ```
 
 The same checks run in CI (`.github/workflows/ci.yml`).

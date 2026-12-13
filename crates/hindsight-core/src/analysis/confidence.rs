@@ -1,11 +1,19 @@
 //! Alignment confidence and its threshold (research R15, FR-011a).
 //!
 //! Confidence is the share of voiced performed duration covered by *anchored* matches. An
-//! anchored match is a correct-pitch match inside a run of at least 4 consecutive score-order
+//! anchored match is a correct-pitch match inside a run of at least 6 consecutive score-order
 //! correct matches. Chord, grace, ornament and harmonic events that a note was absorbed by do
-//! not break a run, and neither do wildcard events skipped between two matches; a wrong pitch,
-//! an extra note, a skipped measurable note or a jump does. A take of a different piece can
-//! match single pitches by chance, but it rarely produces long runs in score order.
+//! not break a run, and neither do wildcard events skipped between two matches. A single wrong
+//! pitch at the expected event also does not break it, but is not covered itself and does not
+//! count towards the length; two in a row, an extra note, a skipped measurable note or a jump
+//! do break it. A take of a different piece can match single pitches by chance, but it rarely
+//! produces long runs in score order.
+//!
+//! Calibration (task T091, R15): with a minimum run of 4, a take of Double Stops Study scored
+//! 0.47 to 0.49 against the G-major scale, because both climb the same D-major and G-major
+//! steps in order. A minimum run of 6 brings that to 0.31, and bridging one wrong note keeps
+//! right-piece takes with restarts, skips and wrong notes at 0.92 or more. Both limits of R15
+//! (at least 0.80, at most 0.40) hold on the fixtures with a margin.
 
 use super::align::{Alignment, Assignment, ScoreEvent};
 use super::segment::Segment;
@@ -14,7 +22,7 @@ use crate::types::{AlignmentInfo, MatchStatus, Reason};
 /// Below this confidence the outcome is `low_confidence`.
 pub(crate) const THRESHOLD: f64 = 0.60;
 /// Consecutive correct matches that make a run anchored.
-const MIN_ANCHOR_RUN: usize = 4;
+const MIN_ANCHOR_RUN: usize = 6;
 
 /// True when `next` follows `prev` in score order inside one run: no measurable event is
 /// stepped over.
@@ -22,25 +30,38 @@ fn follows(prev: usize, next: usize, events: &[ScoreEvent]) -> bool {
     next > prev && (prev + 1..next).all(|k| events.get(k).is_some_and(ScoreEvent::is_wildcard))
 }
 
+/// How a note takes part in a chain.
+#[derive(Clone, Copy, PartialEq)]
+enum Part {
+    /// A correct match: counts towards the run length and is covered when the chain anchors.
+    Correct,
+    /// Absorbed by a wildcard event: covered, but does not count towards the length.
+    Absorbed,
+    /// A wrong pitch at the expected event: bridges the chain, is never covered.
+    Wrong,
+}
+
 /// Per performed note, whether it lies in an anchored run.
 pub(crate) fn anchored(events: &[ScoreEvent], a: &Alignment) -> Vec<bool> {
     let n = a.assignments.len();
     let mut anchored = vec![false; n];
-    // The current chain: its members (correct matches, and notes absorbed by wildcard events,
-    // which belong to it without counting towards its length) and the last event and run.
-    let mut members: Vec<(usize, bool)> = Vec::new();
+    // The current chain: its members and the last event and run.
+    let mut members: Vec<(usize, Part)> = Vec::new();
     let mut last: Option<(usize, usize)> = None; // (event, run)
 
-    let close = |members: &mut Vec<(usize, bool)>, anchored: &mut Vec<bool>| {
-        if members.iter().filter(|m| m.1).count() >= MIN_ANCHOR_RUN {
-            for &(m, _) in members.iter() {
-                anchored[m] = true;
+    let close = |members: &mut Vec<(usize, Part)>, anchored: &mut Vec<bool>| {
+        if members.iter().filter(|m| m.1 == Part::Correct).count() >= MIN_ANCHOR_RUN {
+            for &(m, part) in members.iter() {
+                anchored[m] = part != Part::Wrong;
             }
         }
         members.clear();
     };
 
     for (j, assignment) in a.assignments.iter().enumerate() {
+        let continues = |event: usize, run: usize| {
+            last.is_some_and(|(le, lr)| lr == run && follows(le, event, events))
+        };
         match *assignment {
             Assignment::Matched {
                 event,
@@ -48,16 +69,25 @@ pub(crate) fn anchored(events: &[ScoreEvent], a: &Alignment) -> Vec<bool> {
                 run,
                 ..
             } => {
-                if !last.is_some_and(|(le, lr)| lr == run && follows(le, event, events)) {
+                if !continues(event, run) {
                     close(&mut members, &mut anchored);
                 }
-                members.push((j, true));
+                members.push((j, Part::Correct));
                 last = Some((event, run));
             }
-            Assignment::Absorbed { event, run }
-                if last.is_some_and(|(le, lr)| lr == run && follows(le, event, events)) =>
-            {
-                members.push((j, false));
+            // One wrong pitch between two stretches of the score does not break the chain.
+            // Two in a row do, and so does a wrong pitch that opens a chain.
+            Assignment::Matched {
+                event,
+                status: MatchStatus::WrongPitch,
+                run,
+                ..
+            } if continues(event, run) && members.last().is_some_and(|m| m.1 != Part::Wrong) => {
+                members.push((j, Part::Wrong));
+                last = Some((event, run));
+            }
+            Assignment::Absorbed { event, run } if continues(event, run) => {
+                members.push((j, Part::Absorbed));
                 last = Some((event, run));
             }
             _ => {
@@ -214,6 +244,31 @@ mod tests {
         let notes = play(&ev, &order, 0.0);
         let a = align(&notes, &ev, 0.0);
         assert!(confidence(&notes, &ev, &a) > 0.99);
+    }
+
+    #[test]
+    fn one_wrong_note_bridges_a_run_but_two_do_not() {
+        let ev = events(40, &[]);
+        let order: Vec<usize> = (0..40).collect();
+        // Wrong notes at 3 and 20: the 3 notes before the first one still anchor.
+        let mut notes = play(&ev, &order, 0.0);
+        for k in [3, 20] {
+            notes[k].cents += 200.0;
+        }
+        let a = align(&notes, &ev, 0.0);
+        let anchored = anchored(&ev, &a);
+        assert!(anchored[0] && anchored[2] && anchored[4] && anchored[21]);
+        assert!(
+            !anchored[3] && !anchored[20],
+            "a wrong note is never covered"
+        );
+        // Two wrong notes in a row split the chain: 3 notes before and 3 after are too short.
+        let mut notes = play(&ev, &(0..9).collect::<Vec<_>>(), 0.0);
+        for k in [3, 4] {
+            notes[k].cents += 200.0;
+        }
+        let a = align(&notes, &ev, 0.0);
+        assert_eq!(confidence(&notes, &ev, &a), 0.0);
     }
 
     #[test]

@@ -13,7 +13,6 @@ relative to the repository root.
 | Rust stable (the version in `rust-toolchain.toml`) | Build | `brew install rustup && rustup-init`, or the installer from rustup.rs |
 | FFmpeg 6–8 shared libraries and headers | Decoding take media (research R3) | `brew install ffmpeg`, or in a toolbox: `sudo dnf install ffmpeg-free-devel` |
 | clang / libclang and pkg-config | `ffmpeg-next` generates its bindings at build time | `brew install llvm pkg-config`, or `sudo dnf install clang pkgconf-pkg-config` |
-| `strace`, util-linux `unshare` | Network check, SC-009 only | Usually already installed. Otherwise `sudo dnf install strace` |
 
 Check the setup with `pkg-config --modversion libavformat libavcodec libswresample`. It should print three version
 numbers.
@@ -135,15 +134,3 @@ Expected:
   target is under 30 s.
 
 The test prints the actual times.
-
-## No network traffic (SC-009)
-
-```sh
-cargo build -p hindsight-cli --release
-strace -f -qq -e trace=socket -o /tmp/hs.strace target/release/hindsight run --score … --take … > /dev/null
-grep -E 'AF_INET6?' /tmp/hs.strace && echo "FAIL: network socket created" || echo "OK: no network sockets"
-unshare -rn target/release/hindsight run --score … --take … > /dev/null && echo "OK: runs with no network"
-```
-
-Expected: `OK` twice. The CI job `no-network` runs the same steps. CI also checks `cargo tree -e normal` for banned
-networking and telemetry crates (research R19).

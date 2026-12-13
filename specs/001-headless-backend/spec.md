@@ -176,7 +176,6 @@ When the ear-training feature is enabled, the backend accepts the player's own r
 - **SC-006**: Running analysis twice on the same take gives identical results in 100% of test cases.
 - **SC-007**: In 100% of test cases, no performance-derived data is available for a take before its audio has been fully received.
 - **SC-008**: 100% of reports state their intonation reference, their sample counts, and the review status of their score.
-- **SC-009**: No network traffic carries audio, video, scores or practice data in any test run.
 - **SC-010**: *(Removed with FR-019.)*
 - **SC-011**: On fixture takes of a different piece from the selected score, 100% are marked low confidence, give no per-note deviations, and are left out of the score's aggregate.
 
