@@ -21,6 +21,11 @@ Hindsight's engine, with no user interface of its own. It runs on the player's m
 - Q: How is take audio sent? → A: As one complete file only; receiving the whole file completes the take (no streaming)
 - Q: Which intonation reference does the backend use? → A: One fixed reference, melodic intonation, named in every report
 - Q: How are string and position determined for grouping? → A: Only from the score's markings; unmarked notes are excluded from string/position groupings
+- Q: What pitch are intonation deviations measured against? → A: The take's own tuning: estimate the overall offset from A4 = 440 Hz, report it once, and measure per-note deviations after removing it
+- Q: How are double stops and chords handled? → A: Analyse single notes only; notes that sound together are skipped, do not break alignment, and the report counts them
+- Q: What counts as a section for tempo drift and rhythm grouping? → A: The score's own markings only (rehearsal marks, double barlines, section titles); a score with none is one section
+- Q: What happens when a take aligns to the score with low confidence? → A: Below a fixed threshold the take is marked low confidence, gets no per-note deviations, and is left out of the score's aggregate (which counts the excluded takes)
+- Q: Which file formats are accepted for take audio? → A: Any common audio or video format a general multimedia decoding library can read; for video files only the audio track is used
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -47,7 +52,7 @@ A client sends the backend the audio of a take for a given score. The backend st
 
 **Why this priority**: Takes are the raw material for everything else. The silence rule (constitution Principle I) is the reason the product exists, so the backend must not make live feedback possible.
 
-**Independent Test**: Submit a recorded audio file as a take and check that it is stored intact and listed. Check that no interface of the backend returns performance-derived data before the take's audio has been fully received and stored.
+**Independent Test**: Submit a recorded audio file and a video file as takes and check that each is stored intact and listed, and that only the video's audio track is analysed. Check that no interface of the backend returns performance-derived data before the take's audio has been fully received and stored.
 
 **Acceptance Scenarios**:
 
@@ -85,7 +90,7 @@ For an analysed take, and aggregated across takes, the backend produces a report
 
 **Acceptance Scenarios**:
 
-1. **Given** an analysed take, **When** a report is requested, **Then** it contains per-note cents deviation, per-note onset deviation relative to the player's own tempo, and the name of the intonation reference used.
+1. **Given** an analysed take, **When** a report is requested, **Then** it contains the take's overall tuning offset from A4 = 440 Hz, per-note cents deviation relative to that tuning, per-note onset deviation relative to the player's own tempo, and the name of the intonation reference used.
 2. **Given** several analysed takes of the same score, **When** an aggregate report is requested for that score, **Then** deviations are grouped by pitch, string, position, section and subdivision, each with n.
 3. **Given** a report built from an unreviewed score, **When** it is returned, **Then** it states visibly that the score is unreviewed.
 4. **Given** a take that drifts in tempo, **When** the rhythm report is built, **Then** drift per section is reported, and the drift is not counted as note-by-note error.
@@ -112,11 +117,14 @@ When the ear-training feature is enabled, the backend accepts the player's own r
 ### Edge Cases
 
 - A take is empty, silent, or far too short to analyse: the backend reports "not analysable" with the reason, and keeps the take.
-- Audio is in a format the backend cannot read: the backend rejects it and says so.
+- A file is in a format the backend cannot decode: the backend rejects it and says so.
+- A video file has no audio track: the backend rejects it and says there is no audio to analyse.
+- A file has several audio tracks: the backend uses the file's default audio track and says which track it used.
 - A score is imported twice, or one with the same name but changed content: the user is told, and nothing is silently overwritten.
-- The player plays a different piece from the one selected: the backend reports low alignment confidence and does not produce misleading deviations.
-- A take is far out of tune (e.g. a tuning more than a semitone off): the backend reports that and still aligns.
+- The player plays a different piece from the one selected, or alignment otherwise falls below the fixed confidence threshold: the take is kept and marked low confidence, its report gives no per-note deviations, and it is left out of the score's aggregate report.
+- A take is far out of tune (e.g. a tuning more than a semitone off): the backend reports the overall tuning offset, still aligns, and measures per-note deviations after removing that offset.
 - A score's review status changes after reports were made: earlier reports keep the status they were made with, and new ones use the new status.
+- A score contains double stops or chords: the take is still analysed; those notes are skipped, the single notes around them stay aligned, and the report gives the count of skipped notes.
 - Aggregates over very few takes: the sample counts show the low confidence, and no strong claim is made.
 
 ## Requirements *(mandatory)*
@@ -131,27 +139,28 @@ When the ear-training feature is enabled, the backend accepts the player's own r
 - **FR-006**: The backend MUST flag a score whose measures do not add up to the time signature on import, and MUST NOT analyse takes against it.
 - **FR-007**: The backend MUST unfold repeats and endings from the score structure and MUST NOT depend on their having been recognised correctly by conversion.
 - **FR-008**: The backend MUST NOT modify or overwrite the user's original PDF or MusicXML files.
-- **FR-009**: The backend MUST store takes as audio linked to a score, and MUST keep them unchanged.
-- **FR-010**: A take is complete when its whole audio file has been received; the backend accepts take audio only as a single complete file, not as a live stream. Until a take is complete, the backend MUST NOT return any information derived from the performance (pitch, timing, position, correctness), nor accept analysis requests on it.
-- **FR-011**: The backend MUST analyse completed takes: detect pitch and onsets, and align to the unfolded score, tolerating repeats, restarts, skipped passages and wrong notes without discarding the take.
+- **FR-009**: The backend MUST store takes linked to a score, and MUST keep the submitted file unchanged. It MUST accept any common audio format (lossless or lossy) and any common video format; for a video file only its audio track is analysed, and the picture is ignored.
+- **FR-010**: A take is complete when its whole file has been received; the backend accepts a take only as a single complete audio or video file, not as a live stream. Until a take is complete, the backend MUST NOT return any information derived from the performance (pitch, timing, position, correctness), nor accept analysis requests on it.
+- **FR-011**: The backend MUST analyse completed takes: detect pitch and onsets, and align to the unfolded score, tolerating repeats, restarts, skipped passages and wrong notes without discarding the take. Analysis covers single notes only: notes that sound together (double stops, chords) are left out of pitch and onset measurement, MUST NOT break alignment of the surrounding notes, and every report states how many such notes were left out.
+- **FR-011a**: Analysis MUST produce an overall alignment confidence for each take. Below a fixed threshold, the take MUST be marked low confidence and its report MUST give no per-note deviations, only the low-confidence status and the reason.
 - **FR-012**: Analysis MUST be deterministic for identical inputs, and MUST be re-runnable on any stored take.
-- **FR-013**: The backend MUST produce intonation deviations in cents against one fixed context-aware reference, melodic intonation, never plain equal temperament alone, and MUST name that reference in every report. The reference is not client-selectable in this feature.
-- **FR-014**: The backend MUST produce rhythm deviations relative to the player's own overall tempo, and report tempo drift by section.
-- **FR-015**: The backend MUST aggregate deviations across the takes of one score (not across different scores) by pitch, string, position, section and subdivision, and MUST report the sample count (n) for each figure. String and position come only from the score's own markings (such as string or fingering indications); notes without such markings are still included in the pitch, section and subdivision groupings but are left out of the string and position groupings, and the report says how many notes were left out.
+- **FR-013**: The backend MUST produce intonation deviations in cents against one fixed context-aware reference, melodic intonation, never plain equal temperament alone, and MUST name that reference in every report. The reference is not client-selectable in this feature. Deviations MUST be measured relative to the take's own overall tuning: the backend estimates the take's tuning offset in cents from A4 = 440 Hz, reports it once per take, and removes it before computing per-note deviations, so a uniformly flat or sharp tuning is not counted as note-by-note error.
+- **FR-014**: The backend MUST produce rhythm deviations relative to the player's own overall tempo, and report tempo drift by section. Sections come only from the score's own markings (rehearsal marks, double barlines, section titles); a score with none is treated as a single section covering the whole piece.
+- **FR-015**: The backend MUST aggregate deviations across the takes of one score (not across different scores) by pitch, string, position, section and subdivision, and MUST report the sample count (n) for each figure. Takes whose alignment confidence is below the fixed threshold MUST be left out of the aggregate, and the aggregate MUST state how many takes were left out for that reason. String and position come only from the score's own markings (such as string or fingering indications); notes without such markings are still included in the pitch, section and subdivision groupings but are left out of the string and position groupings, and the report says how many notes were left out.
 - **FR-016**: The backend MUST phrase notable findings as concrete patterns (for example "C#4 averages -18 cents, n=34, mostly on the A string after a shift").
 - **FR-017**: Any report derived from an `unreviewed` score MUST state so visibly.
 - **FR-018**: Where ear training is enabled, the backend MUST withhold a take's report until the player's own rating (poor, average or above average) is stored, then return both.
 - **FR-019**: *(Removed: durable storage across restarts is out of scope for this feature. Data lives only while the backend runs; no deletion operations are specified.)*
-- **FR-020**: The backend MUST NOT send audio, scores, or practice data to any off-machine service, and MUST NOT emit telemetry. Any off-machine use needs explicit per-use opt-in recorded in the score's provenance.
-- **FR-021**: The backend MUST return clear, specific errors for unreadable audio, invalid scores, unknown identifiers, and requests made in the wrong state.
+- **FR-020**: The backend MUST NOT send audio, video, scores, or practice data to any off-machine service, and MUST NOT emit telemetry. Any off-machine use needs explicit per-use opt-in recorded in the score's provenance.
+- **FR-021**: The backend MUST return clear, specific errors for undecodable files, files without an audio track, invalid scores, unknown identifiers, and requests made in the wrong state.
 - **FR-022**: Long-running analysis MUST report progress and completion state to the client without blocking other requests, and MUST be queryable after the client disconnects, while the backend keeps running.
 
 ### Key Entities
 
-- **Score**: A piece of music. Has structure (measures, notes, repeats and endings, unfolded order), provenance, review status and a consistency flag.
-- **Take**: One recording of a score. Has audio, a state (receiving, complete, analysed; a take becomes complete once its whole file is received), and a link to its score.
-- **Analysis**: The result of processing one take against one score. Holds the matched notes (with measured pitch and onset), unmatched or wrong notes, alignment confidence, and the version of the analysis that made it.
-- **Report**: A presentation of one analysis or an aggregate over several. Holds deviations, the named reference, sample counts, findings, and the score's review status at the time.
+- **Score**: A piece of music. Has structure (measures, notes, repeats and endings, unfolded order, sections), provenance, review status and a consistency flag.
+- **Take**: One recording of a score. Has the submitted audio or video file (only its audio is analysed), a state (receiving, complete, analysed; a take becomes complete once its whole file is received), and a link to its score.
+- **Analysis**: The result of processing one take against one score. Holds the matched notes (with measured pitch and onset), unmatched or wrong notes, the count of notes skipped because they sound together, alignment confidence, and the version of the analysis that made it.
+- **Report**: A presentation of one analysis or an aggregate over several. Holds deviations, the named reference, the take's overall tuning offset from A4 = 440 Hz, sample counts, findings, and the score's review status at the time.
 - **Self-Rating**: The player's own assessment of a take, given before seeing its report. One of poor, average or above average.
 - **Aggregate Statistics**: Deviations summed over the takes of one score, grouped by pitch, string, position, section and subdivision.
 
@@ -163,22 +172,24 @@ When the ear-training feature is enabled, the backend accepts the player's own r
 - **SC-002**: A valid score imports and is ready for use in under 5 seconds.
 - **SC-003**: A completed take of up to 5 minutes is analysed in no more than the take's own length on a typical laptop.
 - **SC-004**: On fixture takes with known ground truth, at least 95% of correctly played notes are matched to the right score note, including takes with restarts and skipped passages.
-- **SC-005**: Pitch deviations on fixture takes fall within 5 cents of ground truth, and onset deviations within 20 ms.
+- **SC-005**: Pitch deviations on fixture takes fall within 5 cents of ground truth, and onset deviations within 20 ms. On fixture takes recorded with a known uniform tuning offset, the reported offset falls within 3 cents of ground truth and per-note deviations still meet the 5-cent tolerance.
 - **SC-006**: Running analysis twice on the same take gives identical results in 100% of test cases.
 - **SC-007**: In 100% of test cases, no performance-derived data is available for a take before its audio has been fully received.
 - **SC-008**: 100% of reports state their intonation reference, their sample counts, and the review status of their score.
-- **SC-009**: No network traffic carries audio, scores or practice data in any test run.
+- **SC-009**: No network traffic carries audio, video, scores or practice data in any test run.
 - **SC-010**: *(Removed with FR-019.)*
+- **SC-011**: On fixture takes of a different piece from the selected score, 100% are marked low confidence, give no per-note deviations, and are left out of the score's aggregate.
 
 ## Assumptions
 
 - A single player uses the backend on their own machine, so no accounts or sign-in are needed. The backend is reachable only from that machine.
 - The front end (score display, recording controls, report screens) is a separate, later feature. This feature covers the engine and its contract only.
-- Audio capture from a microphone happens in the client; the client records the whole take, then sends it as one audio file. The backend does not accept a live stream.
+- Audio capture from a microphone happens in the client; the client records the whole take, then sends it as one audio or video file. The backend does not accept a live stream.
 - The instrument is the cello. Pitch range, string and position assignments are built for it.
 - Score input is MusicXML. PDF scores are converted ahead of time by a separate tool and read from sidecar files.
 - The stack in the constitution (Python, pYIN or CREPE, SQLite) is for the plan to decide; this spec does not fix it.
 - Reports from older analyses are kept while the backend runs, and are marked with the analysis version that made them.
 - Durable storage (data surviving a restart) and deletion are out of scope here and left to a later feature. Requirements that say "stored" mean held for the life of the running backend.
+- Decoding of take files is handed to a general multimedia library rather than written for each format; the plan picks the library. Takes in lossy formats are accepted even though they may slightly reduce timing and pitch accuracy.
 - Ear training is a setting that is off by default.
 - Typical laptop means a recent consumer machine without a dedicated GPU.
