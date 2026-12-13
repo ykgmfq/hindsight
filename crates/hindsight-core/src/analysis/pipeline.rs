@@ -1,7 +1,7 @@
 //! The analysis pipeline (research R6 to R9, R15, R16, R20) and the job that runs it on the
 //! worker thread.
 //!
-//! [`run`] is a pure function of its inputs (the stored media, the score model, the constants of
+//! `run` is a pure function of its inputs (the stored media, the score model, the constants of
 //! [`ANALYSIS_VERSION`] and the FFmpeg build): single-threaded, f64 math, no randomness, no ids.
 //! It reports progress and checks for cancellation at stage boundaries only.
 //!

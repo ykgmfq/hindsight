@@ -2,22 +2,78 @@
 //!
 //! The Hindsight engine: score import, take storage, offline analysis and reports. It is a plain
 //! Rust library with no user interface, no sockets and no async runtime. A GUI embeds it in the
-//! same process, and `hindsight-cli` is a thin command-line layer over it.
+//! same process, and `hindsight-cli` is a thin command-line layer over it. The signatures in
+//! this crate are the contract in `specs/001-headless-backend/contracts/engine-api.md`, and
+//! `tests/api_snapshot.rs` fails if the two drift apart.
+//!
+//! ## Workflow
+//!
+//! 1. [`Engine::new`] creates an engine, with its own worker thread and private work directory.
+//! 2. [`Engine::import_score`] reads a MusicXML or MXL score (and its OMR sidecar, if any).
+//! 3. [`Engine::create_take`] makes an empty take, and [`Engine::attach_media`] hands over a
+//!    finished recording. Only then is the take `complete`.
+//! 4. [`Engine::start_analysis`] queues a job. Poll [`Engine::analysis`] for its state.
+//! 5. [`Engine::take_report`] and [`Engine::aggregate_report`] build reports from the finished
+//!    analyses. [`Engine::report`] returns any earlier report unchanged.
+//!
+//! ```no_run
+//! use hindsight_core::{Engine, EngineConfig, ImportScore, DeclaredProvenance};
+//! use std::path::PathBuf;
+//!
+//! # fn main() -> hindsight_core::Result<()> {
+//! let engine = Engine::new(EngineConfig::default())?;
+//! let score = engine.import_score(ImportScore {
+//!     path: PathBuf::from("/music/suite.musicxml"),
+//!     sidecar_path: None,
+//!     detect_sidecar: true,
+//!     provenance: Some(DeclaredProvenance::HandAuthored),
+//!     review_status: None,
+//!     part_id: None,
+//! })?;
+//! let take = engine.create_take(&score.id, None)?;
+//! engine.attach_media(&take.id, "/music/take1.wav".as_ref())?;
+//! let analysis = engine.start_analysis(&take.id)?;
+//! // ... poll `engine.analysis(&analysis.id)` until it has succeeded, then:
+//! let report = engine.take_report(&take.id)?;
+//! # let _ = report;
+//! # Ok(())
+//! # }
+//! ```
 //!
 //! ## Threading (FR-022)
 //!
 //! [`Engine`] is cheap to clone and `Send + Sync`. Every method takes `&self` and may be called
-//! from any thread at the same time. [`Engine::import_score`] and [`Engine::attach_media`] read
-//! files and *block*; they hold no engine-wide lock while working, so a GUI calls them off its UI
-//! thread. All other methods return within milliseconds, whatever jobs are running.
-//! [`Engine::start_analysis`] only queues a job: the job belongs to the engine, so ending the
-//! calling thread or dropping values does not cancel it.
+//! from any thread at the same time.
+//!
+//! - **Blocking**: [`Engine::import_score`] (reads and parses a file) and [`Engine::attach_media`]
+//!   (copies and probes a file). They hold no engine-wide lock while working, so a GUI calls them
+//!   off its UI thread.
+//! - **Non-blocking**: every other method returns within milliseconds, whatever jobs are running.
+//!   [`Engine::start_analysis`] only queues a job: the job belongs to the engine, so ending the
+//!   calling thread or dropping values does not cancel it, and its state and progress stay
+//!   visible through [`Engine::analysis`] until the engine shuts down.
+//!
+//! There is no global state: several engines in one process are independent.
 //!
 //! ## The silence rule (Principle I)
 //!
-//! Media is accepted only as a finished file. There is no streaming input, callback, event or
-//! observer. Until a take is complete every call that could expose pitch, timing, position or
-//! correctness returns [`ErrorKind::TakeNotComplete`], and `Take::media` is `None`.
+//! - Media is accepted only as a finished file. There is no streaming input, callback, event or
+//!   observer anywhere in the API.
+//! - Until a take is complete, every call that could expose pitch, timing, position or
+//!   correctness (such as [`Engine::start_analysis`] and [`Engine::take_report`]) returns
+//!   [`ErrorKind::TakeNotComplete`], and `Take::media` is `None`. This holds while
+//!   [`Engine::attach_media`] is still running on another thread.
+//! - `Analysis::progress` holds only a stage name and a fraction, never performance data.
+//!
+//! ## Errors and stability
+//!
+//! Every fallible method returns [`Result`], whose [`Error`] carries a stable [`ErrorKind`], a
+//! specific message and a JSON `detail`. After [`Engine::shutdown`] every method returns
+//! [`ErrorKind::Internal`]. The crate follows semver: within 1.x changes are additive only
+//! (see [`API_VERSION`]). Results are versioned separately, by `analysis_version` and the
+//! reference `{id, version}` in [`SystemInfo`].
+
+#![warn(missing_docs)]
 
 pub mod analysis;
 pub mod error;
