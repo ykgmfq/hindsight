@@ -1,12 +1,24 @@
 <!--
 Sync Impact Report (temporary; remove before commit)
-- Version change: 1.0.0 → 1.1.0 (MINOR: new principle, expanded guidance)
-- Modified principles: V (adds opt-in rule for off-machine services; title unchanged)
-- Added sections: Principle VI (Scores Carry Provenance and Review Status); Technical
-  Constraints bullets on score conversion and sidecar files
+- Version change: 1.1.0 → 1.2.0 (MINOR: materially expanded guidance; no principle removed or
+  redefined)
+- Modified principles: none (Principle V is unchanged; the new architecture rules sit in
+  Technical Constraints and apply its "simplest design" rule)
+- Modified sections: Technical Constraints. The "proposed stack" (Python backend,
+  librosa/pYIN with CREPE, SQLite, local web app, OpenSheetMusicDisplay) is replaced by binding
+  rules, each stated as what is required: a compiled-language codebase, a single full-stack
+  process, and in-process communication between components. No stack is named any more:
+  language, libraries and storage are per-plan choices within these rules. Score conversion
+  (PDF/OMR, Audiveris) is declared out of scope: the user provides MusicXML files and, for
+  converted scores, the sidecar.
+- Added sections: none
 - Removed sections: none
+- Templates: .specify/templates/plan-template.md, spec-template.md and tasks-template.md use
+  generic constitution gates and need no change ✅
+- Dependent feature docs: specs/001-headless-backend/plan.md records "a compiled language instead
+  of Python" and "no local web app" as deviations. Both are now compliant, so its Constitution Check and
+  Complexity Tracking should be refreshed ⚠ pending
 - Deferred items: none
-- Note: .venv was absent, so the template resolver ran with system python3.
 -->
 # Hindsight Constitution
 
@@ -61,13 +73,26 @@ statistics the product exists to produce.
 
 ## Technical Constraints
 
-- Proposed stack: local web app, OpenSheetMusicDisplay for score display, Python backend
-  (librosa/pYIN, with CREPE as an alternative), SQLite for takes and statistics. Deviations from
-  this stack MUST be recorded in the relevant plan.
-- Score input is MusicXML. PDF scores are converted ahead of time with Audiveris (run as a
-  separate, external tool) and stored as sidecar files next to the PDF: `<name>.mxl` plus
-  `<name>.omr.json` holding provenance and review status. The app reads sidecars; it MUST NOT
-  modify or overwrite the user's PDFs.
+- **Compiled codebase**: all application code, including the engine, the GUI and any CLI, MUST
+  be written in a compiled language and ship as native executables. Each plan chooses the
+  language within this rule and records its choice. The rule covers shipped code only, so build
+  scripts, Spec Kit scripts and fixture-generation commands may use any tooling.
+  Rationale: one toolchain, native performance for audio analysis, and a single binary that is
+  easy to trust and maintain.
+- **Single full-stack process**: the application MUST run as one process that holds the engine
+  (score import, take storage, analysis, reports) and the GUI together. Every executable (the
+  GUI application, and any CLI) MUST embed the engine library and run its whole workflow
+  within its own process.
+- **In-process communication**: Hindsight's components MUST communicate through direct calls on
+  the engine's library API.
+  Rationale: with one local user and one process, direct calls are the simplest design that
+  works (Principle V).
+- **User-provided scores**: the user MUST provide every score as a MusicXML file (`.musicxml`
+  or `.mxl`). Converting scores from other formats, such as PDF through optical music
+  recognition, is outside Hindsight's scope and is done by the user beforehand, with tools of
+  their choice. For a converted score, the user provides a sidecar `<name>.omr.json` next to
+  `<name>.mxl`, holding its provenance (tool and version) and review status. The app opens the
+  user's files read-only.
 - Repeats and endings MUST be unfolded from the score structure for alignment, not assumed to
   be correctly recognized by OMR.
 - Pitch and timing algorithms MUST have automated tests using synthetic or fixture audio with
@@ -90,4 +115,4 @@ or section or materially expanding guidance, PATCH for clarifications. Plans and
 verify compliance with the principles, and any violation MUST be justified in writing in the plan
 or rejected. Compliance is reviewed at each plan and before each merge.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-13 | **Last Amended**: 2026-12-13
+**Version**: 1.2.0 | **Ratified**: 2026-12-13 | **Last Amended**: 2026-12-13
