@@ -38,8 +38,7 @@ pub(crate) fn derive(measures: &[Measure], marks: &[MeasureMarks]) -> Vec<Sectio
     let n = measures.len();
     // (start index, label if any, source)
     let mut starts: Vec<(usize, Option<String>, SectionSource)> = Vec::new();
-    for i in 0..n {
-        let m = &marks[i];
+    for (i, m) in marks.iter().enumerate().take(n) {
         if let Some(r) = &m.rehearsal {
             starts.push((i, Some(r.clone()), SectionSource::RehearsalMark));
         } else if let Some(t) = &m.title {

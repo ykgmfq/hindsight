@@ -275,6 +275,7 @@ mod tests {
 
     /// Onsets for `beats` when the tempo rises linearly in beats from `q0` by `speedup`
     /// (10 % means the last beat is 10 % faster than the first), starting at `t0`.
+    #[allow(clippy::too_many_arguments)]
     fn drifting(
         run: usize,
         section: &str,

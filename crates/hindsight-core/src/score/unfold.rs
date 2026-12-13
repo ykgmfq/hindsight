@@ -19,17 +19,17 @@ fn brackets(measures: &[Measure]) -> Vec<Bracket> {
     let mut out = Vec::new();
     let mut open: Option<(usize, Vec<u32>)> = None;
     for (i, m) in measures.iter().enumerate() {
-        if let Some(e) = m.barline_left.as_ref().and_then(|b| b.ending.as_ref()) {
-            if e.kind == EndingType::Start {
-                if let Some((s, nums)) = open.take() {
-                    out.push(Bracket {
-                        start: s,
-                        end: i - 1,
-                        numbers: nums,
-                    });
-                }
-                open = Some((i, e.numbers.clone()));
+        if let Some(e) = m.barline_left.as_ref().and_then(|b| b.ending.as_ref())
+            && e.kind == EndingType::Start
+        {
+            if let Some((s, nums)) = open.take() {
+                out.push(Bracket {
+                    start: s,
+                    end: i - 1,
+                    numbers: nums,
+                });
             }
+            open = Some((i, e.numbers.clone()));
         }
         if let Some(e) = m.barline_right.as_ref().and_then(|b| b.ending.as_ref()) {
             match e.kind {
@@ -110,15 +110,15 @@ pub(crate) fn playing_order(measures: &[Measure]) -> Result<Vec<usize>, String> 
             return Err("the repeat and jump structure never ends".to_string());
         }
         let m = &measures[i];
-        if !by_jump && !ignoring {
-            if m.barline_left
+        if !by_jump
+            && !ignoring
+            && m.barline_left
                 .as_ref()
                 .and_then(|b| b.repeat)
                 .is_some_and(|r| r.direction == RepeatDirection::Forward)
-            {
-                repeat_start = i;
-                pass = 1;
-            }
+        {
+            repeat_start = i;
+            pass = 1;
         }
         by_jump = false;
         if let Some(&k) = bracket_at.get(&i) {
@@ -172,20 +172,19 @@ pub(crate) fn playing_order(measures: &[Measure]) -> Result<Vec<usize>, String> 
             continue;
         }
 
-        if !ignoring {
-            if let Some(rep) = m.barline_right.as_ref().and_then(|b| b.repeat) {
-                if rep.direction == RepeatDirection::Backward {
-                    let times = rep.times.unwrap_or(2).max(1);
-                    if pass < times {
-                        pass += 1;
-                        i = repeat_start;
-                        by_jump = true;
-                        continue;
-                    }
-                    pass = 1;
-                    repeat_start = i + 1;
-                }
+        if !ignoring
+            && let Some(rep) = m.barline_right.as_ref().and_then(|b| b.repeat)
+            && rep.direction == RepeatDirection::Backward
+        {
+            let times = rep.times.unwrap_or(2).max(1);
+            if pass < times {
+                pass += 1;
+                i = repeat_start;
+                by_jump = true;
+                continue;
             }
+            pass = 1;
+            repeat_start = i + 1;
         }
         i += 1;
     }
@@ -205,15 +204,14 @@ fn measure_templates(notes: &[&ScoreNote]) -> Vec<Template> {
     sorted.sort_by_key(|n| (n.offset.0, n.kind != NoteKind::Grace));
     let mut out: Vec<Template> = Vec::new();
     for n in sorted {
-        if n.kind == NoteKind::Simultaneous {
-            if let Some(t) = out
+        if n.kind == NoteKind::Simultaneous
+            && let Some(t) = out
                 .iter_mut()
                 .rev()
                 .find(|t| t.simultaneous && t.offset == n.offset.0)
-            {
-                t.note_ids.push(n.id.clone());
-                continue;
-            }
+        {
+            t.note_ids.push(n.id.clone());
+            continue;
         }
         out.push(Template {
             offset: n.offset.0,

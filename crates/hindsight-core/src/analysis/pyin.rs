@@ -25,6 +25,7 @@ const WIN: usize = 1024;
 /// Lowest tracked frequency.
 pub(crate) const FMIN: f64 = 50.0;
 /// Highest tracked frequency.
+#[cfg(test)]
 pub(crate) const FMAX: f64 = 1800.0;
 /// Shortest and longest lag in samples.
 const MIN_LAG: usize = 12; // floor(22050 / 1800)

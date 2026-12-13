@@ -692,15 +692,16 @@ impl<'f> PartParser<'f> {
             c.is_element() && c.tag_name().name() == "tie" && c.attribute("type") == Some("start")
         });
         let written_key = (voice.clone(), Pitch::spell(step, alter, octave));
-        if tie_stop && !is_grace {
-            if let Some(&ni) = self.ties.get(&written_key) {
-                let note = &mut self.notes[ni];
-                note.duration = Rational(note.duration.0 + dur);
-                if !tie_start {
-                    self.ties.remove(&written_key);
-                }
-                return Ok(());
+        if tie_stop
+            && !is_grace
+            && let Some(&ni) = self.ties.get(&written_key)
+        {
+            let note = &mut self.notes[ni];
+            note.duration = Rational(note.duration.0 + dur);
+            if !tie_start {
+                self.ties.remove(&written_key);
             }
+            return Ok(());
         }
 
         // Markings
@@ -728,10 +729,9 @@ impl<'f> PartParser<'f> {
                             .text()
                             .and_then(|t| t.trim().parse::<u8>().ok())
                             .filter(|f| *f <= 4)
+                            && fingering != Some(Fingering::Thumb)
                         {
-                            if fingering != Some(Fingering::Thumb) {
-                                fingering = Some(Fingering::Finger(f));
-                            }
+                            fingering = Some(Fingering::Finger(f));
                         }
                     }
                     "thumb-position" => fingering = Some(Fingering::Thumb),
