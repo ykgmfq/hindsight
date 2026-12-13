@@ -12,6 +12,16 @@
 
 Hindsight's engine, with no user interface of its own. It runs on the player's machine and holds everything the product does apart from showing it: importing scores, storing recorded takes, analysing takes after they end, and producing intonation and rhythm reports. A separate front end (score display, recording controls, report views) or a script can use it later. This feature delivers the backend alone and defines the contract any such client relies on.
 
+## Clarifications
+
+### Session 2026-12-13
+
+- Q: Which takes does an aggregate report cover? → A: Takes of one score only (for now; cross-score aggregation is out of scope for this feature)
+- Q: Can a client delete stored scores or takes? → A: Persistence is out of scope for now, so no storage lifecycle (including deletion) is specified; the current score is the unit of work
+- Q: How is take audio sent? → A: As one complete file only; receiving the whole file completes the take (no streaming)
+- Q: Which intonation reference does the backend use? → A: One fixed reference, melodic intonation, named in every report
+- Q: How are string and position determined for grouping? → A: Only from the score's markings; unmarked notes are excluded from string/position groupings
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Import a score and see its status (Priority: P1)
@@ -37,13 +47,13 @@ A client sends the backend the audio of a take for a given score. The backend st
 
 **Why this priority**: Takes are the raw material for everything else. The silence rule (constitution Principle I) is the reason the product exists, so the backend must not make live feedback possible.
 
-**Independent Test**: Submit a recorded audio file as a take and check that it is stored intact and listed. Check that no interface of the backend returns performance-derived data before the take has been marked complete.
+**Independent Test**: Submit a recorded audio file as a take and check that it is stored intact and listed. Check that no interface of the backend returns performance-derived data before the take's audio has been fully received and stored.
 
 **Acceptance Scenarios**:
 
 1. **Given** an imported score, **When** a client submits take audio for it, **Then** the take is stored, linked to the score, and retrievable unchanged.
-2. **Given** a take that is still being received, **When** a client asks for any analysis or position data on it, **Then** the backend refuses and says the take has not ended.
-3. **Given** a take marked complete, **When** a client asks for analysis, **Then** the request is accepted.
+2. **Given** a take whose upload is still in progress or was interrupted, **When** a client asks for any analysis or position data on it, **Then** the backend refuses and says the take is not complete.
+3. **Given** a take whose audio has been fully received, **When** a client asks for analysis, **Then** the request is accepted.
 
 ---
 
@@ -76,7 +86,7 @@ For an analysed take, and aggregated across takes, the backend produces a report
 **Acceptance Scenarios**:
 
 1. **Given** an analysed take, **When** a report is requested, **Then** it contains per-note cents deviation, per-note onset deviation relative to the player's own tempo, and the name of the intonation reference used.
-2. **Given** several analysed takes of the same score, **When** an aggregate report is requested, **Then** deviations are grouped by pitch, string, position, section and subdivision, each with n.
+2. **Given** several analysed takes of the same score, **When** an aggregate report is requested for that score, **Then** deviations are grouped by pitch, string, position, section and subdivision, each with n.
 3. **Given** a report built from an unreviewed score, **When** it is returned, **Then** it states visibly that the score is unreviewed.
 4. **Given** a take that drifts in tempo, **When** the rhythm report is built, **Then** drift per section is reported, and the drift is not counted as note-by-note error.
 
@@ -106,7 +116,6 @@ When the ear-training feature is enabled, the backend accepts the player's own r
 - A score is imported twice, or one with the same name but changed content: the user is told, and nothing is silently overwritten.
 - The player plays a different piece from the one selected: the backend reports low alignment confidence and does not produce misleading deviations.
 - A take is far out of tune (e.g. a tuning more than a semitone off): the backend reports that and still aligns.
-- The backend is stopped partway through analysis: the take stays intact and analysis can be re-run.
 - A score's review status changes after reports were made: earlier reports keep the status they were made with, and new ones use the new status.
 - Aggregates over very few takes: the sample counts show the low confidence, and no strong claim is made.
 
@@ -123,28 +132,28 @@ When the ear-training feature is enabled, the backend accepts the player's own r
 - **FR-007**: The backend MUST unfold repeats and endings from the score structure and MUST NOT depend on their having been recognised correctly by conversion.
 - **FR-008**: The backend MUST NOT modify or overwrite the user's original PDF or MusicXML files.
 - **FR-009**: The backend MUST store takes as audio linked to a score, and MUST keep them unchanged.
-- **FR-010**: Until a take is marked complete, the backend MUST NOT return any information derived from the performance (pitch, timing, position, correctness), nor accept analysis requests on it.
+- **FR-010**: A take is complete when its whole audio file has been received; the backend accepts take audio only as a single complete file, not as a live stream. Until a take is complete, the backend MUST NOT return any information derived from the performance (pitch, timing, position, correctness), nor accept analysis requests on it.
 - **FR-011**: The backend MUST analyse completed takes: detect pitch and onsets, and align to the unfolded score, tolerating repeats, restarts, skipped passages and wrong notes without discarding the take.
 - **FR-012**: Analysis MUST be deterministic for identical inputs, and MUST be re-runnable on any stored take.
-- **FR-013**: The backend MUST produce intonation deviations in cents against a context-aware (melodic or just) reference, never plain equal temperament alone, and MUST name the reference in every report.
+- **FR-013**: The backend MUST produce intonation deviations in cents against one fixed context-aware reference, melodic intonation, never plain equal temperament alone, and MUST name that reference in every report. The reference is not client-selectable in this feature.
 - **FR-014**: The backend MUST produce rhythm deviations relative to the player's own overall tempo, and report tempo drift by section.
-- **FR-015**: The backend MUST aggregate deviations across takes by pitch, string, position, section and subdivision, and MUST report the sample count (n) for each figure.
+- **FR-015**: The backend MUST aggregate deviations across the takes of one score (not across different scores) by pitch, string, position, section and subdivision, and MUST report the sample count (n) for each figure. String and position come only from the score's own markings (such as string or fingering indications); notes without such markings are still included in the pitch, section and subdivision groupings but are left out of the string and position groupings, and the report says how many notes were left out.
 - **FR-016**: The backend MUST phrase notable findings as concrete patterns (for example "C#4 averages -18 cents, n=34, mostly on the A string after a shift").
 - **FR-017**: Any report derived from an `unreviewed` score MUST state so visibly.
 - **FR-018**: Where ear training is enabled, the backend MUST withhold a take's report until the player's own rating (poor, average or above average) is stored, then return both.
-- **FR-019**: The backend MUST keep scores, takes, analyses and statistics persistently, so they survive a restart.
+- **FR-019**: *(Removed: durable storage across restarts is out of scope for this feature. Data lives only while the backend runs; no deletion operations are specified.)*
 - **FR-020**: The backend MUST NOT send audio, scores, or practice data to any off-machine service, and MUST NOT emit telemetry. Any off-machine use needs explicit per-use opt-in recorded in the score's provenance.
 - **FR-021**: The backend MUST return clear, specific errors for unreadable audio, invalid scores, unknown identifiers, and requests made in the wrong state.
-- **FR-022**: Long-running analysis MUST report progress and completion state to the client without blocking other requests, and MUST be queryable after the client disconnects.
+- **FR-022**: Long-running analysis MUST report progress and completion state to the client without blocking other requests, and MUST be queryable after the client disconnects, while the backend keeps running.
 
 ### Key Entities
 
 - **Score**: A piece of music. Has structure (measures, notes, repeats and endings, unfolded order), provenance, review status and a consistency flag.
-- **Take**: One recording of a score. Has audio, a state (receiving, complete, analysed), and a link to its score.
+- **Take**: One recording of a score. Has audio, a state (receiving, complete, analysed; a take becomes complete once its whole file is received), and a link to its score.
 - **Analysis**: The result of processing one take against one score. Holds the matched notes (with measured pitch and onset), unmatched or wrong notes, alignment confidence, and the version of the analysis that made it.
 - **Report**: A presentation of one analysis or an aggregate over several. Holds deviations, the named reference, sample counts, findings, and the score's review status at the time.
 - **Self-Rating**: The player's own assessment of a take, given before seeing its report. One of poor, average or above average.
-- **Aggregate Statistics**: Deviations summed over takes, grouped by pitch, string, position, section and subdivision.
+- **Aggregate Statistics**: Deviations summed over the takes of one score, grouped by pitch, string, position, section and subdivision.
 
 ## Success Criteria *(mandatory)*
 
@@ -156,19 +165,20 @@ When the ear-training feature is enabled, the backend accepts the player's own r
 - **SC-004**: On fixture takes with known ground truth, at least 95% of correctly played notes are matched to the right score note, including takes with restarts and skipped passages.
 - **SC-005**: Pitch deviations on fixture takes fall within 5 cents of ground truth, and onset deviations within 20 ms.
 - **SC-006**: Running analysis twice on the same take gives identical results in 100% of test cases.
-- **SC-007**: In 100% of test cases, no performance-derived data is available for a take before it is marked complete.
+- **SC-007**: In 100% of test cases, no performance-derived data is available for a take before its audio has been fully received.
 - **SC-008**: 100% of reports state their intonation reference, their sample counts, and the review status of their score.
 - **SC-009**: No network traffic carries audio, scores or practice data in any test run.
-- **SC-010**: After the backend is stopped and restarted, all stored scores, takes, analyses and statistics are still available.
+- **SC-010**: *(Removed with FR-019.)*
 
 ## Assumptions
 
 - A single player uses the backend on their own machine, so no accounts or sign-in are needed. The backend is reachable only from that machine.
 - The front end (score display, recording controls, report screens) is a separate, later feature. This feature covers the engine and its contract only.
-- Audio capture from a microphone happens in the client; the backend receives audio, as a whole or as it arrives, and treats it as a take.
+- Audio capture from a microphone happens in the client; the client records the whole take, then sends it as one audio file. The backend does not accept a live stream.
 - The instrument is the cello. Pitch range, string and position assignments are built for it.
 - Score input is MusicXML. PDF scores are converted ahead of time by a separate tool and read from sidecar files.
 - The stack in the constitution (Python, pYIN or CREPE, SQLite) is for the plan to decide; this spec does not fix it.
-- Reports from older analyses are kept, and are marked with the analysis version that made them.
+- Reports from older analyses are kept while the backend runs, and are marked with the analysis version that made them.
+- Durable storage (data surviving a restart) and deletion are out of scope here and left to a later feature. Requirements that say "stored" mean held for the life of the running backend.
 - Ear training is a setting that is off by default.
 - Typical laptop means a recent consumer machine without a dedicated GPU.
