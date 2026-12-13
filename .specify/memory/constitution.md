@@ -1,50 +1,76 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+Sync Impact Report (temporary; remove before commit)
+- Version change: (unfilled template) → 1.0.0
+- Modified principles: none renamed; all five principle slots filled for the first time
+- Added sections: Core Principles I–V, Technical Constraints, Development Workflow, Governance
+- Removed sections: none
+- Deferred items: none. Ratification date set to the adoption date, 2026-12-13.
+- Note: .venv was absent, so the template resolver ran with system python3.
+-->
+# Hindsight Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Silence While Playing (NON-NEGOTIABLE)
+During a take the application MUST NOT show or sound any real-time feedback about the
+performance: no live cursor following the player, no tuner, no colored notes, no live pitch or
+timing indicators. Capture is audio recording only. Feedback is produced exclusively after a
+take has ended.
+Rationale: real-time feedback undermines play-by-ear skill, which is the reason this product
+exists. Any feature that conflicts with this principle MUST be rejected or redesigned.
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+### II. Offline Analysis, Robust to Real Playing
+Analysis (f0 tracking, onset detection, score alignment) runs on completed takes. Alignment to
+the score MUST tolerate repeats, restarts, skipped passages and wrong notes without discarding
+the take. Analysis stages MUST be deterministic for identical inputs and be re-runnable on stored
+takes when algorithms improve.
+Rationale: practice is messy; a report that fails on the first mistake is useless.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+### III. Context-Aware Musical Reference
+Intonation MUST NOT be judged against plain equal temperament alone. Reports use a
+context-aware reference (melodic / just intonation given the harmonic and melodic context), and
+the reference used MUST be stated in the report. Rhythm deviation MUST be measured after
+factoring out the player's overall tempo.
+Rationale: judging against the wrong reference teaches the player the wrong corrections.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+### IV. Actionable, Aggregated Reports
+Reports MUST go beyond per-note numbers: deviations are aggregated across takes by pitch,
+string, position and (for rhythm) section and subdivision, and report sample counts (n) so
+confidence is visible. Findings SHOULD be phrased as concrete patterns the player can act on.
+An ear-training step (rate yourself first, then compare) MUST precede showing a report where that
+feature is enabled.
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### V. Local-First, Private, Simple
+All recordings, scores and statistics stay on the user's machine; no network upload or telemetry
+of audio or practice data. Prefer the simplest design that works (YAGNI); added dependencies
+and architectural layers MUST be justified in the plan.
+Rationale: practice recordings are personal, and a small local tool is easier to trust and
+maintain.
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+## Technical Constraints
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+- Proposed stack: local web app, OpenSheetMusicDisplay for score display, Python backend
+  (librosa/pYIN, with CREPE as an alternative), SQLite for takes and statistics. Deviations from
+  this stack MUST be recorded in the relevant plan.
+- Score input is MusicXML first; PDF import (via Audiveris) is a later, separate feature.
+- Pitch and timing algorithms MUST have automated tests using synthetic or fixture audio with
+  known ground truth.
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+## Development Workflow
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+- Work follows Spec Kit: specify → plan → tasks → implement, each feature on its own branch.
+- Every spec and plan MUST include a check against Principle I (no live feedback during capture).
+- Changes to analysis or reference logic MUST include tests demonstrating the expected result on
+  fixture takes.
+- Commits are small and focused; commit messages describe the why.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+This constitution supersedes other practices. Amendments are made by editing this file through
+`/speckit-constitution`, with the rationale recorded in the commit message. Versioning follows
+semantic versioning: MAJOR for removing or redefining a principle, MINOR for adding a principle
+or section or materially expanding guidance, PATCH for clarifications. Plans and reviews MUST
+verify compliance with the principles, and any violation MUST be justified in writing in the plan
+or rejected. Compliance is reviewed at each plan and before each merge.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Version**: 1.0.0 | **Ratified**: 2026-12-13 | **Last Amended**: 2026-12-13
