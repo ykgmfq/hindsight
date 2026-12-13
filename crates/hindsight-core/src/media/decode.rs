@@ -1,4 +1,4 @@
-//! Decoding a stored take to mono f32 samples at 22 050 Hz (research R3, R6, R16).
+//! Decoding a stored take to mono f32 samples at 22 050 Hz (ADR 0003/0004/0007).
 //!
 //! Only the audio stream chosen at attach time is demuxed and decoded; video packets are dropped
 //! unread. Downmix and resampling run through swresample with its default settings, so the same

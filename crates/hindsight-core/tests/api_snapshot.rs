@@ -1,4 +1,4 @@
-//! Public-API snapshot (scenario 2.7, research R18).
+//! Public-API snapshot.
 //!
 //! Every `Engine` method in `contracts/engine-api.md` is pinned here by coercing it to a typed
 //! function pointer, so a changed signature stops this file compiling. The names, parameter types

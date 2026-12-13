@@ -1,4 +1,4 @@
-//! US5: self-rating before the report (quickstart scenarios 5.1 to 5.5; research R20).
+//! US5: self-rating before the report (FR-018).
 //!
 //! With ear training on, a take report is refused until the player has rated the take. The rating
 //! can change until the report has first been returned, and is locked after that, so it stays a

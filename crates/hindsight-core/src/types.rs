@@ -13,11 +13,11 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 // ---------------------------------------------------------------------------------------------
-// Identifiers (data-model.md)
+// Identifiers (spec.md)
 // ---------------------------------------------------------------------------------------------
 
 /// The only source of randomness in the crate: identifiers never enter an analysis computation
-/// (research R16).
+/// (ADR 0007).
 fn random_hex() -> String {
     uuid::Uuid::new_v4().simple().to_string()
 }
@@ -30,7 +30,7 @@ macro_rules! id_type {
         pub struct $name(String);
 
         impl $name {
-            // `ReportId::generate` is first used by the report story (T077).
+            // `ReportId::generate` is first used by the report story.
             #[allow(dead_code)]
             pub(crate) fn generate() -> Self {
                 $name(format!(concat!($prefix, "{}"), random_hex()))
@@ -278,7 +278,7 @@ impl Reason {
     }
 }
 
-/// The fixed intonation reference named in every report (research R10).
+/// The fixed intonation reference named in every report (ADR 0006).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Reference {
     /// `melodic-pythagorean-a`.
@@ -338,7 +338,7 @@ pub struct SettingsUpdate {
     pub ear_training_enabled: Option<bool>,
 }
 
-/// Serde helpers that round floats when serialising (research R16), so the canonical JSON that
+/// Serde helpers that round floats when serialising (ADR 0007), so the canonical JSON that
 /// is hashed is stable across platforms.
 pub(crate) mod round {
     use serde::Serializer;

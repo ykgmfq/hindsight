@@ -1,7 +1,7 @@
-//! Offline analysis of completed takes (research R6 to R9, R15, R16).
+//! Offline analysis of completed takes (ADR 0004/0005/0007).
 //!
 //! Everything here is a pure function of its inputs: single-threaded, f64 math, fixed FFT sizes
-//! and no randomness (R16).
+//! and no randomness (ADR 0007).
 
 pub(crate) mod align;
 pub(crate) mod confidence;

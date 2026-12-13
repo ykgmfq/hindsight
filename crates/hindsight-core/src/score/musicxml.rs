@@ -1,4 +1,4 @@
-//! The MusicXML (partwise) parser (research R4).
+//! The MusicXML (partwise) parser (FR-003).
 //!
 //! Reads one part into the score model with exact rational time. `roxmltree` never fetches the
 //! DTD (`allow_dtd` only lets it skip over the DOCTYPE that real MusicXML files carry).
@@ -12,7 +12,7 @@ use num_rational::Ratio;
 use roxmltree::{Document, Node, ParsingOptions};
 use std::collections::{BTreeMap, HashMap};
 
-/// Marks that decide where sections begin (R12).
+/// Marks that decide where sections begin (ADR 0009).
 #[derive(Debug, Clone, Default)]
 pub(crate) struct MeasureMarks {
     pub rehearsal: Option<String>,
@@ -79,7 +79,7 @@ fn apply_transpose(step: Step, alter: i32, octave: i32, t: Transpose) -> Pitch {
     Pitch::new(new_step, new_alter, new_octave)
 }
 
-/// Words that are tempo, expression or navigation text and never a section title (R12).
+/// Words that are tempo, expression or navigation text and never a section title (ADR 0009).
 const KNOWN_TERMS: &[&str] = &[
     "allegro",
     "allegretto",
@@ -572,7 +572,7 @@ impl<'f> PartParser<'f> {
             ts_value.measure_length().0
         };
 
-        // Notes that start at the same offset in the same measure are simultaneous (R4).
+        // Notes that start at the same offset in the same measure are simultaneous (FR-011).
         let mut by_offset: BTreeMap<Q, Vec<usize>> = BTreeMap::new();
         for (i, n) in self.notes.iter().enumerate().skip(first_note) {
             if n.kind != NoteKind::Grace {

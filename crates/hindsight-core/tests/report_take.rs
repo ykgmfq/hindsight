@@ -1,7 +1,7 @@
-//! US4: the take report (quickstart scenarios 4.1 and 4.3; FR-011a, FR-013 to FR-017, SC-008).
+//! US4: the take report (FR-011a, FR-013 to FR-017, SC-008).
 //!
 //! Every expectation comes from the planner's ground truth (`support::performance::Truth`), from
-//! the score model the engine returns, or from the research notes (R10, R14, R20).
+//! the score model the engine returns, or from the reference and findings rules (ADR 0006, ADR 0009, FR-018).
 mod analysis_common;
 mod report_common;
 mod support;

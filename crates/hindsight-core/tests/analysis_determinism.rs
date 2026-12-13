@@ -1,4 +1,4 @@
-//! US3: determinism and re-runs (quickstart scenario 3.6; FR-012, SC-006, research R16).
+//! US3: determinism and re-runs (FR-012, SC-006, ADR 0007).
 //!
 //! The digest covers the outcome and the result and nothing else, and the result is a pure
 //! function of the media bytes, the score model and the versions. With the versions fixed, equal
@@ -47,7 +47,7 @@ fn canonical(v: &serde_json::Value) -> String {
     }
 }
 
-/// SHA-256 of the canonical JSON of the outcome and the result, written again here from R16.
+/// SHA-256 of the canonical JSON of the outcome and the result, written again here from ADR 0007.
 fn expected_digest(a: &Analysis) -> String {
     let value = serde_json::json!({ "outcome": a.outcome, "result": a.result });
     Sha256::digest(canonical(&value).as_bytes())

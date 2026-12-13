@@ -1,4 +1,4 @@
-//! Onset detection (research R7): log-magnitude spectral flux, half-wave rectified, with an
+//! Onset detection (ADR 0004): log-magnitude spectral flux, half-wave rectified, with an
 //! adaptive median threshold and peak picking.
 //!
 //! The flux envelope has one value per analysis frame (hop 256, the same frames as the pitch

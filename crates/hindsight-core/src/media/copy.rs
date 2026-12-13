@@ -1,5 +1,4 @@
-//! Copying a finished media file into the engine's work directory (research R20, "Take media by
-//! path").
+//! Copying a finished media file into the engine's work directory (FR-023).
 //!
 //! The source is opened read-only and streamed into a private copy while it is hashed. The copy
 //! counts only if the whole file was read and the source's size and modification time are the

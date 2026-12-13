@@ -1,4 +1,4 @@
-//! The time-signature consistency check (research R5, FR-006).
+//! The time-signature consistency check (FR-006).
 
 use super::model::{Barline, ConsistencyIssue, IssueKind, Measure};
 use crate::types::Rational;

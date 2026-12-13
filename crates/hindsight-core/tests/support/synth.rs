@@ -1,4 +1,4 @@
-//! Seeded tone synthesiser for the analysis tests (research R18).
+//! Seeded tone synthesiser for the analysis tests.
 //!
 //! This module knows nothing about scores. It renders a list of [`Tone`]s (start time, length,
 //! pitch in cents from A4 = 440 Hz) into mono `f32` samples: harmonic tones with an ADSR envelope and
@@ -19,7 +19,7 @@ use rand_chacha::ChaCha8Rng;
 use std::f64::consts::{PI, TAU};
 use std::path::{Path, PathBuf};
 
-/// Sample rate used unless a spec says otherwise. The engine resamples to 22 050 Hz mono (R3).
+/// Sample rate used unless a spec says otherwise. The engine resamples to 22 050 Hz mono (ADR 0003).
 pub const DEFAULT_SAMPLE_RATE: u32 = 44_100;
 
 /// A4 in hertz.
@@ -279,7 +279,7 @@ pub struct Ramp {
     pub hold: bool,
 }
 
-/// Tempo as a function of beat (research R11), and the seconds it takes to get there.
+/// Tempo as a function of beat (ADR 0009), and the seconds it takes to get there.
 ///
 /// The tempo at a score beat is `base_qpm` times the factor of every [`Ramp`], in quarter notes per
 /// minute. Beats are quarter notes from the start of the (unfolded) piece, so a passage played

@@ -1,4 +1,4 @@
-//! Alignment confidence and its threshold (research R15, FR-011a).
+//! Alignment confidence and its threshold (ADR 0005, FR-011a).
 //!
 //! Confidence is the share of voiced performed duration covered by *anchored* matches. An
 //! anchored match is a correct-pitch match inside a run of at least 6 consecutive score-order
@@ -9,10 +9,10 @@
 //! do break it. A take of a different piece can match single pitches by chance, but it rarely
 //! produces long runs in score order.
 //!
-//! Calibration (task T091, R15): with a minimum run of 4, a take of Double Stops Study scored
+//! Calibration (ADR 0005): with a minimum run of 4, a take of Double Stops Study scored
 //! 0.47 to 0.49 against the G-major scale, because both climb the same D-major and G-major
 //! steps in order. A minimum run of 6 brings that to 0.31, and bridging one wrong note keeps
-//! right-piece takes with restarts, skips and wrong notes at 0.92 or more. Both limits of R15
+//! right-piece takes with restarts, skips and wrong notes at 0.92 or more. Both limits of ADR 0005
 //! (at least 0.80, at most 0.40) hold on the fixtures with a margin.
 
 use super::align::{Alignment, Assignment, ScoreEvent};
@@ -201,7 +201,10 @@ mod tests {
         }
         let c = conf(&ev, &notes);
         assert!((0.6..1.0).contains(&c), "{c}");
-        assert!(c >= 0.8, "R15 calibration needs at least 0.80, got {c}");
+        assert!(
+            c >= 0.8,
+            "ADR 0005 calibration needs at least 0.80, got {c}"
+        );
     }
 
     #[test]

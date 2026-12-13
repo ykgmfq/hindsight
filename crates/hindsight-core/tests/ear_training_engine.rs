@@ -1,4 +1,4 @@
-//! Ear training in the engine (T084): when the rating locks, that locking never changes a stored
+//! Ear training in the engine: when the rating locks, that locking never changes a stored
 //! report, and unrated takes are left out of the aggregate. The scenario tests 5.1 to 5.5 are in
 //! `ear_training.rs`.
 mod support;

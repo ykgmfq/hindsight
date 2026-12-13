@@ -1,4 +1,4 @@
-//! Performance planner for the analysis and report tests (research R18).
+//! Performance planner for the analysis and report tests.
 //!
 //! `plan` takes a public-API [`Score`] (from `Engine::score(&id, Include::ALL)`, so it has the
 //! unfolded events and the notes) and a [`PerformanceSpec`], and produces a [`Performance`]: mono
@@ -6,7 +6,7 @@
 //! the true pitch in cents and the true deviation from the reference.
 //!
 //! The ground truth comes from the spec and from this file only. The reference pitch of a written
-//! note is computed here by [`reference`], an independent implementation of research R10
+//! note is computed here by [`reference`], an independent implementation of ADR 0006
 //! ("melodic-pythagorean-a"); nothing in `src/` is called.
 //!
 //! # Quick start
@@ -39,7 +39,7 @@
 //! # Extending
 //!
 //! Add a field to [`PerformanceSpec`] (and its `Default`), a `with_*` builder, a function in
-//! [`presets`], and use the field in `plan`. The `etude_*` presets (T067) show the pattern: they are
+//! [`presets`], and use the field in `plan`. The `etude_*` presets show the pattern: they are
 //! `clean` takes with `Deviations::per_pitch` entries ("C#4 is about -18 cents").
 
 use super::synth::{self, Ramp, SynthConfig, TempWav, TempoCurve, Tone, Vibrato};
@@ -50,9 +50,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
-// ----- the reference (research R10), implemented independently of src/ ---------------------------
+// ----- the reference (ADR 0006), implemented independently of src/ ---------------------------
 
-/// The intonation reference "melodic-pythagorean-a", version 1 (research R10), written again here so
+/// The intonation reference "melodic-pythagorean-a", version 1 (ADR 0006), written again here so
 /// the expected values never come from the code under test.
 pub mod reference {
     /// Reference name.
@@ -85,7 +85,7 @@ pub mod reference {
         f64::from(midi - 69) * 100.0 + CENTS_PER_FIFTH * f64::from(fifths_from_a(step, alter))
     }
 
-    /// Offset of the reference from equal temperament, in cents (the R10 examples: C# +7.8, F -7.8).
+    /// Offset of the reference from equal temperament, in cents (the ADR 0006 examples: C# +7.8, F -7.8).
     pub fn offset_from_et(step: char, alter: i32) -> f64 {
         CENTS_PER_FIFTH * f64::from(fifths_from_a(step, alter))
     }
@@ -422,7 +422,7 @@ pub struct TruthNote {
     pub scheduled_onset_s: f64,
     /// Length of the tone including its release.
     pub duration_s: f64,
-    /// R10 reference of the written note, in cents from A4.
+    /// ADR 0006 reference of the written note, in cents from A4.
     pub reference_cents: f64,
     /// The sounding centre pitch in cents from A4: `reference + deviation + tuning offset`.
     pub true_cents: f64,
@@ -903,7 +903,7 @@ pub fn plan(score: &Score, spec: &PerformanceSpec) -> Performance {
 pub mod presets {
     use super::*;
 
-    /// A realistic clean take of the whole piece, quickstart scenario 3.1: 96 qpm, per-note random
+    /// A realistic clean take of the whole piece: 96 qpm, per-note random
     /// deviations (sd 2 cents, at most 4), onset jitter (sd 6 ms, at most 15 ms), vibrato of 10
     /// cents at 5.5 Hz on notes of 0.35 s and more, a little noise.
     pub fn clean(seed: u64) -> PerformanceSpec {
@@ -1015,7 +1015,7 @@ pub mod presets {
     // ----- etude_marked.musicxml (User Story 4) --------------------------------------------------
 
     /// Pitch deviations the `etude_*` presets give (written name, cents): C#4 is the one the report
-    /// tests look for (about -18 cents, scenario 4.2). The others are small and distinct.
+    /// tests look for (about -18 cents, User Story 4). The others are small and distinct.
     pub const ETUDE_C_SHARP_4_CENTS: f64 = -18.0;
 
     /// A clean take of `etude_marked.musicxml` where every C#4 (ten of them, eight on the A string

@@ -1,4 +1,4 @@
-//! US3: alignment confidence (quickstart scenario 3.7; SC-011, research R15).
+//! US3: alignment confidence (SC-011, ADR 0005).
 //!
 //! Calibration criteria: every take of the right piece, including restarts, skips and wrong notes,
 //! scores at least 0.80, and every take of a different piece at most 0.40. The threshold is 0.60.

@@ -1,4 +1,4 @@
-//! The analysis worker (research R17): one dedicated thread fed by a FIFO queue, a cancellation
+//! The analysis worker (ADR 0008): one dedicated thread fed by a FIFO queue, a cancellation
 //! flag checked at stage boundaries and a progress sink.
 
 use crate::types::{AnalysisId, Progress, Stage};

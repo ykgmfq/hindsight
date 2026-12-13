@@ -607,7 +607,7 @@ impl Engine {
     /// Set (or, until its report is first returned, change) a take's self-rating (FR-018).
     /// Allowed in any take state, and whether or not ear training is on. The rating is stored in
     /// `Take.rating` with `locked = false`; it locks when the take's report is first returned
-    /// with ear training on (research R20).
+    /// with ear training on (FR-018).
     ///
     /// Errors: [`ErrorKind::NotFound`], [`ErrorKind::InvalidRating`] (the message names the
     /// allowed values) and [`ErrorKind::RatingLocked`].
@@ -645,7 +645,7 @@ impl Engine {
     /// The report of a complete take, built from its latest successful analysis (FR-013).
     ///
     /// If neither that analysis nor the score's review status (nor, with ear training on, the
-    /// rating) has changed since the last call, the existing record is returned (research R20).
+    /// rating) has changed since the last call, the existing record is returned (FR-025).
     /// Otherwise a new report is built and stored; reports are never changed afterwards and each
     /// has its own id, so [`report`](Engine::report) still returns every earlier one. A report
     /// carries the review status the score has *now* (FR-017).

@@ -1,4 +1,4 @@
-//! Continuous pitch refinement (research R6).
+//! Continuous pitch refinement (ADR 0004).
 //!
 //! pYIN quantises its output to 10-cent bins, which alone could use up the 5-cent tolerance. For
 //! each voiced frame the YIN trough nearest the pYIN period is refined by parabolic

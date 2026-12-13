@@ -1,4 +1,4 @@
-//! Derivations from the score's own markings (research R4, R13, R14). Pure functions.
+//! Derivations from the score's own markings (spec.md, Key entities: Score). Pure functions.
 
 use super::model::{ExcludedReason, Fingering, Subdivision, TimeSignature};
 use crate::types::Rational;
@@ -44,7 +44,7 @@ pub(crate) fn position_for_x(x: i32) -> String {
     }
 }
 
-/// Position derived only when both string and fingering are marked (R13).
+/// Position derived only when both string and fingering are marked (spec.md, Key entities: Score).
 pub(crate) fn derive_position(
     string: Option<u8>,
     fingering: Option<Fingering>,
@@ -63,7 +63,7 @@ pub(crate) fn derive_position(
     }
 }
 
-/// Subdivision of the beat of the time signature's denominator (R14).
+/// Subdivision of the beat of the time signature's denominator (ADR 0009).
 pub(crate) fn subdivision(offset: Rational, ts: TimeSignature) -> Subdivision {
     let beat = ts.beat_length().0;
     let within = offset.0 - beat * (offset.0 / beat).floor();
@@ -86,7 +86,7 @@ pub(crate) fn subdivision(offset: Rational, ts: TimeSignature) -> Subdivision {
     }
 }
 
-/// Why a note is aligned but never measured (R4): trills and tremolo, harmonics.
+/// Why a note is aligned but never measured (spec.md, Key entities: Score): trills and tremolo, harmonics.
 pub(crate) fn excluded_reason(ornament: bool, harmonic: bool) -> Option<ExcludedReason> {
     if ornament {
         Some(ExcludedReason::Ornament)

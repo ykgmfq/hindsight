@@ -1,4 +1,4 @@
-//! Alignment of a performance to the unfolded score (research R9).
+//! Alignment of a performance to the unfolded score (ADR 0005).
 //!
 //! A Viterbi pass over (performed note, unfolded score event). From event `i` a performed note
 //! may
@@ -49,7 +49,7 @@ const START_OTHER_COST: f64 = 3.0;
 /// Weight and cap of the second pass's inter-onset cost.
 const TIME_WEIGHT: f64 = 1.5;
 const TIME_CAP: f64 = 0.916_290_731_874_155; // ln 2.5
-/// Beyond this many cents a match is a wrong pitch (research R9).
+/// Beyond this many cents a match is a wrong pitch (ADR 0005).
 pub(crate) const WRONG_PITCH_CENTS: f64 = 50.0;
 
 /// What a score event is for alignment and measurement.

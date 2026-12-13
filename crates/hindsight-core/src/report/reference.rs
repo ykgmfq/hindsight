@@ -1,4 +1,4 @@
-//! The fixed intonation reference `melodic-pythagorean-a`, version 1 (research R10).
+//! The fixed intonation reference `melodic-pythagorean-a`, version 1 (ADR 0006).
 //!
 //! A note's reference is equal temperament plus `1.955 cents x k`, where `k` is the note's
 //! distance in fifths from A on the line of fifths, read from its written spelling. Sharps and

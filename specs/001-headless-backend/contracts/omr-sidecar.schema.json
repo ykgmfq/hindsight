@@ -13,7 +13,7 @@
     "converted_at": { "type": ["string", "null"], "format": "date-time" },
     "review_status": {
       "enum": ["unreviewed", "checked", "corrected", null],
-      "description": "Recorded as provenance.sidecar_review_status. An imported OMR score always starts as unreviewed (FR-004; research R20)."
+      "description": "Recorded as provenance.sidecar_review_status. An imported OMR score always starts as unreviewed (FR-004)."
     },
     "notes": { "type": ["string", "null"] }
   }

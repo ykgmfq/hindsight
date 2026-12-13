@@ -1,9 +1,9 @@
-//! US3: the engine stays responsive while a long analysis runs (quickstart scenario 3.10, FR-022),
+//! US3: the engine stays responsive while a long analysis runs (FR-022),
 //! the job belongs to the engine and not to the thread that started it, and `shutdown` or dropping
-//! the last handle in the middle of a job stops cleanly (research R17).
+//! the last handle in the middle of a job stops cleanly (ADR 0008).
 //!
 //! The take is about two minutes of music, long enough to outlast the calls. The 5-minute timing
-//! case lives in `perf.rs` (T087).
+//! case lives in `perf.rs`.
 mod analysis_common;
 mod support;
 

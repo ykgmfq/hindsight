@@ -1,4 +1,4 @@
-//! The tempo model (research R11, FR-014).
+//! The tempo model (ADR 0009, FR-014).
 //!
 //! Matched notes (correct or wrong pitch) are split into *runs* (contiguous alignment between
 //! jumps) and intersected with *section passes*. Each such group gets a least-squares fit

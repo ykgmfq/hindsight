@@ -1,4 +1,4 @@
-//! Section derivation (research R12): rehearsal marks, bold section titles and double barlines.
+//! Section derivation (ADR 0009): rehearsal marks, bold section titles and double barlines.
 
 use super::model::{Measure, ScoreNote, Section, SectionSource};
 use super::musicxml::MeasureMarks;

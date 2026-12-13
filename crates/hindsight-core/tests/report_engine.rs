@@ -1,4 +1,4 @@
-//! The engine's report methods (T077): readiness, immutability, and returning the existing
+//! The engine's report methods: readiness, immutability, and returning the existing
 //! record when nothing changed. The content of reports is tested by the report suites.
 mod support;
 

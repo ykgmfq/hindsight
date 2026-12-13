@@ -1,4 +1,4 @@
-//! The contract (quickstart scenario 4.7, SC-008): every public result and error type the engine
+//! The contract (SC-008): every public result and error type the engine
 //! produces serialises to a document that validates against `hindsight-types.schema.json`, and
 //! every report names its reference, gives `n` on every group, and shows the score's review
 //! status.

@@ -1,4 +1,4 @@
-//! Timing checks (T087). They are `#[ignore]`d because they are slow and only meaningful with
+//! Timing checks. They are `#[ignore]`d because they are slow and only meaningful with
 //! optimisation. Run them with
 //!
 //! ```sh

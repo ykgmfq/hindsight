@@ -1,4 +1,4 @@
-//! US1: importing scores (quickstart scenarios 1.1, 1.2, 1.3, 1.5), error kinds, review status
+//! US1: importing scores, error kinds, review status
 //! and the read-only guarantee (FR-008).
 mod support;
 

@@ -1,9 +1,9 @@
-//! Probing a stored take file with FFmpeg (research R3, R20).
+//! Probing a stored take file with FFmpeg (ADR 0003, FR-023).
 //!
 //! The probe reads the container's facts only: format, duration, streams and the codec of the
 //! chosen audio stream. It opens the audio decoder to prove the file can be decoded, but it
 //! decodes no packet, because nothing derived from the performance may exist before the take is
-//! complete (data-model.md, "State transitions"). FFmpeg is given the `file` protocol only.
+//! complete (spec.md, Take states). FFmpeg is given the `file` protocol only.
 
 use crate::error::{Error, ErrorKind, Result};
 use crate::types::{AudioTrack, SelectionReason};
@@ -68,7 +68,7 @@ pub(crate) fn probe(stored: &Path, shown: &Path, max_seconds: u32) -> Result<Pro
         ));
     }
 
-    // The default-flagged audio stream, else the first audio stream (R20).
+    // The default-flagged audio stream, else the first audio stream (US2, scenario 5).
     let default = audio.iter().copied().find(|&i| {
         input
             .stream(i)

@@ -1,4 +1,4 @@
-//! US1: note normalisation (research R4, R13, R14) against `special_notes.musicxml`.
+//! US1: note normalisation (FR-011, FR-015) against `special_notes.musicxml`.
 //!
 //! The score is written up a major second (`<transpose>` diatonic 1, chromatic 2): written A2 sounds
 //! as B2. Divisions are 2 in measures 1-3 and 3 in measure 4.

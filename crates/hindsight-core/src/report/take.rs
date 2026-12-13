@@ -1,8 +1,8 @@
-//! The take report (FR-011a, FR-013 to FR-017, T075).
+//! The take report (FR-011a, FR-013 to FR-017).
 //!
 //! [`build`] is a pure function of one finished [`Analysis`], the score's structure and its
 //! current review status. It generates the report id and creation time, nothing else is random.
-//! Returning an existing record when nothing changed is the caller's job (research R20).
+//! Returning an existing record when nothing changed is the caller's job (FR-025).
 
 use super::findings::{self, Scope};
 use super::groups::{self, Sample};

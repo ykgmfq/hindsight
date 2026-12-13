@@ -1,4 +1,4 @@
-//! US2: taking a finished media file (quickstart scenarios 2.1–2.4 and 2.6), error kinds, the
+//! US2: taking a finished media file, error kinds, the
 //! private read-only copy and the guarantee that the user's file is never touched (FR-008).
 mod support;
 

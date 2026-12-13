@@ -1,4 +1,4 @@
-//! Ignored generator for the walkthrough media fixtures (T080). It writes two synthesised takes
+//! Ignored generator for the walkthrough media fixtures. It writes two synthesised takes
 //! of `scale_g_major.musicxml` as WAV files into the directory named by `HINDSIGHT_FIXTURE_OUT`:
 //!
 //! - `scale_g_major.wav`: a clean take of the whole piece;

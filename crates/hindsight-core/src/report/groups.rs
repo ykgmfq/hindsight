@@ -1,4 +1,4 @@
-//! Grouping of per-note deviations (research R14, FR-015).
+//! Grouping of per-note deviations (ADR 0009, FR-015).
 //!
 //! The samples are the [`ReportNote`]s of one take report, or of every included take of an
 //! aggregate. They are grouped by pitch spelling, string, position, section and subdivision.
@@ -272,7 +272,7 @@ fn order(dimension: Dimension, a: &str, b: &str) -> std::cmp::Ordering {
     }
 }
 
-/// Group `samples` (R14). See the module documentation for what is left out.
+/// Group `samples` (ADR 0009). See the module documentation for what is left out.
 pub(crate) fn compute(samples: &[Sample<'_>]) -> Grouped {
     let mut exclusions = GroupingExclusions::default();
     let mut tables: Vec<HashMap<String, Acc>> =

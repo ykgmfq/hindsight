@@ -1,4 +1,4 @@
-//! US3: a take that is tuned away from A4 = 440 Hz (quickstart scenario 3.4; SC-005).
+//! US3: a take that is tuned away from A4 = 440 Hz (SC-005).
 //!
 //! The reported `tuning_offset_cents` must be within 3 cents of the offset the take was made with,
 //! and the per-note deviations, which have the offset removed, must still be within 5 cents of the

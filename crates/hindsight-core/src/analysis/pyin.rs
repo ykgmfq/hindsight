@@ -1,4 +1,4 @@
-//! Probabilistic YIN pitch tracking (Mauch and Dixon 2014), implemented natively (research R6).
+//! Probabilistic YIN pitch tracking (Mauch and Dixon 2014), implemented natively (ADR 0004).
 //!
 //! Settings: FFT frame 2048 samples, hop 256, fmin 50 Hz, fmax 1 800 Hz, 100 thresholds with a
 //! Beta(2, 18) prior, a Boltzmann prior over the rank of the troughs, and an HMM over 10-cent

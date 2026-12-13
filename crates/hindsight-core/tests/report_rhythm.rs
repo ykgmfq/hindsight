@@ -1,4 +1,4 @@
-//! US4: rhythm in the take report (quickstart scenario 4.4; FR-014, research R11).
+//! US4: rhythm in the take report (FR-014, ADR 0009).
 //!
 //! A take that speeds up across one section shows that section's drift, and the per-note onset
 //! deviations stay small: the drift is not counted as note-by-note error.
@@ -142,7 +142,7 @@ fn a_slow_down_is_negative_drift_and_a_steady_take_has_none() {
 
 #[test]
 fn a_steady_take_with_only_jitter_has_no_rhythm_finding() {
-    // Jitter of a few milliseconds is far below the 15 ms a rhythm finding needs (R14), and every
+    // Jitter of a few milliseconds is far below the 15 ms a rhythm finding needs (ADR 0009), and every
     // note still counts in the rhythm figures.
     let (engine, id, score) = etude_engine();
     let (take, _) = etude_take(&engine, &id, &score, 4);

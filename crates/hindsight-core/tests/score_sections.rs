@@ -1,4 +1,4 @@
-//! US1: sections (quickstart scenario 1.6, research R12).
+//! US1: sections (ADR 0009).
 mod support;
 
 use hindsight_core::*;

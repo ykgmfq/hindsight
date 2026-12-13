@@ -7,18 +7,19 @@ undermines play-by-ear skill. Record a take, then get a report.
 
 ## Status
 
-Early development. The headless backend (`specs/001-headless-backend`) is under construction: a
-Rust engine library (`hindsight-core`) and a CLI (`hindsight-cli`). The GUI comes later and will
+Early development. The headless backend ([spec](specs/001-headless-backend/spec.md)) is delivered:
+a Rust engine library (`hindsight-core`) and a CLI (`hindsight-cli`). The GUI comes later and will
 embed the same library in the same process. Everything stays on your machine.
 
 ## Build and test
 
-Prerequisites (details and install commands in
-[quickstart.md](specs/001-headless-backend/quickstart.md#prerequisites)):
+Prerequisites (on Fedora Atomic, install inside a toolbox or with Homebrew):
 
-- Rust stable, the version pinned in `rust-toolchain.toml` (`rustup` installs it on first use).
-- FFmpeg 6 to 8 shared libraries and headers (decoding take media).
-- clang / libclang and pkg-config (`ffmpeg-next` generates its bindings at build time).
+| Need | Why | Install |
+|---|---|---|
+| Rust stable, the version pinned in `rust-toolchain.toml` | Build | `brew install rustup && rustup-init`, or the installer from rustup.rs (`rustup` installs the pinned version on first use) |
+| FFmpeg 6 to 8 shared libraries and headers | Decoding take media ([ADR 0003](docs/adr/0003-ffmpeg-for-media-decoding.md)) | `brew install ffmpeg`, or in a toolbox: `sudo dnf install ffmpeg-free-devel` |
+| clang / libclang and pkg-config | `ffmpeg-next` generates its bindings at build time | `brew install llvm pkg-config`, or `sudo dnf install clang pkgconf-pkg-config` |
 
 ```sh
 pkg-config --modversion libavformat libavcodec libswresample   # should print three versions
@@ -52,6 +53,9 @@ Exit codes: `0` the workflow ran (per-take problems are in the output), `1` a sc
 failure (the output has `error`), `2` a usage error. Scores must be MusicXML (`.musicxml`,
 `.xml` or `.mxl`); for an OMR-converted `.mxl`, put a `<name>.omr.json` sidecar next to it.
 
-Further reading: [quickstart and validation scenarios](specs/001-headless-backend/quickstart.md),
+The small committed media fixtures, and the `ffmpeg` commands that made them, are described in
+`crates/hindsight-core/tests/fixtures/media/README.md`. Synthetic takes are generated during tests.
+
+Further reading: [living spec](specs/001-headless-backend/spec.md),
 [engine API and CLI contract](specs/001-headless-backend/contracts/engine-api.md),
-[plan](specs/001-headless-backend/plan.md), [constitution](.specify/memory/constitution.md).
+[architecture decisions](docs/adr/), [constitution](.specify/memory/constitution.md).

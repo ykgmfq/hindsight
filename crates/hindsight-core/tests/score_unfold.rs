@@ -1,4 +1,4 @@
-//! US1: unfolding repeats, endings and jumps (quickstart scenario 1.4, FR-007).
+//! US1: unfolding repeats, endings and jumps (FR-007).
 mod support;
 
 use hindsight_core::*;

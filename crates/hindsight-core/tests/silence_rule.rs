@@ -1,4 +1,4 @@
-//! US2: the silence rule (Principle I, FR-010, SC-007; quickstart scenario 2.5).
+//! US2: the silence rule (Principle I, FR-010, SC-007).
 //!
 //! Until a take's media is complete, nothing derived from the performance can be had: analysis
 //! and report requests are refused with `take_not_complete`, and the take shows no media.

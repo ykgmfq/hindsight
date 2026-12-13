@@ -1,4 +1,4 @@
-//! The result digest (research R16): the SHA-256 of the canonical JSON of the outcome and the
+//! The result digest (ADR 0007): the SHA-256 of the canonical JSON of the outcome and the
 //! result, so that two runs with identical inputs can be compared by one string (SC-006).
 //!
 //! Canonical means: object keys sorted, no insignificant whitespace, and the floats exactly as

@@ -1,4 +1,4 @@
-//! Unfolding repeats, numbered endings and jumps into the playing order (research R4, R9; FR-007).
+//! Unfolding repeats, numbered endings and jumps into the playing order (FR-007).
 //!
 //! Everything is derived from the score's own structure, never from OMR recognition. When the
 //! structure cannot be resolved the written order is used and the caller adds an
@@ -248,7 +248,7 @@ pub(crate) fn unfold(measures: &[Measure], notes: &[ScoreNote]) -> (Unfolded, Op
             measure_index: mi,
         });
         let section = measures[mi].section_id.as_str();
-        // A new pass starts when the section changes or the music jumps back (R12).
+        // A new pass starts when the section changes or the music jumps back (ADR 0009).
         let entering = match prev {
             None => true,
             Some(p) => measures[p].section_id != measures[mi].section_id || mi <= p,

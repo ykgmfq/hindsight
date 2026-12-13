@@ -1,9 +1,9 @@
-//! Note segmentation (research R7).
+//! Note segmentation (ADR 0004).
 //!
 //! A new note starts at a voicing onset, at a pitch change of more than 50 cents held for at
 //! least 3 frames, or at an onset-envelope peak inside a voiced stretch (which catches re-bowed
 //! repeated pitches). The onset time is traced back to the start of the attack on the fine RMS
-//! envelope. Each segment carries its onset, offset, median pitch (over the stable part, R6) and
+//! envelope. Each segment carries its onset, offset, median pitch (over the stable part, ADR 0004) and
 //! voiced share.
 
 use super::onset::OnsetEnvelope;

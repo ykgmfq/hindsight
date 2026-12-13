@@ -1,4 +1,4 @@
-//! The score model: serialisable types named as in the schema (data-model.md, Score).
+//! The score model: serialisable types named as in the schema (spec.md, Key entities).
 
 use crate::types::{Rational, ReviewStatus, Timestamp};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -428,7 +428,7 @@ impl<'de> Deserialize<'de> for Fingering {
     }
 }
 
-/// Where a note falls within the beat (research R14).
+/// Where a note falls within the beat (ADR 0009).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Subdivision {
     /// On the beat.

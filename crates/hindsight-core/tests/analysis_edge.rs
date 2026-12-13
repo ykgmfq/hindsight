@@ -1,4 +1,4 @@
-//! US3: edge cases (quickstart scenarios 3.8 and 1.2): silent, too short and unpitched takes are
+//! US3: edge cases: silent, too short and unpitched takes are
 //! `not_analysable` and kept; an inconsistent score refuses analysis; the audio of a video
 //! container is analysed through the default-track rule.
 mod analysis_common;

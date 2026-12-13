@@ -1,6 +1,6 @@
-//! Self-test of the test support (T043 to T045): the seeded synthesiser, the performance planner and
+//! Self-test of the test support: the seeded synthesiser, the performance planner and
 //! its ground truth, and the analysis score fixtures. It proves the test tools are right before the
-//! analysis tests rely on them (R18). It does not touch the analysis code.
+//! analysis tests rely on them. It does not touch the analysis code.
 mod support;
 
 use hindsight_core::*;
@@ -222,7 +222,7 @@ fn reference_matches_the_r10_examples() {
     assert!((off('D', -1) + 15.6).abs() < 0.05, "Db");
     assert!((off('F', 0) + 7.8).abs() < 0.05, "F");
     assert!((off('E', 0) - 2.0).abs() < 0.05, "E");
-    // Open strings C2, G2, D3, A3 (R10: -5.9, -3.9, -2.0, 0).
+    // Open strings C2, G2, D3, A3 (ADR 0006: -5.9, -3.9, -2.0, 0).
     assert!((off('C', 0) + 5.9).abs() < 0.05);
     assert!((off('G', 0) + 3.9).abs() < 0.05);
     assert!((off('D', 0) + 2.0).abs() < 0.05);
@@ -519,7 +519,7 @@ fn different_piece_is_planned_from_the_other_score() {
     assert_eq!(perf.truth.notes.len(), 34);
 }
 
-// ----- the fixtures (T045) --------------------------------------------------------------------------------
+// ----- the fixtures --------------------------------------------------------------------------------
 
 #[test]
 fn analysis_score_fixtures_import_cleanly() {

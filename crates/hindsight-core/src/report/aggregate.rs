@@ -1,4 +1,4 @@
-//! The aggregate report over the takes of one score (FR-015, SC-011, T076).
+//! The aggregate report over the takes of one score (FR-015, SC-011).
 //!
 //! [`build`] is a pure function of every take's analyses and the score's review status. Each
 //! take counts once: either it is included with its latest successful `analysed` analysis, or it
@@ -24,7 +24,7 @@ pub(crate) struct TakeInput<'a> {
     pub take_id: &'a TakeId,
     /// All analyses of the take, in the order they were queued (any state).
     pub analyses: &'a [Analysis],
-    /// True when ear training is on and the take has no rating (R20): the take is left out and
+    /// True when ear training is on and the take has no rating (FR-018): the take is left out and
     /// counted under `excluded.unrated`.
     pub unrated: bool,
 }

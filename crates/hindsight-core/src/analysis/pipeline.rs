@@ -1,4 +1,4 @@
-//! The analysis pipeline (research R6 to R9, R15, R16, R20) and the job that runs it on the
+//! The analysis pipeline (ADR 0004, ADR 0005, ADR 0007) and the job that runs it on the
 //! worker thread.
 //!
 //! `run` is a pure function of its inputs (the stored media, the score model, the constants of
@@ -21,14 +21,14 @@ use crate::worker::{JobCtl, JobFn, ProgressSink, Worker};
 use std::path::Path;
 use std::sync::Arc;
 
-/// Version of the analysis algorithms and every constant and threshold they use (research R16).
+/// Version of the analysis algorithms and every constant and threshold they use (ADR 0007).
 pub const ANALYSIS_VERSION: &str = "1.1.0";
 
-/// Audio shorter than this (seconds) is `too_short` (R20).
+/// Audio shorter than this (seconds) is `too_short` (spec.md, Edge cases).
 const MIN_SECONDS: f64 = 1.0;
-/// A peak below this amplitude (-60 dBFS) is `silent` (R20).
+/// A peak below this amplitude (-60 dBFS) is `silent` (spec.md, Edge cases).
 const SILENCE_PEAK: f32 = 0.001;
-/// Fewer pitched notes than this is `no_pitched_notes` (R20).
+/// Fewer pitched notes than this is `no_pitched_notes` (spec.md, Edge cases).
 const MIN_NOTES: usize = 3;
 
 /// What a running pipeline needs from its job: progress and cancellation.

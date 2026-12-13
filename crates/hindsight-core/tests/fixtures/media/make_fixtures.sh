@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates the small committed media fixtures for the take tests (research R18).
+# Regenerates the small committed media fixtures for the take tests.
 # Needs an `ffmpeg` with FLAC, MP3 (libmp3lame), AAC, Opus (libopus), MPEG-4 video and the
 # flac/mp3/mp4/webm/matroska muxers. Run from any directory; files are written next to this script.
 set -euo pipefail
@@ -35,7 +35,7 @@ head -c 2048 tone.m4a > corrupt.m4a
 # Plain text with an audio extension: the probe must refuse it as undecodable (scenario 2.4).
 echo "this is not audio" > not_audio.flac
 
-# The walkthrough takes (task T080): a clean take of scale_g_major.musicxml, and one with a restart
+# The walkthrough takes: a clean take of scale_g_major.musicxml, and one with a restart
 # in bar 9. The WAV sources are synthesised by an ignored test, which writes them into
 # $HINDSIGHT_FIXTURE_OUT (they are not committed; the transcoded files are):
 #   HINDSIGHT_FIXTURE_OUT=/some/dir cargo test -p hindsight-core --test gen_media_sources -- --ignored

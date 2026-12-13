@@ -1,4 +1,4 @@
-//! End-to-end smoke test of the analysis pipeline (T065, T066): a synthetic take of the G major
+//! End-to-end smoke test of the analysis pipeline: a synthetic take of the G major
 //! scale goes through `start_analysis` and is checked against the ground truth. The full
 //! accuracy, tuning, determinism, confidence and edge-case suites live in their own files.
 mod support;

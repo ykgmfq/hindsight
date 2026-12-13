@@ -5,15 +5,14 @@
 This is the contract any client relies on (FR-002): the later in-process GUI, a Rust program, or a script using the
 CLI. The Rust signatures below are normative. The JSON form of every type named here (serde, snake_case) is
 normative in `hindsight-types.schema.json`, under `$defs` with the same name. The rustdoc of `hindsight-core` is the
-reference documentation, and it must agree with this file. A public-API snapshot test enforces that (research R18).
+reference documentation, and it must agree with this file. A public-API snapshot test enforces that.
 
 ## Stability rules
 
 - The crate follows semver. Within 1.x, changes are additive only: new methods, new optional fields, new
   `ErrorKind` variants (the enum is `#[non_exhaustive]`), and new enum values in fields documented as open.
 - Every top-level document the engine or CLI serialises carries `api_version`.
-- `analysis_version` and the reference `{id, version}` version the *results*, separately from the API (research
-  R16).
+- `analysis_version` and the reference `{id, version}` version the *results*, separately from the API (ADR 0007).
 
 ## Construction and lifetime
 

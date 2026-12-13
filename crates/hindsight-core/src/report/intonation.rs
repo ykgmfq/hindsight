@@ -1,4 +1,4 @@
-//! Per-note intonation (research R10, R13, FR-013): the `reference_cents`, `measured_cents` and
+//! Per-note intonation (ADR 0006, FR-013): the `reference_cents`, `measured_cents` and
 //! `deviation_cents` of every matched note, with the tuning offset removed, and the
 //! `after_shift` flag.
 //!

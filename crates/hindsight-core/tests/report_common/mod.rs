@@ -1,9 +1,9 @@
-//! Helpers shared by the US4 and US5 report tests (T068 to T071, T082). A test file declares
+//! Helpers shared by the US4 and US5 report tests. A test file declares
 //! `mod support; mod analysis_common; mod report_common;`.
 //!
 //! The etude fixture is `etude_marked.musicxml` (see `fixtures/scores/README.md`): 82 notes in
 //! three sections, ten of them C#4. Every figure the tests expect comes from the planner's
-//! ground truth, from the score model the engine returns, or from the research notes.
+//! ground truth, from the score model the engine returns, or from the reference and findings rules (ADR 0006, ADR 0009).
 #![allow(dead_code)]
 
 use crate::analysis_common::*;
@@ -19,7 +19,7 @@ pub const ETUDE: &str = "etude_marked.musicxml";
 pub const ETUDE_NOTES: usize = 82;
 /// C#4 notes in the etude.
 pub const ETUDE_C_SHARP_4: usize = 10;
-/// The sentence that ends the C#4 finding (research R14, scenario 4.2).
+/// The sentence that ends the C#4 finding (ADR 0009, User Story 4).
 pub const C_SHARP_FINDING_TAIL: &str = "mostly on the A string after a shift.";
 
 /// An engine with the etude imported as hand-authored (status `unreviewed`).

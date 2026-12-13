@@ -1,4 +1,4 @@
-//! Findings: notable patterns phrased from fixed templates (research R14, FR-016).
+//! Findings: notable patterns phrased from fixed templates (ADR 0009, FR-016).
 //!
 //! A group gets a finding for a figure when
 //!

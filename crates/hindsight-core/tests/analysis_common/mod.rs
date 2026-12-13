@@ -1,4 +1,4 @@
-//! Helpers shared by the US3 analysis tests (T046 to T051). A test file declares
+//! Helpers shared by the US3 analysis tests. A test file declares
 //! `mod support; mod analysis_common;`.
 //!
 //! Every expectation here is computed from the planner's ground truth (`Truth`) and from the

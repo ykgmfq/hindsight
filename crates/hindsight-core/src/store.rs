@@ -1,4 +1,4 @@
-//! The in-memory registry (research R17) and the private work directory.
+//! The in-memory registry (ADR 0008) and the private work directory.
 //!
 //! Every method takes a short-lived lock and never holds it across a file or CPU-heavy call, so
 //! other threads are never blocked behind a long job (FR-022). The registry sits behind the
