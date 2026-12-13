@@ -1,8 +1,7 @@
 //! Intonation and rhythm reports.
 //!
-//! The pure builders behind `Engine::take_report` and `Engine::aggregate_report`:
-//! `take::build` and `aggregate::build` turn finished analyses and the score's review status
-//! into report values. `groups` and `findings` hold the shared statistics (ADR 0009).
+//! The pure builders behind `Engine::take_report` and `Engine::aggregate_report`. `groups` and
+//! `findings` hold the statistics both share (ADR 0009).
 
 pub(crate) mod aggregate;
 pub(crate) mod findings;

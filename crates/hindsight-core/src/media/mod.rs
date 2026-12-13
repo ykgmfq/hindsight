@@ -17,6 +17,7 @@ pub(crate) fn init() {
     });
 }
 
+/// Format a packed FFmpeg version number as `major.minor.micro`.
 fn fmt_version(v: u32) -> String {
     format!("{}.{}.{}", v >> 16, (v >> 8) & 0xff, v & 0xff)
 }

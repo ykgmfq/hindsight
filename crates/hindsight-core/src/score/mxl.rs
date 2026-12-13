@@ -7,10 +7,12 @@ use std::io::{Cursor, Read};
 const MAX_UNCOMPRESSED: u64 = 256 * 1024 * 1024;
 const MAX_CONTAINER: u64 = 1024 * 1024;
 
+/// An `invalid_score` error that names the archive entry.
 fn bad(name: &str, why: impl std::fmt::Display) -> Error {
     Error::new(ErrorKind::InvalidScore, format!("{name}: {why}"))
 }
 
+/// Read the archive entry `name`, failing when it is larger than `limit` bytes.
 fn read_entry(
     zip: &mut zip::ZipArchive<Cursor<&[u8]>>,
     name: &str,
@@ -74,6 +76,7 @@ mod tests {
     use super::*;
     use std::io::Write;
 
+    /// An archive with the given entries.
     fn build(entries: &[(&str, &str)]) -> Vec<u8> {
         let mut buf = Cursor::new(Vec::new());
         {

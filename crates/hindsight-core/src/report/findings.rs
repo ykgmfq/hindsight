@@ -1,17 +1,10 @@
 //! Findings: notable patterns phrased from fixed templates (ADR 0009, FR-016).
 //!
-//! A group gets a finding for a figure when
-//!
-//! - intonation: n >= 8, |mean| >= 8 cents and |mean| > 2 x SE;
-//! - rhythm: n >= 8, |mean| >= 15 ms and |mean| > 2 x SE;
-//! - in an aggregate, the samples also come from at least 2 takes.
-//!
-//! Qualifiers: "mostly on the A string" when at least 60 % of the samples were played on one
-//! string, and "after a shift" when at least 60 % came after a shift. Findings are ordered by
-//! |mean| / SE (largest first), then by dimension, key and kind, so the list is deterministic.
+//! Findings are ordered by |mean| / SE (largest first), then by dimension, key and kind, so the
+//! list is deterministic.
 //!
 //! `low_sample` is true when no group in the report reaches the minimum n (or, for an aggregate,
-//! when fewer than 2 takes contributed), that is, when the report cannot support a strong claim.
+//! when too few takes contributed), that is, when the report cannot support a strong claim.
 
 use super::groups::{Dimension, Facts, GroupDetail, Grouped, string_name};
 use crate::types::{Finding, FindingGroup, FindingKind, FindingThresholds, Unit};
@@ -79,6 +72,7 @@ pub(crate) fn derive(
     }
 }
 
+/// The finding for one group, or `None` when the samples do not support one.
 fn judge(
     d: &GroupDetail,
     kind: FindingKind,
@@ -185,6 +179,7 @@ mod tests {
     use super::*;
     use crate::types::ReportNote;
 
+    /// Derive the findings of `notes`, treating them as one take or as spread over several.
     fn find(notes: &[ReportNote], scope: Scope) -> Found {
         let samples: Vec<Sample<'_>> = notes
             .iter()

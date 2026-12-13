@@ -1,8 +1,7 @@
 //! Decoding a stored take to mono f32 samples at 22 050 Hz (ADR 0003/0004/0007).
 //!
-//! Only the audio stream chosen at attach time is demuxed and decoded; video packets are dropped
-//! unread. Downmix and resampling run through swresample with its default settings, so the same
-//! bytes give the same samples on the same FFmpeg build.
+//! Downmix and resampling run through swresample with its default settings, so the same bytes
+//! give the same samples on the same FFmpeg build.
 
 use crate::error::{Error, ErrorKind, Result};
 use ffmpeg_next::format::{self, Sample};
@@ -36,6 +35,7 @@ pub(crate) fn libavcodec_version() -> String {
     super::decoder_versions().libavcodec
 }
 
+/// An `undecodable_media` error that names the file.
 fn decode_error(path: &Path, why: impl std::fmt::Display) -> Error {
     Error::with_detail(
         ErrorKind::UndecodableMedia,
@@ -51,6 +51,7 @@ struct Converter {
 }
 
 impl Converter {
+    /// Create the resampler for the format of `frame`.
     fn new(frame: &frame::Audio) -> std::result::Result<Converter, ffmpeg_next::Error> {
         let mut layout = frame.channel_layout();
         if layout.is_empty() {
@@ -70,6 +71,7 @@ impl Converter {
         })
     }
 
+    /// True when `frame` has the format this resampler was made for.
     fn matches(&self, frame: &frame::Audio) -> bool {
         let d = self.ctx.input();
         d.format == frame.format() && d.rate == frame.rate() && self.in_rate == frame.rate()
@@ -111,6 +113,7 @@ impl Converter {
     }
 }
 
+/// Append the samples of a converted frame to `out`.
 fn append(converted: &frame::Audio, out: &mut Vec<f32>) {
     if converted.samples() > 0 {
         out.extend_from_slice(&converted.plane::<f32>(0)[..converted.samples()]);
@@ -120,7 +123,7 @@ fn append(converted: &frame::Audio, out: &mut Vec<f32>) {
 /// Decode the audio stream `stream_index` of the stored file at `path`.
 ///
 /// `duration_hint` (the probed duration in seconds) only serves progress and pre-allocation.
-/// `progress` receives a fraction in `[0, 1]` now and then. Errors map to the `decode_error`
+/// `progress` receives a fraction in `[0, 1]`. Errors map to the `decode_error`
 /// reason of the pipeline (`UndecodableMedia` here).
 pub(crate) fn decode(
     path: &Path,
@@ -219,6 +222,7 @@ pub(crate) fn decode(
 mod tests {
     use super::*;
 
+    /// The path of a media fixture.
     fn fixture(name: &str) -> std::path::PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures/media")
@@ -232,6 +236,7 @@ mod tests {
         crossings as f64 / (mid.len() as f64 / f64::from(SAMPLE_RATE))
     }
 
+    /// The root mean square of `x`.
     fn rms(x: &[f32]) -> f64 {
         (x.iter().map(|&v| f64::from(v).powi(2)).sum::<f64>() / x.len() as f64).sqrt()
     }

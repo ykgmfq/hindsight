@@ -1,4 +1,5 @@
-//! The guard every user-supplied path goes through (FR-008, FR-020). It only ever opens files read-only.
+//! The guard every user-supplied path goes through (FR-008, FR-020). It only ever opens files
+//! read-only.
 
 use crate::error::{Error, Result};
 use std::fs::{File, Metadata};

@@ -195,6 +195,7 @@ mod tests {
         score(&notes)
     }
 
+    /// An analysed result whose notes deviate `dev` cents on average, with the given tempo drift.
     fn played(dev: f64, drift: f64) -> AnalysisResult {
         let m = (0..12)
             .map(|i| matched(i, Some(dev + [-1.0, 1.0][i % 2]), Some(2.0), i % 2 == 0))
@@ -205,6 +206,7 @@ mod tests {
         r
     }
 
+    /// A take of `score_id` with one analysis of the given outcome and result.
     fn take_with(
         score_id: &ScoreId,
         outcome: Outcome,
@@ -216,6 +218,7 @@ mod tests {
         (take, vec![a])
     }
 
+    /// The aggregate inputs of the given takes: id, analyses and whether the take is unrated.
     fn inputs<'a>(v: &'a [(TakeId, Vec<Analysis>, bool)]) -> Vec<TakeInput<'a>> {
         v.iter()
             .map(|(t, a, u)| TakeInput {

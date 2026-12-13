@@ -1,9 +1,4 @@
-"""Writes the hand-designed MusicXML test scores in this directory.
-
-Run with:  uv run python gen_scores.py
-The scores are tiny and their expected structure is written out by hand in the tests and in
-../truth/*.json; this script only saves typing XML. It is not part of the shipped code.
-"""
+"""Writes the hand-designed MusicXML test scores in this directory."""
 import os
 import zipfile
 
@@ -326,7 +321,7 @@ def gen_analysis():
         alter = 1 if "#" in name else (-1 if name[1:2] == "b" else 0)
         return step, alter, int(name[-1])
 
-    # divisions = 2 (a quarter is 2). name, duration, type.
+    # Duration in divisions (a quarter is 2) to note type.
     types = {1: "eighth", 2: "quarter", 3: "quarter", 4: "half", 6: "half", 8: "whole"}
 
     def seq(items):
@@ -342,7 +337,6 @@ def gen_analysis():
     def rest_(dur):
         return note("C", 3, dur, typ=types[dur], rest=True, dot=dur in (3, 6))
 
-    # double_stops: D major, 4/4, 12 measures, 10 double-stop events (20 notes) among single notes.
     ds = [
         [("D3", 2), ("E3", 2), ("F#3", 2), ("G3", 2)],
         [("A3", 2), ("B3", 2), ("C#4", 2), ("D4", 2)],
@@ -366,7 +360,7 @@ def gen_analysis():
         ms.append(measure(i + 1, body))
     write("double_stops.musicxml", score("Double Stops Study", [part("P1", ms)], [("P1", "Cello")]))
 
-    # other_piece: E minor, 3/4, 12 measures of leaps and dotted rhythms, C2..A4-ish like the others.
+    # other_piece: leaps and dotted rhythms in the same range as the others.
     op = [
         [("E2", 2), ("B2", 2), ("G3", 2)],
         [("F#3", 3), ("B3", 1), ("A3", 1), ("F#3", 1)],
@@ -390,8 +384,7 @@ def gen_analysis():
         ms.append(measure(i + 1, body))
     write("other_piece.musicxml", score("Wandering Song", [part("P1", ms)], [("P1", "Cello")]))
 
-    # suite_prelude: G major, 4/4, 40 measures of 16 sixteenths (divisions 4) in the style of a
-    # cello-suite prelude: one broken-chord figure per measure over a diatonic progression.
+    # suite_prelude: in the style of a cello-suite prelude, one broken-chord figure per measure.
     g_scale = []
     octave = 2
     for i in range(7 * 3):

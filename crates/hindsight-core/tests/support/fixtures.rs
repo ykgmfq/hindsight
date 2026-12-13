@@ -55,6 +55,7 @@ pub fn wait_for_analysis_timeout(engine: &Engine, id: &AnalysisId, timeout: Dura
     }
 }
 
+/// The parsed types schema.
 fn schema() -> &'static serde_json::Value {
     static SCHEMA: OnceLock<serde_json::Value> = OnceLock::new();
     SCHEMA.get_or_init(|| {
@@ -65,6 +66,7 @@ fn schema() -> &'static serde_json::Value {
     })
 }
 
+/// Compiled validators by definition name.
 fn validators() -> &'static Mutex<HashMap<String, jsonschema::Validator>> {
     static V: OnceLock<Mutex<HashMap<String, jsonschema::Validator>>> = OnceLock::new();
     V.get_or_init(|| Mutex::new(HashMap::new()))

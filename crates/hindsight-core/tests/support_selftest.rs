@@ -9,7 +9,7 @@ use support::performance::{self, Anchor, DoubleStops, PerformanceSpec, Truth, pr
 use support::synth::{self, Adsr, SynthConfig, TempWav, TempoCurve, Tone, Vibrato};
 use support::*;
 
-// ----- helpers ------------------------------------------------------------------------------------
+// ----- helpers -----------------------------------------------------------------------------------
 
 /// Normalised autocorrelation estimate of the fundamental near `expected_hz`, in cents from A4.
 fn measure_cents(x: &[f32], sr: u32, expected_hz: f64) -> f64 {
@@ -40,20 +40,24 @@ fn measure_cents(x: &[f32], sr: u32, expected_hz: f64) -> f64 {
     synth::hz_to_cents(sr / (best as f64 + shift))
 }
 
+/// The root mean square of `x`.
 fn rms(x: &[f32]) -> f64 {
     (x.iter().map(|v| f64::from(*v).powi(2)).sum::<f64>() / x.len().max(1) as f64).sqrt()
 }
 
+/// An engine with the named score imported.
 fn import(name: &str) -> (Engine, Score) {
     let engine = test_engine();
     let score = import_full(&engine, name);
     (engine, score)
 }
 
+/// The unfolded events of a score.
 fn events_of(score: &Score) -> &[UnfoldedEvent] {
     &score.unfolded.as_ref().unwrap().events
 }
 
+/// The first event of a 1-based bar.
 fn first_event_of_bar(score: &Score, bar_1based: usize) -> usize {
     events_of(score)
         .iter()
@@ -62,7 +66,7 @@ fn first_event_of_bar(score: &Score, bar_1based: usize) -> usize {
         .index
 }
 
-// ----- the synthesiser ------------------------------------------------------------------------------
+// ----- the synthesiser ---------------------------------------------------------------------------
 
 #[test]
 fn synth_is_deterministic_for_a_seed_and_noise_depends_on_it() {
@@ -213,7 +217,7 @@ fn tempo_curve_integrates_constant_and_drifting_tempo() {
     assert!((n.qpm_at(13.0) - 100.0).abs() < 1e-9);
 }
 
-// ----- the reference -----------------------------------------------------------------------------------
+// ----- the reference -----------------------------------------------------------------------------
 
 #[test]
 fn reference_matches_the_r10_examples() {
@@ -232,7 +236,7 @@ fn reference_matches_the_r10_examples() {
     assert!((reference::cents('C', 1, 61) + 800.0 - 7.82).abs() < 0.01);
 }
 
-// ----- the planner ------------------------------------------------------------------------------------
+// ----- the planner -------------------------------------------------------------------------------
 
 #[test]
 fn perfect_take_has_one_note_per_event_at_the_scheduled_times() {
@@ -428,7 +432,8 @@ fn tempo_drift_changes_the_scheduled_onsets_as_specified() {
         .with_drift(Anchor::Measure(4), Anchor::Measure(12), 10.0, true)
         .perform(&score)
         .truth;
-    // Before the ramp nothing moves; at the end of the ramp the take is ahead; the tempo after it is +10 %.
+    // Before the ramp nothing moves; at the end of the ramp the take is ahead; the tempo after it
+    // is +10 %.
     let b4 = first_event_of_bar(&score, 5);
     assert_eq!(steady.notes[b4 - 1].onset_s, drift.notes[b4 - 1].onset_s);
     let last = steady.notes.len() - 1;
@@ -519,7 +524,7 @@ fn different_piece_is_planned_from_the_other_score() {
     assert_eq!(perf.truth.notes.len(), 34);
 }
 
-// ----- the fixtures --------------------------------------------------------------------------------
+// ----- the fixtures ------------------------------------------------------------------------------
 
 #[test]
 fn analysis_score_fixtures_import_cleanly() {

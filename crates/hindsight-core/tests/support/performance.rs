@@ -2,45 +2,30 @@
 //!
 //! `plan` takes a public-API [`Score`] (from `Engine::score(&id, Include::ALL)`, so it has the
 //! unfolded events and the notes) and a [`PerformanceSpec`], and produces a [`Performance`]: mono
-//! samples plus a serialisable [`Truth`] with, for every played note, the unfolded event, the onset,
-//! the true pitch in cents and the true deviation from the reference.
+//! samples plus a serialisable [`Truth`] with, for every played note, the unfolded event, the
+//! onset, the true pitch in cents and the true deviation from the reference.
 //!
 //! The ground truth comes from the spec and from this file only. The reference pitch of a written
 //! note is computed here by [`reference`], an independent implementation of ADR 0006
 //! ("melodic-pythagorean-a"); nothing in `src/` is called.
 //!
-//! # Quick start
-//!
-//! ```ignore
-//! let engine = test_engine();
-//! let score = import_full(&engine, "scale_g_major.musicxml");
-//! // plain take: 96 qpm, small seeded deviations, vibrato, noise
-//! let perf = presets::clean(1).perform(&score);
-//! let wav = perf.to_temp_wav("clean");          // keep `wav` alive until attach_media returns
-//! engine.attach_media(&take.id, &wav.path)?;
-//! // perf.truth.notes[i].true_cents, .onset_s, .event_index ...
-//! ```
-//!
 //! # Concepts
 //!
-//! - **Bars** are numbered from 0 as occurrences in the unfolded playing order (`Anchor::Measure(8)`
-//!   is the 9th bar played). In `presets`, bar numbers are 1-based, as printed (`restart_at_bar(1, 9, 2)`).
-//! - **Runs** are the stretches of the unfolded score the player plays without a jump. The default is one
-//!   run over the whole piece. A restart is two runs, `[Start, stumble)` then `[Measure(8), End)`. A
-//!   skip is `[Start, Measure(12))` then `[Measure(16), End)`.
+//! - **Bars** are numbered from 0 as occurrences in the unfolded playing order
+//!   (`Anchor::Measure(8)` is the 9th bar played). In `presets`, bar numbers are 1-based, as
+//!   printed (`restart_at_bar(1, 9, 2)`).
+//! - **Runs** are the stretches of the unfolded score the player plays without a jump. The default
+//!   is one run over the whole piece. A restart is two runs, `[Start, stumble)` then
+//!   `[Measure(8), End)`. A skip is `[Start, Measure(12))` then `[Measure(16), End)`.
 //! - **Pitch** is in cents from A4 = 440 Hz. A played note sounds at
-//!   `reference_cents + deviation + tuning_offset` (a wrong note at `reference + 100 * semitones + offset`).
-//!   `Truth` records `true_cents` (the sum), `true_deviation_cents` (the per-note deviation the analysis
-//!   should report once it has removed the tuning offset) and the offset itself.
+//!   `reference_cents + deviation + tuning_offset` (a wrong note at
+//!   `reference + 100 * semitones + offset`). `Truth` records `true_cents` (the sum),
+//!   `true_deviation_cents` (the per-note deviation the analysis should report once it has
+//!   removed the tuning offset) and the offset itself.
 //! - **Grace notes** are never played and never count as missed.
-//! - **Randomness** (deviation noise, onset jitter) comes from one `ChaCha8Rng` seeded from `spec.seed`,
-//!   always drawn in the same order, so changing one parameter never reshuffles the others.
-//!
-//! # Extending
-//!
-//! Add a field to [`PerformanceSpec`] (and its `Default`), a `with_*` builder, a function in
-//! [`presets`], and use the field in `plan`. The `etude_*` presets show the pattern: they are
-//! `clean` takes with `Deviations::per_pitch` entries ("C#4 is about -18 cents").
+//! - **Randomness** (deviation noise, onset jitter) comes from one `ChaCha8Rng` seeded from
+//!   `spec.seed`, always drawn in the same order, so changing one parameter never reshuffles the
+//!   others.
 
 use super::synth::{self, Ramp, SynthConfig, TempWav, TempoCurve, Tone, Vibrato};
 use hindsight_core::{ExcludedReason, JumpKind, NoteKind, Score, ScoreNote};
@@ -85,13 +70,14 @@ pub mod reference {
         f64::from(midi - 69) * 100.0 + CENTS_PER_FIFTH * f64::from(fifths_from_a(step, alter))
     }
 
-    /// Offset of the reference from equal temperament, in cents (the ADR 0006 examples: C# +7.8, F -7.8).
+    /// Offset of the reference from equal temperament, in cents (the ADR 0006 examples: C# +7.8, F
+    /// -7.8).
     pub fn offset_from_et(step: char, alter: i32) -> f64 {
         CENTS_PER_FIFTH * f64::from(fifths_from_a(step, alter))
     }
 }
 
-// ----- the spec -------------------------------------------------------------------------------------
+// ----- the spec ----------------------------------------------------------------------------------
 
 /// A place in the unfolded score, used to cut the played path and to place tempo drifts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,7 +96,8 @@ pub enum Anchor {
     InMeasure(usize, usize),
 }
 
-/// A stretch of the unfolded score played without a jump: events from `from` up to, not including, `to`.
+/// A stretch of the unfolded score played without a jump: events from `from` up to, not including,
+/// `to`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Run {
     /// First event played.
@@ -162,9 +149,10 @@ pub enum DoubleStops {
 
 /// How each note's pitch departs from the reference (and from the tuning offset).
 ///
-/// The deviation of a played note is `explicit + random`. `explicit` is `per_event[event]` if given,
-/// else `per_pitch[written name]` (for example "C#4") if given, else `default_cents`. `random` is a
-/// seeded Gaussian draw with standard deviation `random_sd_cents`, clipped at `random_clip_cents`.
+/// The deviation of a played note is `explicit + random`. `explicit` is `per_event[event]` if
+/// given, else `per_pitch[written name]` (for example "C#4") if given, else `default_cents`.
+/// `random` is a seeded Gaussian draw with standard deviation `random_sd_cents`, clipped at
+/// `random_clip_cents`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Deviations {
     /// Deviation of every note without a more specific entry.
@@ -239,7 +227,8 @@ pub struct PerformanceSpec {
     pub vibrato: Option<Vibrato>,
     /// Shortest note that gets vibrato.
     pub vibrato_min_note_s: f64,
-    /// Silence at the end of every note, so repeated pitches have a clear onset (capped at 20 % of the note).
+    /// Silence at the end of every note, so repeated pitches have a clear onset (capped at 20 % of
+    /// the note).
     pub articulation_gap_s: f64,
     /// RMS level of the white noise in the take.
     pub noise_rms: f64,
@@ -314,8 +303,8 @@ impl PerformanceSpec {
             Run::new(restart_at, Anchor::End),
         ])
     }
-    /// Skipped passage: play up to `skip_from`, then jump forward to `skip_to` and play on to the end.
-    /// Replaces the path.
+    /// Skipped passage: play up to `skip_from`, then jump forward to `skip_to` and play on to the
+    /// end. Replaces the path.
     pub fn with_skip(self, skip_from: Anchor, skip_to: Anchor) -> Self {
         self.with_runs(vec![
             Run::new(Anchor::Start, skip_from),
@@ -401,7 +390,7 @@ impl PerformanceSpec {
     }
 }
 
-// ----- the ground truth -------------------------------------------------------------------------------
+// ----- the ground truth --------------------------------------------------------------------------
 
 /// One note the performer played. All times are seconds from the start of the take.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -426,8 +415,8 @@ pub struct TruthNote {
     pub reference_cents: f64,
     /// The sounding centre pitch in cents from A4: `reference + deviation + tuning offset`.
     pub true_cents: f64,
-    /// The deviation the analysis should report: `true_cents - tuning offset - reference`. `None` for
-    /// a wrong note.
+    /// The deviation the analysis should report: `true_cents - tuning offset - reference`. `None`
+    /// for a wrong note.
     pub true_deviation_cents: Option<f64>,
     /// The note was played a number of semitones away from the written one.
     pub wrong_pitch: bool,
@@ -516,8 +505,8 @@ impl Truth {
     pub fn to_json(&self) -> String {
         serde_json::to_string_pretty(self).expect("serialise truth")
     }
-    /// Read a truth back from JSON (floats may differ in the last digit: serde_json is built without
-    /// `float_roundtrip`, so compare with a tolerance).
+    /// Read a truth back from JSON (floats may differ in the last digit: serde_json is built
+    /// without `float_roundtrip`, so compare with a tolerance).
     pub fn from_json(json: &str) -> Truth {
         serde_json::from_str(json).expect("parse truth")
     }
@@ -545,8 +534,8 @@ impl Performance {
     }
 
     /// Write `<name>.wav` and `<name>.truth.json` into a new temp directory. Keep the returned
-    /// [`TempWav`] alive until the engine has copied the file (`attach_media` returns); `wav.path` is
-    /// the absolute path to hand over.
+    /// [`TempWav`] alive until the engine has copied the file (`attach_media` returns); `wav.path`
+    /// is the absolute path to hand over.
     pub fn to_temp_wav(&self, name: &str) -> TempWav {
         let wav = TempWav::write(name, &self.samples, self.sample_rate);
         self.truth
@@ -583,8 +572,9 @@ impl Performance {
     }
 }
 
-// ----- planning -----------------------------------------------------------------------------------------
+// ----- planning ----------------------------------------------------------------------------------
 
+/// An unfolded event with the facts needed to place a performance.
 struct Ev<'a> {
     index: usize,
     occurrence: usize,
@@ -596,6 +586,7 @@ struct Ev<'a> {
     bar_start_beat: f64,
 }
 
+/// The index of the event `anchor` points at, or the event count when it lies past the end.
 fn resolve(anchor: Anchor, events: &[Ev]) -> usize {
     let n = events.len();
     match anchor {
@@ -610,6 +601,7 @@ fn resolve(anchor: Anchor, events: &[Ev]) -> usize {
     }
 }
 
+/// The beat at which `anchor` lies.
 fn anchor_beat(anchor: Anchor, events: &[Ev]) -> f64 {
     let i = resolve(anchor, events);
     match anchor {
@@ -894,7 +886,7 @@ pub fn plan(score: &Score, spec: &PerformanceSpec) -> Performance {
     }
 }
 
-// ----- presets ----------------------------------------------------------------------------------------------
+// ----- presets -----------------------------------------------------------------------------------
 
 /// Ready-made specs for the analysis and report tests. Each returns a [`PerformanceSpec`] you can
 /// still adjust (`presets::clean(3).with_qpm(72.0)`), then `.perform(&score)`.
@@ -918,9 +910,9 @@ pub mod presets {
         }
     }
 
-    /// Scenario 3.2, restart: the performer plays bars 1 to `bar - 1` and the first `stumble_events`
-    /// events of bar `bar`, stops, and starts again from the beginning of bar `bar`. The truth has
-    /// one `restart` jump whose `to_event` is the first event of `bar`.
+    /// Scenario 3.2, restart: the performer plays bars 1 to `bar - 1` and the first
+    /// `stumble_events` events of bar `bar`, stops, and starts again from the beginning of bar
+    /// `bar`. The truth has one `restart` jump whose `to_event` is the first event of `bar`.
     pub fn restart_at_bar(seed: u64, bar: usize, stumble_events: usize) -> PerformanceSpec {
         clean(seed).with_restart(
             Anchor::InMeasure(bar - 1, stumble_events),
@@ -933,8 +925,8 @@ pub mod presets {
         clean(seed).with_skip(Anchor::Measure(first_bar - 1), Anchor::Measure(last_bar))
     }
 
-    /// Scenario 3.3: the given events (unfolded indices) sound a wrong pitch, alternating +2, -1, +1,
-    /// -2, +3 semitones.
+    /// Scenario 3.3: the given events (unfolded indices) sound a wrong pitch, alternating +2, -1,
+    /// +1, -2, +3 semitones.
     pub fn wrong_notes(seed: u64, events: &[usize]) -> PerformanceSpec {
         const STEPS: [i32; 5] = [2, -1, 1, -2, 3];
         let wrong: Vec<(usize, i32)> = events
@@ -957,8 +949,8 @@ pub mod presets {
     }
 
     /// A clean take whose tempo changes by `percent` over the bars `first_bar..=last_bar` and stays
-    /// there until the end (scenario 4.4 uses +10). The deviation noise is small so rhythm tests are
-    /// not blurred.
+    /// there until the end (scenario 4.4 uses +10). The deviation noise is small so rhythm tests
+    /// are not blurred.
     pub fn drift_over_bars(
         seed: u64,
         first_bar: usize,
@@ -1035,8 +1027,8 @@ pub mod presets {
             .with_offset(offset)
     }
 
-    /// Scenario 4.4: an `etude_marked` take whose tempo rises by `percent` over bars 5 to 8 (section
-    /// B), then returns to the base tempo for section C. Sections A and C stay steady.
+    /// Scenario 4.4: an `etude_marked` take whose tempo rises by `percent` over bars 5 to 8
+    /// (section B), then returns to the base tempo for section C. Sections A and C stay steady.
     pub fn etude_speedup(seed: u64, percent: f64) -> PerformanceSpec {
         drift_over_bars(seed, 5, 8, percent).with_pitch_deviation("C#4", ETUDE_C_SHARP_4_CENTS)
     }

@@ -7,6 +7,7 @@ use hindsight_core::*;
 use support::performance::presets;
 use support::*;
 
+/// A take of `score` with a clean synthetic performance, analysed successfully.
 fn analysed_take(engine: &Engine, score: &Score, seed: u64) -> TakeId {
     let wav = presets::clean(seed).perform(score).to_temp_wav("take");
     let take = engine.create_take(&score.summary.id, None).unwrap();
@@ -19,6 +20,7 @@ fn analysed_take(engine: &Engine, score: &Score, seed: u64) -> TakeId {
     take.id
 }
 
+/// Turn ear training on or off.
 fn ear_training(engine: &Engine, on: bool) {
     engine
         .set_settings(SettingsUpdate {

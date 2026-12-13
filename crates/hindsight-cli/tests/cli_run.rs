@@ -147,6 +147,7 @@ const STAGES: [&str; 7] = [
     "done",
 ];
 
+/// A `hindsight run` command for the scale score, ready for more arguments.
 fn run_cmd() -> std::process::Command {
     let mut cmd = bin();
     cmd.arg("run")
@@ -155,6 +156,7 @@ fn run_cmd() -> std::process::Command {
     cmd
 }
 
+/// The captured stderr as text.
 fn stderr_text(out: &Output) -> String {
     String::from_utf8_lossy(&out.stderr).into_owned()
 }

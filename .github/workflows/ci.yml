@@ -14,9 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # FFmpeg 6-8 shared libraries and headers (take media decoding, ADR 0003) and libclang
-  # (ffmpeg-next generates its bindings at build time) are needed by every job that compiles the
-  # workspace. ubuntu-24.04 ships FFmpeg 6.1.
+  # The jobs that compile the workspace need the FFmpeg development libraries (ADR 0003) and
+  # libclang, because ffmpeg-next generates its bindings at build time.
   fmt:
     name: cargo fmt
     runs-on: ubuntu-24.04

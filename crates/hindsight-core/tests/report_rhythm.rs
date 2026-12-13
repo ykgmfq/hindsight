@@ -14,6 +14,7 @@ use support::performance::{Performance, presets};
 /// Section B of the etude is bars 5 to 8.
 const SPEEDUP_SECTION: &str = "s2";
 
+/// The only pass of `section` in the report's tempo.
 fn pass_of<'a>(r: &'a TakeReport, section: &str) -> &'a SectionPassTempo {
     let passes: Vec<_> = r
         .tempo
@@ -142,8 +143,8 @@ fn a_slow_down_is_negative_drift_and_a_steady_take_has_none() {
 
 #[test]
 fn a_steady_take_with_only_jitter_has_no_rhythm_finding() {
-    // Jitter of a few milliseconds is far below the 15 ms a rhythm finding needs (ADR 0009), and every
-    // note still counts in the rhythm figures.
+    // Jitter of a few milliseconds is far below the 15 ms a rhythm finding needs (ADR 0009), and
+    // every note still counts in the rhythm figures.
     let (engine, id, score) = etude_engine();
     let (take, _) = etude_take(&engine, &id, &score, 4);
     let r = report_of(&engine, &take);

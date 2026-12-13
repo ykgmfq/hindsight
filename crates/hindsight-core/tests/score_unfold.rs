@@ -4,10 +4,12 @@ mod support;
 use hindsight_core::*;
 use support::*;
 
+/// The ground-truth file of a score.
 fn truth(name: &str) -> serde_json::Value {
     serde_json::from_str(&std::fs::read_to_string(truth_fixture(name)).unwrap()).unwrap()
 }
 
+/// The measure order the engine unfolded.
 fn order(score: &Score) -> Vec<usize> {
     score
         .unfolded
@@ -19,6 +21,7 @@ fn order(score: &Score) -> Vec<usize> {
         .collect()
 }
 
+/// The measure order the ground truth expects.
 fn expected_order(t: &serde_json::Value) -> Vec<usize> {
     t["measure_order"]
         .as_array()

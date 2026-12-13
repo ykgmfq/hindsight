@@ -1,15 +1,16 @@
 //! Seeded tone synthesiser for the analysis tests.
 //!
 //! This module knows nothing about scores. It renders a list of [`Tone`]s (start time, length,
-//! pitch in cents from A4 = 440 Hz) into mono `f32` samples: harmonic tones with an ADSR envelope and
-//! optional vibrato, plus seeded white noise. It also holds the two timing tools the performance
-//! planner needs, a [`TempoCurve`] (tempo drift) and [`gaussian`] (onset jitter).
+//! pitch in cents from A4 = 440 Hz) into mono `f32` samples: harmonic tones with an ADSR envelope
+//! and optional vibrato, plus seeded white noise. It also holds the two timing tools the
+//! performance planner needs, a [`TempoCurve`] (tempo drift) and [`gaussian`] (onset jitter).
 //!
 //! Everything is deterministic: the same [`SynthConfig`] and tones give the same samples, bit for
 //! bit. Randomness comes only from `rand_chacha` seeded with `SynthConfig::seed`.
 //!
 //! Pitch convention: every pitch is `cents` away from A4 = 440 Hz, so A4 is 0, A3 is -1200 and
-//! G2 is -2600 (the analysis result's `tuning_offset_cents` and `measured_cents` use the same scale).
+//! G2 is -2600 (the analysis result's `tuning_offset_cents` and `measured_cents` use the same
+//! scale).
 //!
 //! WAV files are written through `hound` as 16-bit mono PCM into a temp directory ([`TempWav`]).
 //! Nothing generated is ever committed (`*.wav` is ignored).
@@ -19,7 +20,7 @@ use rand_chacha::ChaCha8Rng;
 use std::f64::consts::{PI, TAU};
 use std::path::{Path, PathBuf};
 
-/// Sample rate used unless a spec says otherwise. The engine resamples to 22 050 Hz mono (ADR 0003).
+/// Sample rate used unless a spec says otherwise; the engine resamples it.
 pub const DEFAULT_SAMPLE_RATE: u32 = 44_100;
 
 /// A4 in hertz.
@@ -183,8 +184,8 @@ pub struct SynthConfig {
     pub seed: u64,
     /// RMS level of the added white Gaussian noise (0 = none, so silence is exactly zero).
     pub noise_rms: f64,
-    /// Relative amplitudes of partials 1, 2, 3, ... They are normalised to sum to 1, so a tone's peak
-    /// is its gain.
+    /// Relative amplitudes of partials 1, 2, 3, ... They are normalised to sum to 1, so a tone's
+    /// peak is its gain.
     pub harmonics: Vec<f64>,
 }
 
@@ -237,6 +238,7 @@ impl SynthConfig {
         buf
     }
 
+    /// Add one tone to `buf`, with the harmonic amplitudes `amps`.
     fn render_tone(&self, tone: &Tone, amps: &[f64], buf: &mut [f32]) {
         let sr = self.sample_rate as f64;
         let first = (tone.start_s * sr).ceil().max(0.0) as usize;

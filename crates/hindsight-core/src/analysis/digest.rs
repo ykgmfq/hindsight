@@ -2,8 +2,8 @@
 //! result, so that two runs with identical inputs can be compared by one string (SC-006).
 //!
 //! Canonical means: object keys sorted, no insignificant whitespace, and the floats exactly as
-//! the types serialise them, already rounded (cents to 0.01, milliseconds to 0.1, seconds to
-//! 0.0001). The same rules apply on every platform because the rounding happens in the types.
+//! the types serialise them, already rounded. The same rules apply on every platform because the
+//! rounding happens in the types.
 
 use crate::types::{AnalysisResult, Outcome};
 use serde_json::Value;
@@ -16,6 +16,7 @@ pub(crate) fn canonical_json(value: &Value) -> String {
     out
 }
 
+/// Append the canonical form of `value` to `out`.
 fn write(value: &Value, out: &mut String) {
     match value {
         Value::Object(map) => {
@@ -69,6 +70,7 @@ mod tests {
     use super::*;
     use crate::types::{AlignmentInfo, ExcludedCounts, Tempo};
 
+    /// A minimal result with the given tuning offset.
     fn result(tuning: f64) -> AnalysisResult {
         AnalysisResult {
             duration_seconds: 3.0,

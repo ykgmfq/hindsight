@@ -21,6 +21,7 @@ fn four_takes(engine: &Engine, id: &ScoreId, score: &Score) -> Vec<(TakeId, Anal
         .collect()
 }
 
+/// The analysis version the engine reports.
 fn engine_info_version(engine: &Engine) -> String {
     engine.info().analysis_version
 }

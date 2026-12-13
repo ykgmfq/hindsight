@@ -1,14 +1,8 @@
 //! Probabilistic YIN pitch tracking (Mauch and Dixon 2014), implemented natively (ADR 0004).
 //!
-//! Settings: FFT frame 2048 samples, hop 256, fmin 50 Hz, fmax 1 800 Hz, 100 thresholds with a
-//! Beta(2, 18) prior, a Boltzmann prior over the rank of the troughs, and an HMM over 10-cent
-//! pitch bins with voiced and unvoiced states, decoded by Viterbi with a banded (triangular)
-//! transition matrix. librosa's defaults are the reference behaviour.
-//!
-//! The difference function covers an integration window of 1 024 samples and lags up to 441,
-//! computed through a 2 048-point real FFT. The analysis window of frame `i` is centred on
-//! `i * HOP` for a lag of half the range, so frame times need no correction beyond a few
-//! milliseconds. Frame data comes from a reflect-padded copy of the signal.
+//! The analysis window of frame `i` is centred on `i * HOP` for a lag of half the range, so frame
+//! times need no correction beyond a few milliseconds. Frame data comes from a reflect-padded
+//! copy of the signal.
 //!
 //! Besides the decoded pitch the tracker exposes, per frame, the YIN troughs it considered
 //! ([`Trough`]), which [`super::refine`] uses for the continuous refinement.
@@ -98,6 +92,7 @@ pub(crate) fn frame_count(n: usize) -> usize {
     if n == 0 { 0 } else { 1 + n / HOP }
 }
 
+/// FFT plans and scratch buffers for the difference function, reused across frames.
 struct Engine {
     fft: Arc<dyn RealToComplex<f64>>,
     ifft: Arc<dyn realfft::ComplexToReal<f64>>,
@@ -110,6 +105,7 @@ struct Engine {
 }
 
 impl Engine {
+    /// Plan the transforms and allocate the buffers.
     fn new() -> Engine {
         let mut planner = RealFftPlanner::<f64>::new();
         let fft = planner.plan_fft_forward(FRAME);
@@ -234,6 +230,7 @@ fn trough_probabilities(troughs: &[Trough], weights: &[f64]) -> Vec<f64> {
     probs
 }
 
+/// The pitch bin nearest to `hz`, clamped to the bin range.
 fn bin_of(hz: f64) -> usize {
     let b = (12 * BINS_PER_SEMITONE) as f64 * (hz / FMIN).log2();
     b.round().clamp(0.0, (N_BINS - 1) as f64) as usize
@@ -483,6 +480,7 @@ mod tests {
     use super::super::testutil::{Note, add_noise, render};
     use super::*;
 
+    /// The measured pitch of `hz` minus the expected pitch, in cents.
     fn cents_err(hz: f64, expect_cents: f64) -> f64 {
         hz_to_cents(hz) - expect_cents
     }
@@ -546,6 +544,7 @@ mod tests {
         assert!((SR / best.refined_lag() - cents_to_hz_local(c2)).abs() < 0.2);
     }
 
+    /// The frequency of an absolute pitch in cents.
     fn cents_to_hz_local(c: f64) -> f64 {
         super::super::cents_to_hz(c)
     }

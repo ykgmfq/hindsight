@@ -1,8 +1,7 @@
 //! US3: a take that is tuned away from A4 = 440 Hz (SC-005).
 //!
-//! The reported `tuning_offset_cents` must be within 3 cents of the offset the take was made with,
-//! and the per-note deviations, which have the offset removed, must still be within 5 cents of the
-//! true deviations.
+//! The reported `tuning_offset_cents` must match the offset the take was made with, and the
+//! per-note deviations, which have the offset removed, must still match the true deviations.
 mod analysis_common;
 mod support;
 
@@ -21,7 +20,7 @@ fn check_offset(offset: f64, seed: u64) {
     assert_analysed(&analysis, 0.80);
     assert_tuning(&perf.truth, &analysis);
     // `assert_notes` checks the measured pitch against the sounding pitch (offset included) and
-    // the deviation against the true deviation (offset removed), each within 5 cents.
+    // the deviation against the true deviation (offset removed).
     let counts = assert_notes(&perf.truth, &analysis, MIN_MATCHED);
     assert_eq!(counts.expected, 64);
     assert_jumps(&perf.truth, &analysis);

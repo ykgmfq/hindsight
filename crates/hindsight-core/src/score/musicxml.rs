@@ -30,25 +30,31 @@ pub(crate) struct Parsed {
     pub voices: Vec<MeasureVoices>,
 }
 
+/// Exact time in quarter notes.
 type Q = Ratio<i64>;
 
+/// An `invalid_score` error that names `file`.
 fn bad(file: &str, why: impl std::fmt::Display) -> Error {
     Error::new(ErrorKind::InvalidScore, format!("{file}: {why}"))
 }
 
+/// The first child element called `name`.
 fn child<'a, 'i>(n: Node<'a, 'i>, name: &str) -> Option<Node<'a, 'i>> {
     n.children()
         .find(|c| c.is_element() && c.tag_name().name() == name)
 }
 
+/// The trimmed text of the first child element called `name`.
 fn child_text<'a>(n: Node<'a, '_>, name: &str) -> Option<&'a str> {
     child(n, name).and_then(|c| c.text()).map(str::trim)
 }
 
+/// True when `n` has a child element called `name`.
 fn has_child(n: Node<'_, '_>, name: &str) -> bool {
     child(n, name).is_some()
 }
 
+/// The `<transpose>` values of the part.
 #[derive(Debug, Clone, Copy, Default)]
 struct Transpose {
     diatonic: i32,
@@ -56,6 +62,7 @@ struct Transpose {
     octave_change: i32,
 }
 
+/// The pitch of a note after applying the part's transposition.
 fn apply_transpose(step: Step, alter: i32, octave: i32, t: Transpose) -> Pitch {
     if t.diatonic == 0 && t.chromatic == 0 && t.octave_change == 0 {
         return Pitch::new(step, alter, octave);
@@ -154,6 +161,7 @@ const KNOWN_TERMS: &[&str] = &[
     "animato",
 ];
 
+/// True when `text` is empty or starts with a known tempo, expression or navigation term.
 fn is_known_term(text: &str) -> bool {
     let t = text.trim().to_lowercase();
     if t.is_empty() {
@@ -167,6 +175,7 @@ fn is_known_term(text: &str) -> bool {
     })
 }
 
+/// Read a `<barline>` element.
 fn parse_barline(n: Node<'_, '_>) -> Barline {
     let style = child_text(n, "bar-style").map(str::to_string);
     let repeat = child(n, "repeat").and_then(|r| {
@@ -201,12 +210,14 @@ fn parse_barline(n: Node<'_, '_>) -> Barline {
     }
 }
 
+/// A part of the score as listed in the part list.
 struct PartCandidate {
     id: String,
     name: String,
     instruments: Vec<String>,
 }
 
+/// True when the part or one of its instruments is named like a cello.
 fn is_cello(c: &PartCandidate) -> bool {
     let hit = |s: &str| {
         let s = s.trim().to_lowercase();
@@ -219,6 +230,12 @@ fn is_cello(c: &PartCandidate) -> bool {
     hit(&c.name) || c.instruments.iter().any(|i| hit(i))
 }
 
+/// The part to read: the requested one, else the only cello part.
+///
+/// # Errors
+///
+/// `invalid_argument` for an unknown requested part, `invalid_score` when the score has no
+/// parts, and `ambiguous_part` when not exactly one of several parts looks like the cello.
 fn select_part<'a>(
     candidates: &'a [PartCandidate],
     requested: Option<&str>,
@@ -267,6 +284,9 @@ fn select_part<'a>(
     }
 }
 
+/// Parse a partwise MusicXML document and read the cello part.
+///
+/// `file` names the document in error messages.
 pub(crate) fn parse(
     xml: &str,
     fallback_title: &str,
@@ -363,6 +383,7 @@ pub(crate) fn parse(
     })
 }
 
+/// Reads one part, measure by measure, while carrying what later measures depend on.
 struct PartParser<'f> {
     file: &'f str,
     divisions: Option<i64>,
@@ -378,6 +399,7 @@ struct PartParser<'f> {
 }
 
 impl<'f> PartParser<'f> {
+    /// A parser at the start of the part.
     fn new(file: &'f str) -> Self {
         PartParser {
             file,
@@ -392,6 +414,7 @@ impl<'f> PartParser<'f> {
         }
     }
 
+    /// `divisions_value` in quarter notes; fails when no `<divisions>` has been seen.
     fn q(&self, divisions_value: i64, what: &str) -> Result<Q> {
         let d = self.divisions.ok_or_else(|| {
             bad(
@@ -402,6 +425,7 @@ impl<'f> PartParser<'f> {
         Ok(Ratio::new(divisions_value, d))
     }
 
+    /// Read a measure's `<attributes>`: divisions, time signature and transposition.
     fn attributes(&mut self, a: Node<'_, '_>) -> Result<()> {
         if let Some(d) = child_text(a, "divisions") {
             let v: i64 = d
@@ -450,6 +474,7 @@ impl<'f> PartParser<'f> {
         Ok(())
     }
 
+    /// Read one `<measure>`, appending its notes, marks and voices.
     fn measure(&mut self, index: usize, m: Node<'_, '_>) -> Result<()> {
         let number = m
             .attribute("number")
@@ -606,6 +631,7 @@ impl<'f> PartParser<'f> {
         Ok(())
     }
 
+    /// Read one `<note>`, advancing the position in the measure.
     #[allow(clippy::too_many_arguments)]
     fn note(
         &mut self,
@@ -704,7 +730,6 @@ impl<'f> PartParser<'f> {
             return Ok(());
         }
 
-        // Markings
         let mut string = None;
         let mut fingering = None;
         let mut ornament = false;
@@ -780,6 +805,7 @@ impl<'f> PartParser<'f> {
         Ok(())
     }
 
+    /// Read the navigation attributes of a `<sound>`; true when any jump was found.
     fn sound(&self, s: Node<'_, '_>, jumps: &mut Vec<JumpMark>) -> bool {
         let mut any = false;
         let mut push = |kind, target: Option<&str>| {
@@ -810,6 +836,7 @@ impl<'f> PartParser<'f> {
         any
     }
 
+    /// Read a `<direction>`: rehearsal marks, section titles and navigation.
     fn direction(
         &self,
         d: Node<'_, '_>,
@@ -876,6 +903,7 @@ impl<'f> PartParser<'f> {
 mod tests {
     use super::*;
 
+    /// A one-part cello document around the given measures.
     fn doc(measures: &str) -> String {
         format!(
             r#"<?xml version="1.0"?><!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
@@ -886,12 +914,14 @@ mod tests {
 
     const ATTR: &str = "<attributes><divisions>2</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>";
 
+    /// A one-voice note element.
     fn n(step: &str, oct: i32, dur: i32) -> String {
         format!(
             "<note><pitch><step>{step}</step><octave>{oct}</octave></pitch><duration>{dur}</duration><voice>1</voice></note>"
         )
     }
 
+    /// Parse a document built from `measures` and unwrap it.
     fn parse_ok(measures: &str) -> Parsed {
         parse(&doc(measures), "t", None, "t.xml").unwrap()
     }

@@ -22,6 +22,7 @@ pub(crate) struct Sidecar {
     pub review_status: Option<ReviewStatus>,
 }
 
+/// An `invalid_sidecar` error that names the sidecar.
 fn bad(path: &Path, why: impl std::fmt::Display) -> Error {
     Error::with_detail(
         ErrorKind::InvalidSidecar,
@@ -43,6 +44,7 @@ pub(crate) fn read(path: &Path) -> Result<Sidecar> {
     parse(&bytes, path)
 }
 
+/// Check `bytes` against the schema and read them; `path` names the sidecar in errors.
 pub(crate) fn parse(bytes: &[u8], path: &Path) -> Result<Sidecar> {
     let value: Value =
         serde_json::from_slice(bytes).map_err(|e| bad(path, format!("is not valid JSON ({e})")))?;
@@ -120,12 +122,14 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
+    /// The path of a score fixture.
     fn fixture(name: &str) -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures/scores")
             .join(name)
     }
 
+    /// A validator for the committed sidecar schema.
     fn schema_validator() -> jsonschema::Validator {
         let schema: Value = serde_json::from_str(include_str!(
             "../../../../specs/001-headless-backend/contracts/omr-sidecar.schema.json"

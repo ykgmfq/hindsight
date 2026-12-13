@@ -13,6 +13,7 @@ use report_common::*;
 use support::performance::presets;
 use support::*;
 
+/// Turn ear training on.
 fn ear_on(engine: &Engine) {
     let s = engine
         .set_settings(SettingsUpdate {
@@ -22,6 +23,7 @@ fn ear_on(engine: &Engine) {
     assert!(s.ear_training_enabled);
 }
 
+/// Turn ear training off.
 fn ear_off(engine: &Engine) {
     let s = engine
         .set_settings(SettingsUpdate {

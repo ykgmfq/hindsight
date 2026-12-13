@@ -1,26 +1,26 @@
 //! Onset detection (ADR 0004): log-magnitude spectral flux, half-wave rectified, with an
 //! adaptive median threshold and peak picking.
 //!
-//! The flux envelope has one value per analysis frame (hop 256, the same frames as the pitch
-//! track). A second, finer envelope of short-time RMS (hop 64, 2.9 ms) is computed alongside it:
-//! segmentation uses it to trace an onset back to the start of the attack, which the coarse flux
-//! frames cannot place to within 20 ms.
+//! The flux envelope has one value per analysis frame, the same frames as the pitch track. A
+//! finer envelope of short-time RMS is computed alongside it: segmentation uses it to trace an
+//! onset back to the start of the attack, which the coarse flux frames cannot place to within
+//! 20 ms.
 
 use super::{HOP, SR};
 use realfft::RealFftPlanner;
 
-/// FFT length of the flux spectrogram (46 ms).
+/// FFT length of the flux spectrogram.
 const N_FFT: usize = 1024;
 /// Scale applied to spectral amplitudes before the logarithm.
 const LOG_SCALE: f64 = 1000.0;
 /// Frequency range of the flux.
 const FLUX_LO_HZ: f64 = 50.0;
 const FLUX_HI_HZ: f64 = 6000.0;
-/// Half-width of the median threshold window, in frames (0.5 s).
+/// Half-width of the median threshold window, in frames.
 const MEDIAN_HALF: usize = 43;
-/// Half-width of the peak-picking neighbourhood, in frames (35 ms).
+/// Half-width of the peak-picking neighbourhood, in frames.
 const PEAK_HALF: usize = 3;
-/// Minimum distance between two peaks, in frames (58 ms).
+/// Minimum distance between two peaks, in frames.
 const MIN_PEAK_GAP: usize = 5;
 /// A peak must exceed the local median by this many robust standard deviations, plus the floor.
 const THRESHOLD_SIGMAS: f64 = 6.0;
@@ -57,6 +57,7 @@ impl OnsetEnvelope {
     }
 }
 
+/// The median of `v`, which is sorted in place; 0 for an empty slice.
 fn median(v: &mut [f64]) -> f64 {
     if v.is_empty() {
         return 0.0;
@@ -70,6 +71,7 @@ fn median(v: &mut [f64]) -> f64 {
     }
 }
 
+/// The half-wave rectified log-magnitude spectral flux of `samples`, one value per frame.
 fn spectral_flux(samples: &[f32], n_frames: usize) -> Vec<f64> {
     let mut planner = RealFftPlanner::<f64>::new();
     let fft = planner.plan_fft_forward(N_FFT);
@@ -210,10 +212,12 @@ mod tests {
     use super::super::testutil::{Note, add_noise, render};
     use super::*;
 
+    /// The times of the envelope's peaks in seconds.
     fn peak_times(env: &OnsetEnvelope) -> Vec<f64> {
         env.peaks.iter().map(|&p| frame_seconds(p)).collect()
     }
 
+    /// Five notes of 0.45 s with silence between them, cycling through three pitches.
     fn separated_notes() -> Vec<Note> {
         let a = hz_to_cents(220.0);
         [0.2, 0.8, 1.4, 2.0, 2.6]

@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use support::*;
 
+/// Unwrap the error of `r`, asserting its kind.
 fn expect_err<T: std::fmt::Debug>(r: hindsight_core::Result<T>, kind: ErrorKind) -> Error {
     match r {
         Ok(v) => panic!("expected {kind:?}, got Ok({v:?})"),
@@ -38,6 +39,7 @@ fn engine_with_take() -> (Engine, ScoreSummary, Take) {
     (engine, score, take)
 }
 
+/// The modification time of a file.
 fn mtime(p: &Path) -> std::time::SystemTime {
     std::fs::metadata(p).unwrap().modified().unwrap()
 }

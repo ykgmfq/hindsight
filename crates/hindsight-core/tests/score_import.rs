@@ -6,6 +6,7 @@ use hindsight_core::*;
 use std::path::PathBuf;
 use support::*;
 
+/// Unwrap the error of `r`, asserting its kind.
 fn expect_err<T: std::fmt::Debug>(r: hindsight_core::Result<T>, kind: ErrorKind) -> Error {
     match r {
         Ok(v) => panic!("expected {kind:?}, got Ok({v:?})"),

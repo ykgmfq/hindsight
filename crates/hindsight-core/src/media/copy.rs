@@ -1,9 +1,7 @@
 //! Copying a finished media file into the engine's work directory (FR-023).
 //!
-//! The source is opened read-only and streamed into a private copy while it is hashed. The copy
-//! counts only if the whole file was read and the source's size and modification time are the
-//! same after the copy as before it (a file still being written would differ). Any partial or
-//! rejected copy is deleted, and a finished copy is made read-only (0400).
+//! The copy counts only if the source's size and modification time are the same after it as
+//! before (a file still being written would differ).
 
 use crate::error::{Error, ErrorKind, Result};
 use crate::paths::open_regular_file;
@@ -155,6 +153,7 @@ pub(crate) fn copy_file(
     })
 }
 
+/// The `too_large` error; `size` is `None` when the file grew past the limit while it was copied.
 fn too_large(source: &Path, size: Option<u64>, max_bytes: u64) -> Error {
     let size_text = match size {
         Some(n) => format!("is {n} bytes"),
@@ -209,6 +208,7 @@ mod tests {
     use super::*;
     use sha2::Digest;
 
+    /// The lowercase hex SHA-256 of `bytes`.
     fn hex(bytes: &[u8]) -> String {
         Sha256::digest(bytes)
             .iter()

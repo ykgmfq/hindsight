@@ -8,8 +8,6 @@ use serde_json::{Value, json};
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
 /// Stable error categories. The JSON `reason` is the snake_case name.
-///
-/// The enum is `#[non_exhaustive]`: new kinds may be added in minor versions.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -22,7 +20,7 @@ pub enum ErrorKind {
     InvalidPath,
     /// File is not valid MusicXML / MXL.
     InvalidScore,
-    /// Sidecar does not match `omr-sidecar.schema.json`.
+    /// Sidecar does not match the OMR sidecar schema.
     InvalidSidecar,
     /// Several parts and none identifiable as cello; pass `part_id`.
     AmbiguousPart,
@@ -122,7 +120,8 @@ impl std::fmt::Display for ErrorKind {
     }
 }
 
-/// An engine error: a stable kind, a specific human-readable message and optional structured detail.
+/// An engine error: a stable kind, a specific human-readable message and optional structured
+/// detail.
 #[derive(Debug, Clone, thiserror::Error)]
 #[error("{}: {message}", kind.reason())]
 pub struct Error {
@@ -153,10 +152,12 @@ impl Error {
         }
     }
 
+    /// An `invalid_argument` error.
     pub(crate) fn invalid_argument(message: impl Into<String>) -> Error {
         Error::new(ErrorKind::InvalidArgument, message)
     }
 
+    /// A `not_found` error for an unknown id of kind `what`.
     pub(crate) fn not_found(what: &str, id: impl std::fmt::Display) -> Error {
         Error::with_detail(
             ErrorKind::NotFound,
@@ -165,6 +166,7 @@ impl Error {
         )
     }
 
+    /// An `invalid_path` error that names the path.
     pub(crate) fn invalid_path(path: &std::path::Path, why: impl std::fmt::Display) -> Error {
         Error::with_detail(
             ErrorKind::InvalidPath,
@@ -173,10 +175,12 @@ impl Error {
         )
     }
 
+    /// An `internal` error.
     pub(crate) fn internal(message: impl Into<String>) -> Error {
         Error::new(ErrorKind::Internal, message)
     }
 
+    /// The error every method returns after the engine was shut down.
     pub(crate) fn shut_down() -> Error {
         Error::new(ErrorKind::Internal, "engine shut down")
     }

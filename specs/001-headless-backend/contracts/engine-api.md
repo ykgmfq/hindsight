@@ -2,15 +2,16 @@
 
 **Version**: API 1.0.0 (`hindsight_core::API_VERSION`) | **Types**: [hindsight-types.schema.json](./hindsight-types.schema.json) | **Sidecar**: [omr-sidecar.schema.json](./omr-sidecar.schema.json)
 
-This is the contract any client relies on (FR-002): the later in-process GUI, a Rust program, or a script using the
-CLI. The Rust signatures below are normative. The JSON form of every type named here (serde, snake_case) is
-normative in `hindsight-types.schema.json`, under `$defs` with the same name. The rustdoc of `hindsight-core` is the
-reference documentation, and it must agree with this file. A public-API snapshot test enforces that.
+This is the contract any client relies on (FR-002): the later in-process GUI, a Rust program, or a script using the CLI.
+The Rust signatures below are normative.
+The JSON form of every type named here (serde, snake_case) is normative in `hindsight-types.schema.json`, under `$defs` with the same name.
+The rustdoc of `hindsight-core` is the reference documentation, and it must agree with this file.
+A public-API snapshot test enforces that.
 
 ## Stability rules
 
-- The crate follows semver. Within 1.x, changes are additive only: new methods, new optional fields, new
-  `ErrorKind` variants (the enum is `#[non_exhaustive]`), and new enum values in fields documented as open.
+- The crate follows semver.
+  Within 1.x, changes are additive only: new methods, new optional fields, new `ErrorKind` variants (the enum is `#[non_exhaustive]`), and new enum values in fields documented as open.
 - Every top-level document the engine or CLI serialises carries `api_version`.
 - `analysis_version` and the reference `{id, version}` version the *results*, separately from the API (ADR 0007).
 
@@ -37,24 +38,27 @@ impl Engine {
 ```
 
 - The engine owns one analysis worker thread and the temp directory holding copies of the take media.
-- `shutdown` cancels queued jobs, stops the running job at its next stage boundary, joins the worker, and deletes
-  the temp directory. After shutdown, every method returns `ErrorKind::Internal` ("engine shut down").
-- There is no global state. Several engines in one process are independent (tests rely on this).
+- `shutdown` cancels queued jobs, stops the running job at its next stage boundary, joins the worker, and deletes the temp directory.
+  After shutdown, every method returns `ErrorKind::Internal` ("engine shut down").
+- There is no global state.
+  Several engines in one process are independent (tests rely on this).
 
 ## Threading guarantees (FR-022)
 
 - Every method takes `&self` and may be called from any thread at the same time.
-- **Blocking** methods: `import_score` (reads and parses a file) and `attach_media` (copies and probes a file). They
-  hold no engine-wide lock while working. A GUI calls them off its UI thread.
-- **Non-blocking** methods: all others. They return within milliseconds, whatever jobs are running.
-- `start_analysis` returns once the job is queued. The job belongs to the engine: dropping values, closing views or
-  ending the calling thread does not affect it. Its state and progress are visible through `analysis(id)` from any
-  thread until the engine shuts down.
+- **Blocking** methods: `import_score` (reads and parses a file) and `attach_media` (copies and probes a file).
+  They hold no engine-wide lock while working.
+  A GUI calls them off its UI thread.
+- **Non-blocking** methods: all others.
+  They return within milliseconds, whatever jobs are running.
+- `start_analysis` returns once the job is queued.
+  The job belongs to the engine: dropping values, closing views or ending the calling thread does not affect it.
+  Its state and progress are visible through `analysis(id)` from any thread until the engine shuts down.
 
 ## Methods
 
-The **Errors** column lists `ErrorKind`s. Their JSON `reason` is the snake_case name, for example `TakeNotComplete`
-becomes `take_not_complete`.
+The **Errors** column lists `ErrorKind`s.
+Their JSON `reason` is the snake_case name, for example `TakeNotComplete` becomes `take_not_complete`.
 
 | Method | Returns | Errors | Notes |
 |---|---|---|---|
@@ -93,35 +97,34 @@ pub struct SettingsUpdate { pub ear_training_enabled: Option<bool> }
 pub struct Include { pub measures: bool, pub notes: bool, pub unfolded: bool, pub sections: bool }
 ```
 
-Identifiers (`ScoreId`, `TakeId`, `AnalysisId`, `ReportId`) are newtypes over strings, and implement `FromStr`,
-`Display` and serde.
+Identifiers (`ScoreId`, `TakeId`, `AnalysisId`, `ReportId`) are newtypes over strings, and implement `FromStr`, `Display` and serde.
 
 ### `import_score` behaviour
 
 - The score and sidecar are opened read-only, read once, and never written (FR-008).
-- If no `sidecar_path` is given and `detect_sidecar` is set, `<stem>.omr.json` next to the score is used when it
-  exists. `source.sidecar_detected` reports whether one was found.
-- Identical score bytes already imported give `DuplicateScore`, with `detail.existing_score_id`. The same title with
-  different content is imported as a new score, with a `name_conflict` warning.
-- A score that fails the time-signature check **is imported**, with `consistency.consistent = false`. Analysis
-  against it is refused (FR-006).
+- If no `sidecar_path` is given and `detect_sidecar` is set, `<stem>.omr.json` next to the score is used when it exists.
+  `source.sidecar_detected` reports whether one was found.
+- Identical score bytes already imported give `DuplicateScore`, with `detail.existing_score_id`.
+  The same title with different content is imported as a new score, with a `name_conflict` warning.
+- A score that fails the time-signature check **is imported**, with `consistency.consistent = false`.
+  Analysis against it is refused (FR-006).
 
 ### `attach_media` behaviour (FR-009, FR-010)
 
-- The path must name a regular file the caller has **finished writing**. The engine copies it into its work
-  directory, hashing as it goes.
-- The take becomes `complete` only when all three hold: the whole file is copied, the source's size and modification
-  time are unchanged across the copy, and an FFmpeg probe (file protocol only) finds an audio stream it can decode.
+- The path must name a regular file the caller has **finished writing**.
+  The engine copies it into its work directory, hashing as it goes.
+- The take becomes `complete` only when all three hold: the whole file is copied, the source's size and modification time are unchanged across the copy, and an FFmpeg probe (file protocol only) finds an audio stream it can decode.
 - On any error, the partial or rejected copy is deleted, the take stays `receiving`, and `last_media_error` is set.
   A later attempt may succeed.
-- Video files are accepted, and only their audio track is used. The chosen track and why it was chosen are in
-  `media.audio_track`.
+- Video files are accepted, and only their audio track is used.
+  The chosen track and why it was chosen are in `media.audio_track`.
 
 ## Guarantees for the silence rule (Principle I, FR-010, SC-007)
 
-- The API takes media only as a finished file. There is no streaming input, no callback, no event and no observer.
-- Until a take is `complete`, these all return `TakeNotComplete`: `start_analysis`, `take_report`, and anything else
-  that could expose pitch, timing, position or correctness. `Take.media` is `None` during that time.
+- The API takes media only as a finished file.
+  There is no streaming input, no callback, no event and no observer.
+- Until a take is `complete`, these all return `TakeNotComplete`: `start_analysis`, `take_report`, and anything else that could expose pitch, timing, position or correctness.
+  `Take.media` is `None` during that time.
 - `Analysis.progress` holds only a stage name and a fraction, and never any performance data.
 
 ## Errors
@@ -138,14 +141,14 @@ pub enum ErrorKind {
 }
 ```
 
-`Error` implements `std::error::Error` and `Display`, and serialises as `$defs/Error` (`reason`, `message`,
-`detail`). Messages are specific (FR-021). For example, `NoAudioTrack` says "<file> contains video but no audio
-track to analyse", and `AnalysisNotReady` carries the latest job's state and progress in `detail`.
+`Error` implements `std::error::Error` and `Display`, and serialises as `$defs/Error` (`reason`, `message`, `detail`).
+Messages are specific (FR-021).
+For example, `NoAudioTrack` says "<file> contains video but no audio track to analyse", and `AnalysisNotReady` carries the latest job's state and progress in `detail`.
 
 ## CLI: `hindsight` (crate `hindsight-cli`)
 
-The CLI is a thin layer over the API, for scripts (FR-002, SC-001). State lives only in memory, so each invocation
-creates an engine, runs one workflow, prints one JSON document to stdout, and exits.
+The CLI is a thin layer over the API, for scripts (FR-002, SC-001).
+State lives only in memory, so each invocation creates an engine, runs one workflow, prints one JSON document to stdout, and exits.
 
 ```text
 hindsight run   --score PATH [--sidecar PATH | --no-sidecar] [--provenance hand_authored|publisher_musicxml]
@@ -157,14 +160,14 @@ hindsight score PATH [--sidecar PATH] [--part ID] [--pretty]   # import only; pr
 hindsight info  [--pretty]                                     # prints SystemInfo
 ```
 
-- `run` prints `$defs/RunOutput`. It imports the score, then for each take: creates it, attaches the media, runs the
-  analysis (waiting for it), applies the rating if one is given, and builds the take report. Finally it builds the
-  aggregate, unless `--no-aggregate` is passed. Progress lines go to **stderr** (stage and fraction only), and
-  only after each take's media is complete.
+- `run` prints `$defs/RunOutput`.
+  It imports the score, then for each take: creates it, attaches the media, runs the analysis (waiting for it), applies the rating if one is given, and builds the take report.
+  Finally it builds the aggregate, unless `--no-aggregate` is passed.
+  Progress lines go to **stderr** (stage and fraction only), and only after each take's media is complete.
 - **Exit codes**:
-  - `0`: the workflow ran. Per-take errors, `low_confidence` and `not_analysable` results appear in the output, not
-    in the exit code.
+  - `0`: the workflow ran.
+    Per-take errors, `low_confidence` and `not_analysable` results appear in the output, not in the exit code.
   - `1`: score-level failure, with `error` set in the output.
   - `2`: usage error (clap).
-- With `--ear-training` and a take missing its `--rating`, that take's `report` is null and its `error` is
-  `rating_required`. This mirrors the API.
+- With `--ear-training` and a take missing its `--rating`, that take's `report` is null and its `error` is `rating_required`.
+  This mirrors the API.

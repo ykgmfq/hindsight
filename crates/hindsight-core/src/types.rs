@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 // ---------------------------------------------------------------------------------------------
-// Identifiers (spec.md)
+// Identifiers
 // ---------------------------------------------------------------------------------------------
 
 /// The only source of randomness in the crate: identifiers never enter an analysis computation
@@ -30,7 +30,7 @@ macro_rules! id_type {
         pub struct $name(String);
 
         impl $name {
-            // `ReportId::generate` is first used by the report story.
+            /// A fresh random id.
             #[allow(dead_code)]
             pub(crate) fn generate() -> Self {
                 $name(format!(concat!($prefix, "{}"), random_hex()))
@@ -270,6 +270,7 @@ pub struct Reason {
 }
 
 impl Reason {
+    /// A reason with the given code and message.
     pub(crate) fn new(code: &str, message: impl Into<String>) -> Reason {
         Reason {
             code: code.to_string(),
@@ -334,7 +335,7 @@ pub struct Settings {
 /// A partial settings change. Fields left as `None` are kept.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SettingsUpdate {
-    /// New ear-training flag.
+    /// The ear-training flag to set.
     pub ear_training_enabled: Option<bool>,
 }
 
@@ -343,6 +344,7 @@ pub struct SettingsUpdate {
 pub(crate) mod round {
     use serde::Serializer;
 
+    /// `x` rounded to a multiple of `1 / scale`, with non-finite values and negative zero as 0.
     fn r(x: f64, scale: f64) -> f64 {
         if !x.is_finite() {
             return 0.0;
@@ -353,7 +355,6 @@ pub(crate) mod round {
 
     macro_rules! rounder {
         ($name:ident, $name_opt:ident, $scale:expr) => {
-            // Some rounders are first used by the report types (US4).
             #[allow(dead_code)]
             pub fn $name<S: Serializer>(x: &f64, s: S) -> Result<S::Ok, S::Error> {
                 s.serialize_f64(r(*x, $scale))
@@ -564,6 +565,7 @@ pub enum MediaError {
 }
 
 impl MediaError {
+    /// The media failure that an error kind stands for, if it is one.
     pub(crate) fn from_kind(kind: ErrorKind) -> Option<MediaError> {
         Some(match kind {
             ErrorKind::Interrupted => MediaError::Interrupted,
@@ -883,7 +885,7 @@ pub struct ExcludedCounts {
 pub enum MatchStatus {
     /// Right pitch.
     Correct,
-    /// More than 50 cents from the written note.
+    /// Too far from the written note to be the same pitch.
     WrongPitch,
 }
 
@@ -1377,6 +1379,7 @@ mod tests {
 
     #[test]
     fn rounding_is_applied_when_serialising() {
+        /// Fields rounded by each rounder.
         #[derive(Serialize)]
         struct R {
             #[serde(serialize_with = "round::cents")]
@@ -1424,6 +1427,7 @@ mod tests {
         assert!(errors.is_empty(), "{def}: {errors:?}\n{json}");
     }
 
+    /// A succeeded analysis result with unrounded numbers.
     fn sample_result() -> AnalysisResult {
         AnalysisResult {
             duration_seconds: 12.345_678,

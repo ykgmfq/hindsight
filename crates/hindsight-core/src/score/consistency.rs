@@ -13,6 +13,7 @@ pub(crate) struct MeasureVoices {
     pub voice_ends: Vec<(String, Ratio<i64>)>,
 }
 
+/// True for a double or final barline style.
 fn is_double(style: Option<&str>) -> bool {
     matches!(
         style,
@@ -20,6 +21,7 @@ fn is_double(style: Option<&str>) -> bool {
     )
 }
 
+/// True when the barline marks a repeat, an ending or a double barline.
 fn marks_boundary(b: &Option<Barline>) -> bool {
     match b {
         None => false,
@@ -93,6 +95,7 @@ mod tests {
     use super::*;
     use crate::score::model::{RepeatDirection, RepeatMark, TimeSignature};
 
+    /// A 4/4 measure of `actual` quarter notes.
     fn measure(index: usize, actual: i64, implicit: bool) -> Measure {
         Measure {
             index,
@@ -111,6 +114,7 @@ mod tests {
         }
     }
 
+    /// One voice per measure, ending where the measure's actual length ends.
     fn voices(ms: &[Measure]) -> Vec<MeasureVoices> {
         ms.iter()
             .map(|m| MeasureVoices {
@@ -120,6 +124,7 @@ mod tests {
             .collect()
     }
 
+    /// Check the measures with the voices implied by their lengths.
     fn run(ms: &[Measure]) -> Vec<ConsistencyIssue> {
         check(ms, &voices(ms))
     }

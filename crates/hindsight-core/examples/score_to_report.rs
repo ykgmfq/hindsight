@@ -2,7 +2,7 @@
 //! (SC-001): import, create a take, attach its finished media, analyse, report.
 //!
 //! ```sh
-//! cargo run -p hindsight-core --example score_to_report -- SCORE.musicxml TAKE.m4a [TAKE2.webm ...]
+//! cargo run -p hindsight-core --example score_to_report -- SCORE.musicxml TAKE.m4a [TAKE2.webm]
 //! ```
 //!
 //! Without arguments it uses the committed fixtures. A real GUI would call `import_score` and
@@ -15,6 +15,7 @@ use hindsight_core::{
 use std::path::PathBuf;
 use std::time::Duration;
 
+/// Run the workflow on the given score and takes, or on the committed fixtures.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     let mut args = std::env::args_os().skip(1).map(PathBuf::from);

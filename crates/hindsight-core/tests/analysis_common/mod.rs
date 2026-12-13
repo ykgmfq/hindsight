@@ -96,12 +96,11 @@ pub struct NoteCounts {
 
 /// Compare every correctly played note of `truth` with the result (SC-004, SC-005).
 ///
-/// A played note counts as matched when a result match with its note id starts within 100 ms of
-/// it and has status `correct`. For each matched note the onset must be within 20 ms of the true
-/// onset, the measured pitch within 5 cents of the true pitch and, for measured notes, the
-/// deviation within 5 cents of the true deviation. Notes the analysis must not measure (double
-/// stops) must have no deviation. At least `min_fraction` of the notes must be matched. Wrong
-/// notes are ignored here; see [`assert_wrong_notes`].
+/// A played note counts as matched when a result match with its note id starts within
+/// [`IDENTIFY_WINDOW_S`] of it and has status `correct`. For each matched note the onset, the
+/// measured pitch and, for measured notes, the deviation must be within the tolerances. Notes the
+/// analysis must not measure (double stops) must have no deviation. At least `min_fraction` of the
+/// notes must be matched. Wrong notes are ignored here; see [`assert_wrong_notes`].
 pub fn assert_notes(truth: &Truth, analysis: &Analysis, min_fraction: f64) -> NoteCounts {
     let result = result_of(analysis);
     let mut used = vec![false; result.matches.len()];
@@ -200,7 +199,7 @@ pub fn assert_notes(truth: &Truth, analysis: &Analysis, min_fraction: f64) -> No
     NoteCounts { expected, matched }
 }
 
-/// The jumps must be exactly the truth's: same kind, same events, time within 20 ms.
+/// The jumps must be exactly the truth's: same kind, same events, time within the onset tolerance.
 pub fn assert_jumps(truth: &Truth, analysis: &Analysis) {
     let found = &result_of(analysis).alignment.jumps;
     assert_eq!(
@@ -229,7 +228,7 @@ pub fn assert_missed(truth: &Truth, analysis: &Analysis) {
     assert_eq!(missed, truth.missed_event_indices);
 }
 
-/// The tuning offset must be within 3 cents of the truth.
+/// The tuning offset must be within the tuning tolerance of the truth.
 pub fn assert_tuning(truth: &Truth, analysis: &Analysis) {
     let got = result_of(analysis).tuning_offset_cents;
     assert!(

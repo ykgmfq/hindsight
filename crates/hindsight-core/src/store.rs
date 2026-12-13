@@ -1,8 +1,7 @@
 //! The in-memory registry (ADR 0008) and the private work directory.
 //!
 //! Every method takes a short-lived lock and never holds it across a file or CPU-heavy call, so
-//! other threads are never blocked behind a long job (FR-022). The registry sits behind the
-//! [`Store`] trait so that a later persistence feature can add SQLite.
+//! other threads are never blocked behind a long job (FR-022).
 
 use crate::error::{Error, ErrorKind, Result};
 use crate::score::model::{ScoreStructure, Warning};
@@ -24,8 +23,11 @@ pub(crate) trait Store: Send + Sync {
     /// Insert a score, enforcing the duplicate rules. Returns the stored summary (which may
     /// carry a `name_conflict` warning).
     fn insert_score(&self, rec: ScoreRecord) -> Result<ScoreSummary>;
+    /// All scores, in import order.
     fn scores(&self) -> Vec<ScoreSummary>;
+    /// One score with its structure.
     fn score(&self, id: &ScoreId) -> Option<(ScoreSummary, Arc<ScoreStructure>)>;
+    /// Update a score in place; `None` when it does not exist.
     fn update_score(
         &self,
         id: &ScoreId,
@@ -34,25 +36,35 @@ pub(crate) trait Store: Send + Sync {
 
     /// Insert a take and register it with its score.
     fn insert_take(&self, take: Take) -> Result<Take>;
+    /// One take.
     fn take(&self, id: &TakeId) -> Option<Take>;
+    /// The takes of a score, oldest first.
     fn takes_of(&self, score: &ScoreId) -> Vec<Take>;
     /// Atomically update a take; the closure may fail, which leaves the take unchanged.
     fn update_take(&self, id: &TakeId, f: &mut dyn FnMut(&mut Take) -> Result<()>) -> Result<Take>;
 
+    /// Insert an analysis.
     fn insert_analysis(&self, analysis: Analysis);
+    /// One analysis.
     fn analysis(&self, id: &AnalysisId) -> Option<Analysis>;
+    /// The analyses of a take, oldest first.
     fn analyses_of(&self, take: &TakeId) -> Vec<Analysis>;
+    /// Update an analysis in place; `None` when it does not exist.
     fn update_analysis(
         &self,
         id: &AnalysisId,
         f: &mut dyn FnMut(&mut Analysis),
     ) -> Option<Analysis>;
 
+    /// Insert a report. A `cache_key` makes it findable by [`report_by_key`](Store::report_by_key).
     fn insert_report(&self, report: Report, cache_key: Option<String>);
+    /// One report.
     fn report(&self, id: &ReportId) -> Option<Report>;
+    /// The report stored under `key`, if any.
     fn report_by_key(&self, key: &str) -> Option<Report>;
 }
 
+/// Everything the in-memory store holds.
 #[derive(Default)]
 struct State {
     scores: HashMap<ScoreId, ScoreRecord>,
@@ -70,19 +82,23 @@ pub(crate) struct MemoryStore {
 }
 
 impl MemoryStore {
+    /// An empty store.
     pub fn new() -> MemoryStore {
         MemoryStore::default()
     }
 
+    /// Read access to the state; a poisoned lock is still usable.
     fn read(&self) -> std::sync::RwLockReadGuard<'_, State> {
         self.state.read().unwrap_or_else(|p| p.into_inner())
     }
 
+    /// Write access to the state; a poisoned lock is still usable.
     fn write(&self) -> std::sync::RwLockWriteGuard<'_, State> {
         self.state.write().unwrap_or_else(|p| p.into_inner())
     }
 }
 
+/// The score's summary with its current take count.
 fn summary_of(rec: &ScoreRecord) -> ScoreSummary {
     let mut s = rec.summary.clone();
     s.take_count = rec.take_ids.len();
@@ -285,6 +301,7 @@ impl WorkDir {
         })
     }
 
+    /// The directory's path.
     pub fn path(&self) -> &Path {
         &self.path
     }

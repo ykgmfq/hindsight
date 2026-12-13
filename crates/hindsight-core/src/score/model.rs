@@ -16,6 +16,7 @@ pub struct Warning {
 }
 
 impl Warning {
+    /// A warning without detail.
     pub(crate) fn new(code: &str, message: impl Into<String>) -> Warning {
         Warning {
             code: code.to_string(),
@@ -318,6 +319,7 @@ impl Step {
         }
     }
 
+    /// The step named by a letter `A` to `G`.
     pub(crate) fn parse(s: &str) -> Option<Step> {
         Some(match s {
             "C" => Step::C,
@@ -360,6 +362,7 @@ impl Pitch {
         }
     }
 
+    /// The written name of a pitch, such as `C#4` or `Bb2`.
     pub(crate) fn spell(step: Step, alter: i32, octave: i32) -> String {
         let acc = if alter > 0 {
             "#".repeat(alter as usize)

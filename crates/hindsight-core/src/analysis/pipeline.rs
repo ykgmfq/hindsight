@@ -1,11 +1,7 @@
 //! The analysis pipeline (ADR 0004, ADR 0005, ADR 0007) and the job that runs it on the
 //! worker thread.
 //!
-//! `run` is a pure function of its inputs (the stored media, the score model, the constants of
-//! [`ANALYSIS_VERSION`] and the FFmpeg build): single-threaded, f64 math, no randomness, no ids.
-//! It reports progress and checks for cancellation at stage boundaries only.
-//!
-//! Stages: `decoding`, `pitch`, `onsets`, `aligning`, `reporting`, `done`.
+//! `run` reports progress and checks for cancellation at stage boundaries only.
 
 use super::{align, confidence, digest, onset, pyin, refine, segment, tuning};
 use crate::error::{Error, ErrorKind, Result};
@@ -26,7 +22,7 @@ pub const ANALYSIS_VERSION: &str = "1.1.0";
 
 /// Audio shorter than this (seconds) is `too_short` (spec.md, Edge cases).
 const MIN_SECONDS: f64 = 1.0;
-/// A peak below this amplitude (-60 dBFS) is `silent` (spec.md, Edge cases).
+/// A peak below this amplitude is `silent` (spec.md, Edge cases).
 const SILENCE_PEAK: f32 = 0.001;
 /// Fewer pitched notes than this is `no_pitched_notes` (spec.md, Edge cases).
 const MIN_NOTES: usize = 3;
@@ -70,6 +66,7 @@ pub(crate) struct Verdict {
 }
 
 impl Verdict {
+    /// Build a verdict and compute its digest.
     fn new(outcome: Outcome, reason: Option<Reason>, result: Option<AnalysisResult>) -> Verdict {
         let digest = digest::result_digest(outcome, result.as_ref());
         Verdict {
@@ -80,6 +77,7 @@ impl Verdict {
         }
     }
 
+    /// A verdict without a result: the take is kept but cannot be analysed, for the given reason.
     fn not_analysable(code: &str, message: impl Into<String>) -> Verdict {
         Verdict::new(
             Outcome::NotAnalysable,
@@ -115,7 +113,6 @@ fn enter(ctl: &dyn Control, stage: Stage) -> bool {
 /// internal failure (the analysis becomes `failed`); problems with the take itself are
 /// `not_analysable` verdicts instead.
 pub(crate) fn run(inputs: &Inputs, ctl: &dyn Control) -> Result<Option<Verdict>> {
-    // Decoding.
     if !enter(ctl, Stage::Decoding) {
         return Ok(None);
     }
@@ -147,7 +144,6 @@ pub(crate) fn run(inputs: &Inputs, ctl: &dyn Control) -> Result<Option<Verdict>>
         )));
     }
 
-    // Pitch.
     if !enter(ctl, Stage::Pitch) {
         return Ok(None);
     }
@@ -155,7 +151,6 @@ pub(crate) fn run(inputs: &Inputs, ctl: &dyn Control) -> Result<Option<Verdict>>
     let f0 = refine::refine(&track);
     drop(track);
 
-    // Onsets and segmentation.
     if !enter(ctl, Stage::Onsets) {
         return Ok(None);
     }
@@ -172,7 +167,6 @@ pub(crate) fn run(inputs: &Inputs, ctl: &dyn Control) -> Result<Option<Verdict>>
         )));
     }
 
-    // Aligning, including the tuning offset.
     if !enter(ctl, Stage::Aligning) {
         return Ok(None);
     }
@@ -182,7 +176,6 @@ pub(crate) fn run(inputs: &Inputs, ctl: &dyn Control) -> Result<Option<Verdict>>
     }
     let tuned = tuning::estimate(&f0, &notes, &events);
 
-    // Reporting.
     if !enter(ctl, Stage::Reporting) {
         return Ok(None);
     }
@@ -299,6 +292,7 @@ mod tests {
     use super::*;
     use std::sync::Mutex;
 
+    /// A control that records the stages it is told about and cancels once `cancel_at` was reached.
     struct Recorder {
         stages: Mutex<Vec<Stage>>,
         cancel_at: Option<Stage>,
@@ -319,6 +313,7 @@ mod tests {
         }
     }
 
+    /// The G-major scale fixture, imported.
     fn scale() -> ScoreStructure {
         let mut req = crate::types::ImportScore::new(
             std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))

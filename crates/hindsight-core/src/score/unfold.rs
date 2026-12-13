@@ -9,12 +9,14 @@ use crate::types::Rational;
 use num_rational::Ratio;
 use std::collections::HashMap;
 
+/// A volta bracket: the measures it spans and the ending numbers it carries.
 struct Bracket {
     start: usize,
     end: usize,
     numbers: Vec<u32>,
 }
 
+/// The volta brackets of the score, in written order.
 fn brackets(measures: &[Measure]) -> Vec<Bracket> {
     let mut out = Vec::new();
     let mut open: Option<(usize, Vec<u32>)> = None;
@@ -56,6 +58,8 @@ fn brackets(measures: &[Measure]) -> Vec<Bracket> {
     out
 }
 
+/// The measure of the mark called `target`, falling back to a lone mark; without a target, the
+/// first mark.
 fn find_mark(marks: &[(Option<String>, usize)], target: Option<&str>) -> Option<usize> {
     match target {
         Some(t) => marks
@@ -93,6 +97,7 @@ pub(crate) fn playing_order(measures: &[Measure]) -> Result<Vec<usize>, String> 
             }
         }
     }
+    /// The first jump of kind `k` on measure `m`.
     fn has(m: &Measure, k: NavigationKind) -> Option<&JumpMark> {
         m.jumps.iter().find(|j| j.kind == k)
     }
@@ -191,6 +196,7 @@ pub(crate) fn playing_order(measures: &[Measure]) -> Result<Vec<usize>, String> 
     Ok(order)
 }
 
+/// An event of a written measure before it is placed in the unfolded order.
 struct Template {
     offset: Ratio<i64>,
     note_ids: Vec<String>,
@@ -289,6 +295,7 @@ mod tests {
     use super::*;
     use crate::types::Rational;
 
+    /// A plain 4/4 measure.
     fn m(index: usize) -> Measure {
         Measure {
             index,
@@ -307,6 +314,7 @@ mod tests {
         }
     }
 
+    /// A forward repeat barline.
     fn fwd() -> Option<Barline> {
         Some(Barline {
             style: None,
@@ -318,6 +326,7 @@ mod tests {
         })
     }
 
+    /// A backward repeat barline, repeated `times` times if given.
     fn back(times: Option<u32>) -> Barline {
         Barline {
             style: None,
@@ -329,6 +338,7 @@ mod tests {
         }
     }
 
+    /// A navigation mark of the given kind.
     fn jump(kind: NavigationKind, target: Option<&str>) -> JumpMark {
         JumpMark {
             kind,

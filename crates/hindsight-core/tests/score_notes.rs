@@ -1,12 +1,13 @@
 //! US1: note normalisation (FR-011, FR-015) against `special_notes.musicxml`.
 //!
-//! The score is written up a major second (`<transpose>` diatonic 1, chromatic 2): written A2 sounds
-//! as B2. Divisions are 2 in measures 1-3 and 3 in measure 4.
+//! The score is written up a major second (`<transpose>` diatonic 1, chromatic 2): written A2
+//! sounds as B2. Divisions are 2 in measures 1-3 and 3 in measure 4.
 mod support;
 
 use hindsight_core::*;
 use support::*;
 
+/// The note with the given id.
 fn find<'a>(notes: &'a [ScoreNote], id: &str) -> &'a ScoreNote {
     notes.iter().find(|n| n.id == id).unwrap_or_else(|| {
         panic!(
@@ -16,6 +17,7 @@ fn find<'a>(notes: &'a [ScoreNote], id: &str) -> &'a ScoreNote {
     })
 }
 
+/// The notes of `special_notes.musicxml`.
 fn special() -> Vec<ScoreNote> {
     let engine = test_engine();
     import_full(&engine, "special_notes.musicxml")
@@ -162,7 +164,8 @@ fn scale_markings_are_carried_to_the_notes() {
     // A2 on the G string with finger 1: 2 semitones above the open string => x = 2 => I.
     assert_eq!(notes[1].pitch.name, "A2");
     assert_eq!(notes[1].position.as_deref(), Some("I"));
-    // F#3 on the D string with finger 3: 4 semitones above open D (D3=50, F#3=54), x = 4 - 2 = 2 => I.
+    // F#3 on the D string with finger 3: 4 semitones above open D (D3=50, F#3=54), so
+    // x = 4 - 2 = 2, which is I.
     assert_eq!(notes[6].pitch.name, "F#3");
     assert_eq!(notes[6].position.as_deref(), Some("I"));
     assert!(notes[20].string.is_none() && notes[20].position.is_none());

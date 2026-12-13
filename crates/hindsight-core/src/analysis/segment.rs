@@ -1,16 +1,12 @@
 //! Note segmentation (ADR 0004).
 //!
-//! A new note starts at a voicing onset, at a pitch change of more than 50 cents held for at
-//! least 3 frames, or at an onset-envelope peak inside a voiced stretch (which catches re-bowed
-//! repeated pitches). The onset time is traced back to the start of the attack on the fine RMS
-//! envelope. Each segment carries its onset, offset, median pitch (over the stable part, ADR 0004) and
-//! voiced share.
+//! The onset time is traced back to the start of the attack on the fine RMS envelope.
 
 use super::onset::OnsetEnvelope;
 use super::refine::F0Track;
 use super::{HOP, SR, frame_seconds};
 
-/// Voiced runs shorter than this many frames are not notes (46 ms).
+/// Voiced runs shorter than this many frames are not notes.
 const MIN_RUN_FRAMES: usize = 4;
 /// An unvoiced gap of at most this many frames inside a note is bridged.
 const MAX_BRIDGED_GAP: usize = 2;
@@ -22,7 +18,7 @@ const PITCH_SPLIT_FRAMES: usize = 3;
 const PITCH_REFERENCE_FRAMES: usize = 8;
 /// Smallest note, in frames, between two splits inside a run.
 const MIN_NOTE_FRAMES: usize = 5;
-/// An envelope peak splits a note only when the fine RMS rises by this factor (+3 dB) within a
+/// An envelope peak splits a note only when the fine RMS rises by this factor within a
 /// short window around it: this separates a new bow stroke from vibrato.
 const REARTICULATION_RISE: f64 = 1.41;
 /// How far before an attack start the search for the preceding minimum reaches.
@@ -59,6 +55,7 @@ impl Segment {
     }
 }
 
+/// The median of `v`, which is sorted in place; 0 for an empty slice.
 fn median(v: &mut [f64]) -> f64 {
     v.sort_by(f64::total_cmp);
     let n = v.len();
@@ -333,12 +330,14 @@ mod tests {
     use super::super::testutil::{Note, add_noise, render};
     use super::*;
 
+    /// Segment mono audio `x` end to end.
     fn run(x: &[f32]) -> Vec<Segment> {
         let f0 = refine(&track(x));
         let env = onset::analyse(x);
         segment(&f0, &env)
     }
 
+    /// Assert that `segs` match the ground-truth `notes` within the onset and pitch tolerances.
     fn check(notes: &[Note], segs: &[Segment], onset_tol: f64, cents_tol: f64) {
         assert_eq!(
             segs.len(),

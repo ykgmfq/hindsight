@@ -10,29 +10,28 @@ TONE_A="sine=frequency=220:duration=2:sample_rate=44100"   # A3
 TONE_B="sine=frequency=330:duration=2:sample_rate=44100"   # E4
 VIDEO="color=c=gray:size=64x48:rate=5:duration=2"
 
-# Audio-only files, one per container/codec the tests must accept (scenario 2.1).
+# Audio-only files, one per container/codec the tests must accept.
 "${FF[@]}" -f lavfi -i "$TONE_A" -c:a flac tone.flac
 "${FF[@]}" -f lavfi -i "$TONE_A" -c:a libmp3lame -b:a 64k tone.mp3
 "${FF[@]}" -f lavfi -i "$TONE_A" -c:a aac -b:a 64k tone.m4a
 "${FF[@]}" -f lavfi -i "$TONE_A" -c:a libopus -b:a 48k tone.webm
 
-# MP4 with video and audio (scenario 2.2), and MP4 with video only (scenario 2.4).
+# MP4 with video and audio, and MP4 with video only.
 "${FF[@]}" -f lavfi -i "$VIDEO" -f lavfi -i "$TONE_A" -c:v mpeg4 -c:a aac -b:a 64k -shortest video_audio.mp4
 "${FF[@]}" -f lavfi -i "$VIDEO" -c:v mpeg4 video_only.mp4
 
-# MKV with two audio tracks, the second flagged default (scenario 2.3).
-# Track 0 is 220 Hz (not default), track 1 is 330 Hz (default).
+# MKV with two audio tracks, the second flagged default.
 "${FF[@]}" -f lavfi -i "$TONE_A" -f lavfi -i "$TONE_B" \
   -map 0:a -map 1:a -c:a flac \
   -disposition:a:0 0 -disposition:a:1 default \
   -metadata:s:a:0 title="first" -metadata:s:a:1 title="second" \
   two_audio_tracks.mkv
 
-# A corrupt file: real media truncated to 2 KiB (scenario 2.4). ffmpeg writes the MP4 `moov`
-# index at the end, so the cut file has no index and cannot be opened.
+# A corrupt file: real media truncated to 2 KiB. ffmpeg writes the MP4 `moov` index at the end,
+# so the cut file has no index and cannot be opened.
 head -c 2048 tone.m4a > corrupt.m4a
 
-# Plain text with an audio extension: the probe must refuse it as undecodable (scenario 2.4).
+# Plain text with an audio extension.
 echo "this is not audio" > not_audio.flac
 
 # The walkthrough takes: a clean take of scale_g_major.musicxml, and one with a restart

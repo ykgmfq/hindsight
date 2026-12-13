@@ -3,6 +3,7 @@
 use super::model::{Measure, ScoreNote, Section, SectionSource};
 use super::musicxml::MeasureMarks;
 
+/// True for a double or final barline style.
 fn is_double(style: Option<&str>) -> bool {
     matches!(
         style,
@@ -25,6 +26,7 @@ fn double_barline_before(measures: &[Measure], i: usize) -> bool {
     i > 0 && (after(&measures[i - 1]) || before(&measures[i]))
 }
 
+/// The default label of a section made of measures `first` to `last`.
 fn range_label(measures: &[Measure], first: usize, last: usize) -> String {
     if first == last {
         format!("m. {}", measures[first].number)
@@ -93,6 +95,7 @@ mod tests {
     use crate::score::model::{Barline, TimeSignature};
     use crate::types::Rational;
 
+    /// A 4/4 measure.
     fn measure(index: usize) -> Measure {
         Measure {
             index,
@@ -111,6 +114,7 @@ mod tests {
         }
     }
 
+    /// `n` measures without marks.
     fn marks(n: usize) -> Vec<MeasureMarks> {
         vec![MeasureMarks::default(); n]
     }

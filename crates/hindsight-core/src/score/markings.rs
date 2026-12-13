@@ -86,7 +86,8 @@ pub(crate) fn subdivision(offset: Rational, ts: TimeSignature) -> Subdivision {
     }
 }
 
-/// Why a note is aligned but never measured (spec.md, Key entities: Score): trills and tremolo, harmonics.
+/// Why a note is aligned but never measured (spec.md, Key entities: Score): trills and tremolo,
+/// harmonics.
 pub(crate) fn excluded_reason(ornament: bool, harmonic: bool) -> Option<ExcludedReason> {
     if ornament {
         Some(ExcludedReason::Ornament)
@@ -142,7 +143,8 @@ mod tests {
             derive_position(Some(1), Some(Fingering::Finger(1)), 60).as_deref(),
             Some("II")
         );
-        // Finger 4 three semitones above finger 1: D4 (62) with finger 4 on the A string => x = 5 - 3 = 2.
+        // Finger 4 three semitones above finger 1: D4 (62) with finger 4 on the A string, so
+        // x = 5 - 3 = 2.
         assert_eq!(
             derive_position(Some(1), Some(Fingering::Finger(4)), 62).as_deref(),
             Some("I")

@@ -1,8 +1,7 @@
 //! US3: alignment confidence (SC-011, ADR 0005).
 //!
-//! Calibration criteria: every take of the right piece, including restarts, skips and wrong notes,
-//! scores at least 0.80, and every take of a different piece at most 0.40. The threshold is 0.60.
-//! A different piece is `low_confidence`, carries no per-note deviations, and has a reason.
+//! The calibration criteria are in ADR 0005. A different piece is `low_confidence`, carries no
+//! per-note deviations, and has a reason.
 mod analysis_common;
 mod support;
 
@@ -15,6 +14,7 @@ const RIGHT_PIECE_MIN: f64 = 0.80;
 const DIFFERENT_PIECE_MAX: f64 = 0.40;
 const THRESHOLD: f64 = 0.60;
 
+/// The alignment confidence of a finished analysis.
 fn confidence(a: &Analysis) -> f64 {
     result_of(a).alignment.confidence
 }

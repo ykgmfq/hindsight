@@ -1,7 +1,6 @@
 //! Continuous pitch refinement (ADR 0004).
 //!
-//! pYIN quantises its output to 10-cent bins, which alone could use up the 5-cent tolerance. For
-//! each voiced frame the YIN trough nearest the pYIN period is refined by parabolic
+//! For each voiced frame the YIN trough nearest the pYIN period is refined by parabolic
 //! interpolation, which gives a continuous f0 in cents.
 
 use super::pyin::PyinTrack;
@@ -74,6 +73,7 @@ mod tests {
     use super::super::testutil::{Note, add_noise, render};
     use super::*;
 
+    /// Median and 10-to-90 percentile spread of the voiced refined pitch in `[t0, t1]` seconds.
     fn stable_median(f0: &F0Track, t0: f64, t1: f64) -> (f64, f64) {
         let mut v: Vec<f64> = (0..f0.len())
             .filter(|&i| {

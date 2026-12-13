@@ -38,6 +38,7 @@ impl JobCtl {
     }
 }
 
+/// Handle to the worker thread and its queue.
 pub(crate) struct Worker {
     tx: Mutex<Option<Sender<AnalysisId>>>,
     cancel: Arc<AtomicBool>,
@@ -109,6 +110,7 @@ mod tests {
     use std::sync::atomic::AtomicUsize;
     use std::time::Duration;
 
+    /// A progress sink that discards progress.
     fn sink() -> ProgressSink {
         Arc::new(|_, _| {})
     }

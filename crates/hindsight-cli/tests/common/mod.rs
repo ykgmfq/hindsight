@@ -4,22 +4,27 @@
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
+/// The `hindsight` binary under test.
 pub fn bin() -> Command {
     Command::new(env!("CARGO_BIN_EXE_hindsight"))
 }
 
+/// The fixture directory of `hindsight-core`.
 pub fn core_fixtures() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../hindsight-core/tests/fixtures")
 }
 
+/// The path of a score fixture.
 pub fn score_fixture(name: &str) -> PathBuf {
     core_fixtures().join("scores").join(name)
 }
 
+/// The path of a media fixture.
 pub fn media_fixture(name: &str) -> PathBuf {
     core_fixtures().join("media").join(name)
 }
 
+/// The single JSON document on stdout; panics when stdout is anything else.
 pub fn stdout_json(out: &Output) -> serde_json::Value {
     serde_json::from_slice(&out.stdout).unwrap_or_else(|e| {
         panic!(
@@ -29,6 +34,7 @@ pub fn stdout_json(out: &Output) -> serde_json::Value {
     })
 }
 
+/// Validate `value` against `$defs/<def_name>` of the types schema.
 pub fn assert_valid(def_name: &str, value: &serde_json::Value) {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../specs/001-headless-backend/contracts/hindsight-types.schema.json");

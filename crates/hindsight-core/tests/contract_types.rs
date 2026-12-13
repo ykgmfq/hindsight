@@ -29,6 +29,7 @@ struct Reports {
 }
 
 impl Reports {
+    /// Record and check a take report, including the copy returned by `report(id)`.
     fn take(&mut self, engine: &Engine, r: &TakeReport) {
         let json = check("TakeReport", r);
         assert_eq!(json["kind"], "take");
@@ -47,6 +48,7 @@ impl Reports {
         self.docs.push(json);
     }
 
+    /// Record and check an aggregate report, including the copy returned by `report(id)`.
     fn aggregate(&mut self, engine: &Engine, r: &AggregateReport) {
         let json = check("AggregateReport", r);
         assert_eq!(json["kind"], "aggregate");
@@ -291,6 +293,7 @@ fn system_info_settings_and_every_kind_of_error_validate() {
         .unwrap();
 
     let mut errors: Vec<Error> = Vec::new();
+    /// Collect the error of a call that must fail.
     fn fails<T: std::fmt::Debug>(errors: &mut Vec<Error>, r: hindsight_core::Result<T>) {
         errors.push(r.expect_err("the call must fail"));
     }

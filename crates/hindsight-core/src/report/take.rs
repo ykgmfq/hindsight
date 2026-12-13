@@ -137,6 +137,7 @@ pub(crate) fn build(
     })
 }
 
+/// Counts for a report without per-note data.
 fn zero_counts() -> ReportCounts {
     ReportCounts {
         matched: 0,
@@ -148,6 +149,7 @@ fn zero_counts() -> ReportCounts {
     }
 }
 
+/// Counts of the matched, extra, missed and excluded notes of a result.
 fn counts_of(r: &AnalysisResult) -> ReportCounts {
     let correct = r
         .matches
@@ -340,6 +342,7 @@ pub(crate) mod fixtures {
         }
     }
 
+    /// An analysed result with the given matches and confidence.
     pub fn result(matches: Vec<Match>, confidence: f64) -> AnalysisResult {
         AnalysisResult {
             duration_seconds: 30.0,
@@ -375,6 +378,7 @@ pub(crate) mod fixtures {
         }
     }
 
+    /// A succeeded analysis of `take` with the given outcome, result and reason.
     pub fn analysis(
         take: &TakeId,
         score: &ScoreId,
@@ -442,6 +446,7 @@ mod tests {
     use crate::score::model::{Fingering, Pitch, Step};
     use crate::types::{Rating, ScoreId, TakeId};
 
+    /// The pitch C#4.
     fn cs4() -> Pitch {
         Pitch::new(Step::C, 1, 4)
     }
@@ -470,6 +475,7 @@ mod tests {
         (score(&notes), m)
     }
 
+    /// A fresh take and score id.
     fn ids() -> (TakeId, ScoreId) {
         (TakeId::generate(), ScoreId::generate())
     }

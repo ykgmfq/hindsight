@@ -46,6 +46,7 @@ fn pinned() -> Vec<(&'static str, &'static str)> {
 const CONTRACT: &str = include_str!("../../../specs/001-headless-backend/contracts/engine-api.md");
 const LIB_RS: &str = include_str!("../src/lib.rs");
 
+/// `s` without whitespace.
 fn squash(s: &str) -> String {
     s.chars().filter(|c| !c.is_whitespace()).collect()
 }
@@ -147,6 +148,7 @@ fn contract_sigs() -> Vec<Sig> {
     sigs
 }
 
+/// The signature of a pinned method as it is compared with the contract.
 fn pinned_sig(name: &str, ty: &str) -> Sig {
     let ty = squash(ty);
     let inner = ty.strip_prefix("fn(").expect("a fn pointer type");
@@ -226,6 +228,7 @@ const CALLBACK_WORDS: &[&str] = &[
     "Read",
 ];
 
+/// The words of `text` that name a callback, channel or stream type.
 fn offending_words(text: &str) -> Vec<String> {
     text.split(|c: char| !(c.is_alphanumeric() || c == '_'))
         .filter(|w| CALLBACK_WORDS.contains(w))
@@ -279,6 +282,7 @@ fn no_public_signature_takes_a_callback_channel_or_stream() {
     }
 }
 
+/// Assert that a public item mentions no callback, channel or stream type.
 fn check_item(file: &str, item: &str) {
     let bad = offending_words(item);
     assert!(

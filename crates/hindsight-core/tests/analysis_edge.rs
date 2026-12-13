@@ -51,7 +51,7 @@ fn assert_not_analysable(analysis: &Analysis, code: &str) {
 fn scenario_3_8_a_silent_take_is_not_analysable_and_kept() {
     let engine = test_engine();
     let (id, _) = import(&engine, "scale_g_major.musicxml");
-    // Exact zeros, and noise far below -60 dBFS.
+    // Exact zeros, and noise far below the silence threshold.
     for (name, perf) in [
         ("silence", presets::silence(5.0)),
         ("hiss", Performance::silent(5.0, 0.00005, 7)),

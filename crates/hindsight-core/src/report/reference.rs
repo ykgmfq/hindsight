@@ -1,9 +1,4 @@
 //! The fixed intonation reference `melodic-pythagorean-a`, version 1 (ADR 0006).
-//!
-//! A note's reference is equal temperament plus `1.955 cents x k`, where `k` is the note's
-//! distance in fifths from A on the line of fifths, read from its written spelling. Sharps and
-//! leading notes come out high, flats low, and the open strings fall where pure fifths tuned from
-//! A put them.
 
 use crate::score::model::{Pitch, Step};
 use crate::types::Reference;
@@ -45,6 +40,7 @@ pub(crate) fn reference() -> Reference {
 mod tests {
     use super::*;
 
+    /// The reference's departure from equal temperament for a written pitch, in cents.
     fn dev(step: Step, alter: i32, octave: i32) -> f64 {
         let p = Pitch::new(step, alter, octave);
         reference_cents(&p) - f64::from(p.midi) * 100.0

@@ -1,13 +1,9 @@
 //! Grouping of per-note deviations (ADR 0009, FR-015).
 //!
 //! The samples are the [`ReportNote`]s of one take report, or of every included take of an
-//! aggregate. They are grouped by pitch spelling, string, position, section and subdivision.
-//! Every group gives n, mean, median, standard deviation and standard error for intonation
-//! (cents) and rhythm (ms).
+//! aggregate. Notes left out of the string or position groups are counted in
+//! [`GroupingExclusions`].
 //!
-//! - A note with no string marking is left out of the string groups, and a note with no position
-//!   is left out of the position groups. Both are counted in [`GroupingExclusions`]. They still
-//!   count in the pitch, section and subdivision groups.
 //! - A wrong-pitch note has no `deviation_cents`, so it counts for rhythm only.
 //! - A note with neither figure (a wrong-pitch note outside any rhythm fit) is in no group and is
 //!   not counted in the exclusions.
@@ -135,6 +131,7 @@ pub(crate) fn string_name(string: u8) -> String {
     }
 }
 
+/// Samples of one kind (intonation or rhythm) collected for one group.
 #[derive(Default)]
 struct KindAcc {
     values: Vec<f64>,
@@ -144,6 +141,7 @@ struct KindAcc {
 }
 
 impl KindAcc {
+    /// Count one sample with the given value.
     fn add(&mut self, s: &Sample<'_>, value: f64) {
         self.values.push(value);
         self.takes.insert(s.take);
@@ -155,6 +153,7 @@ impl KindAcc {
         }
     }
 
+    /// The statistics of the collected samples; ties for the most frequent string go to the lowest.
     fn facts(&self) -> Facts {
         let st = stat(&self.values);
         // Most frequent string, the lowest number on a tie.
@@ -176,6 +175,7 @@ impl KindAcc {
     }
 }
 
+/// Everything collected for one group.
 #[derive(Default)]
 struct Acc {
     intonation: KindAcc,
@@ -249,6 +249,7 @@ fn natural_key(s: &str) -> (String, u64, String) {
     )
 }
 
+/// Position of a subdivision name in the display order; unknown names sort last.
 fn subdivision_rank(name: &str) -> usize {
     ["beat", "1/2", "1/4", "3/4", "1/3", "2/3", "other"]
         .iter()
@@ -369,10 +370,12 @@ pub(crate) mod tests {
         }
     }
 
+    /// One sample per note, all from the same take.
     fn samples<'a>(notes: &'a [ReportNote]) -> Vec<Sample<'a>> {
         notes.iter().map(|note| Sample { take: 0, note }).collect()
     }
 
+    /// True when `a` is present and equals `b` within rounding.
     fn near(a: Option<f64>, b: f64) -> bool {
         a.is_some_and(|a| (a - b).abs() < 1e-9)
     }

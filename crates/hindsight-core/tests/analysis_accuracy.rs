@@ -58,7 +58,7 @@ fn scenario_3_1_clean_takes_are_matched_and_measured_within_tolerance() {
         // The overall tempo is the one played (loosely: the fit has its own tolerance).
         let qpm_found = r.tempo.overall_qpm.expect("overall tempo");
         assert!((qpm_found - qpm).abs() / qpm < 0.05, "tempo {qpm_found}");
-        // The take is kept and now counts as analysed.
+        // The take is kept and counts as analysed.
         let take = engine.take(&analysis.take_id).unwrap();
         assert_eq!(take.state, TakeState::Analysed);
         assert!(take.media.is_some());
@@ -235,6 +235,5 @@ fn scenario_3_9_the_analysis_carries_the_score_review_status() {
             .collect::<Vec<_>>(),
         [ReviewStatus::Unreviewed, ReviewStatus::Checked]
     );
-    // The take report (US4) copies this status and its unreviewed notice; it is not
-    // available yet, so only the analysis is checked here.
+    // The take report copies this status; the report tests check that.
 }

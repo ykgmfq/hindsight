@@ -28,10 +28,12 @@ fn long_take(engine: &Engine) -> (ScoreId, TakeId) {
     (id, take)
 }
 
+/// True for a state that no longer changes.
 fn is_finished(state: AnalysisState) -> bool {
     matches!(state, AnalysisState::Succeeded | AnalysisState::Failed)
 }
 
+/// An engine whose work directory is created inside `parent`.
 fn engine_in(parent: &std::path::Path) -> Engine {
     Engine::new(EngineConfig {
         work_dir: Some(parent.to_path_buf()),

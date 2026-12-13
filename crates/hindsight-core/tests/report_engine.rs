@@ -147,6 +147,7 @@ fn the_aggregate_is_stored_and_rebuilt_only_when_its_inputs_change() {
     assert_valid_json("AggregateReport", &two);
 }
 
+/// Validate `value` against `$defs/<def>` of the types schema.
 fn assert_valid_json<T: serde::Serialize>(def: &str, value: &T) {
     assert_valid(def, &serde_json::to_value(value).unwrap());
 }

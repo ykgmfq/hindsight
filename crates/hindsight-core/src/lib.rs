@@ -3,8 +3,7 @@
 //! The Hindsight engine: score import, take storage, offline analysis and reports. It is a plain
 //! Rust library with no user interface, no sockets and no async runtime. A GUI embeds it in the
 //! same process, and `hindsight-cli` is a thin command-line layer over it. The signatures in
-//! this crate are the contract in `specs/001-headless-backend/contracts/engine-api.md`, and
-//! `tests/api_snapshot.rs` fails if the two drift apart.
+//! this crate are the contract in `specs/001-headless-backend/contracts/engine-api.md`.
 //!
 //! ## Workflow
 //!
@@ -40,38 +39,10 @@
 //! # }
 //! ```
 //!
-//! ## Threading (FR-022)
+//! ## Guarantees
 //!
-//! [`Engine`] is cheap to clone and `Send + Sync`. Every method takes `&self` and may be called
-//! from any thread at the same time.
-//!
-//! - **Blocking**: [`Engine::import_score`] (reads and parses a file) and [`Engine::attach_media`]
-//!   (copies and probes a file). They hold no engine-wide lock while working, so a GUI calls them
-//!   off its UI thread.
-//! - **Non-blocking**: every other method returns within milliseconds, whatever jobs are running.
-//!   [`Engine::start_analysis`] only queues a job: the job belongs to the engine, so ending the
-//!   calling thread or dropping values does not cancel it, and its state and progress stay
-//!   visible through [`Engine::analysis`] until the engine shuts down.
-//!
-//! There is no global state: several engines in one process are independent.
-//!
-//! ## The silence rule (Principle I)
-//!
-//! - Media is accepted only as a finished file. There is no streaming input, callback, event or
-//!   observer anywhere in the API.
-//! - Until a take is complete, every call that could expose pitch, timing, position or
-//!   correctness (such as [`Engine::start_analysis`] and [`Engine::take_report`]) returns
-//!   [`ErrorKind::TakeNotComplete`], and `Take::media` is `None`. This holds while
-//!   [`Engine::attach_media`] is still running on another thread.
-//! - `Analysis::progress` holds only a stage name and a fraction, never performance data.
-//!
-//! ## Errors and stability
-//!
-//! Every fallible method returns [`Result`], whose [`Error`] carries a stable [`ErrorKind`], a
-//! specific message and a JSON `detail`. After [`Engine::shutdown`] every method returns
-//! [`ErrorKind::Internal`]. The crate follows semver: within 1.x changes are additive only
-//! (see [`API_VERSION`]). Results are versioned separately, by `analysis_version` and the
-//! reference `{id, version}` in [`SystemInfo`].
+//! Threading (FR-022), the silence rule (FR-010) and the stability rules are stated in the
+//! contract.
 
 #![warn(missing_docs)]
 
@@ -94,19 +65,19 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use store::{MemoryStore, Store, WorkDir};
 
-/// The version of this API and its JSON types (semver; additive within 1.x).
+/// The version of this API and its JSON types.
 pub const API_VERSION: &str = "1.0.0";
 
 /// Configuration of an [`Engine`].
 #[derive(Debug, Clone)]
 pub struct EngineConfig {
-    /// Ear training on at start (default false).
+    /// Ear training on at start.
     pub ear_training_enabled: bool,
-    /// Largest accepted media file (default 4 GiB).
+    /// Largest accepted media file, in bytes.
     pub max_media_bytes: u64,
-    /// Longest accepted media duration (default 1800 s).
+    /// Longest accepted media duration, in seconds.
     pub max_media_seconds: u32,
-    /// Parent of the private work directory. Default: the system temp directory.
+    /// Parent of the private work directory; the system temp directory when `None`.
     pub work_dir: Option<PathBuf>,
 }
 
@@ -121,6 +92,7 @@ impl Default for EngineConfig {
     }
 }
 
+/// The state shared by all clones of an [`Engine`].
 struct Inner {
     config: EngineConfig,
     store: Arc<dyn Store>,
@@ -136,6 +108,7 @@ struct Inner {
 }
 
 impl Inner {
+    /// Stop the worker and remove the work directory; the engine answers `internal` afterwards.
     fn shutdown(&self) {
         self.alive.store(false, Ordering::SeqCst);
         self.worker.shutdown();
@@ -271,6 +244,7 @@ impl Engine {
         }
     }
 
+    /// Fail with the shut-down error once the engine was shut down.
     fn guard(&self) -> Result<()> {
         if self.inner.alive.load(Ordering::SeqCst) {
             Ok(())
@@ -449,6 +423,7 @@ impl Engine {
         self.inner.work_path.join(format!("{take}.media"))
     }
 
+    /// Copy the file into the work directory and probe the copy.
     fn copy_and_probe(&self, take: &TakeId, path: &Path) -> Result<MediaInfo> {
         let stored = self.stored_path_of(take);
         #[cfg(feature = "test-hooks")]
@@ -809,6 +784,7 @@ impl Engine {
             .ok_or_else(|| Error::not_found("analysis", id))
     }
 
+    /// The configuration the engine was created with.
     #[allow(dead_code)]
     pub(crate) fn config(&self) -> &EngineConfig {
         &self.inner.config

@@ -1,8 +1,6 @@
 //! `hindsight`: a thin command-line layer over `hindsight-core` for scripts (FR-002, SC-001).
 //!
-//! State lives only in memory, so each invocation creates an engine, runs one workflow, prints
-//! one JSON document to stdout and exits. Exit codes: 0 the workflow ran, 1 a score-level
-//! failure (the output carries `error`), 2 a usage error (clap).
+//! Output and exit codes are described in the engine API contract.
 
 use clap::{Args, CommandFactory, Parser, Subcommand};
 use hindsight_core::{
@@ -21,11 +19,13 @@ use std::time::Duration;
     version,
     about = "Hindsight practice analysis engine"
 )]
+/// The command line.
 struct Cli {
     #[command(subcommand)]
     command: Command,
 }
 
+/// The subcommands.
 #[derive(Subcommand)]
 enum Command {
     /// Import a score, analyse one or more takes against it and print the reports.
@@ -36,6 +36,7 @@ enum Command {
     Info(InfoArgs),
 }
 
+/// Arguments of `score`.
 #[derive(Args)]
 struct ScoreArgs {
     /// MusicXML (`.musicxml`, `.xml`) or compressed (`.mxl`) score.
@@ -60,6 +61,7 @@ struct ScoreArgs {
     pretty: bool,
 }
 
+/// Arguments of `run`.
 #[derive(Args)]
 struct RunArgs {
     /// MusicXML (`.musicxml`, `.xml`) or compressed (`.mxl`) score.
@@ -101,6 +103,7 @@ struct RunArgs {
     pretty: bool,
 }
 
+/// Arguments of `info`.
 #[derive(Args)]
 struct InfoArgs {
     /// Indent the JSON.
@@ -108,14 +111,17 @@ struct InfoArgs {
     pretty: bool,
 }
 
+/// Parse a `--provenance` value, reporting the engine's message on failure.
 fn parse_provenance(s: &str) -> Result<DeclaredProvenance, String> {
     s.parse::<DeclaredProvenance>().map_err(|e| e.message)
 }
 
+/// Parse a `--review-status` value, reporting the engine's message on failure.
 fn parse_review_status(s: &str) -> Result<ReviewStatus, String> {
     s.parse::<ReviewStatus>().map_err(|e| e.message)
 }
 
+/// Parse a `--rating` value, reporting the engine's message on failure.
 fn parse_rating(s: &str) -> Result<Rating, String> {
     s.parse::<Rating>().map_err(|e| e.message)
 }
@@ -125,6 +131,7 @@ fn absolute(p: &Path) -> PathBuf {
     std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf())
 }
 
+/// Print `value` as one JSON document on stdout.
 fn print<T: Serialize>(value: &T, pretty: bool) {
     let text = if pretty {
         serde_json::to_string_pretty(value)
@@ -134,6 +141,7 @@ fn print<T: Serialize>(value: &T, pretty: bool) {
     println!("{}", text.expect("types serialise"));
 }
 
+/// Print `error` as the output and give the exit code for a score-level failure.
 fn fail(error: &Error, pretty: bool) -> ExitCode {
     print(error, pretty);
     ExitCode::from(1)
@@ -157,6 +165,7 @@ fn import_request(
     req
 }
 
+/// The `score` subcommand: import only and print the score.
 fn score(args: ScoreArgs) -> ExitCode {
     let engine = match Engine::new(EngineConfig::default()) {
         Ok(e) => e,
@@ -284,6 +293,7 @@ fn run_take(
     Ok(run)
 }
 
+/// The `run` subcommand: one whole workflow, printed as one document.
 fn run(args: RunArgs) -> ExitCode {
     if args.labels.len() > args.takes.len() {
         Cli::command()
@@ -375,6 +385,7 @@ fn run(args: RunArgs) -> ExitCode {
     ExitCode::from(u8::from(out.error.is_some()))
 }
 
+/// The `info` subcommand: print the versions.
 fn info(args: InfoArgs) -> ExitCode {
     match Engine::new(EngineConfig::default()) {
         Ok(engine) => {
@@ -385,6 +396,7 @@ fn info(args: InfoArgs) -> ExitCode {
     }
 }
 
+/// Parse the command line and run the chosen subcommand.
 fn main() -> ExitCode {
     match Cli::parse().command {
         Command::Run(a) => run(a),

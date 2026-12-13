@@ -1,27 +1,11 @@
 //! Alignment of a performance to the unfolded score (ADR 0005).
 //!
-//! A Viterbi pass over (performed note, unfolded score event). From event `i` a performed note
-//! may
+//! Events that cannot be measured (double stops, grace notes, trills, harmonics) are wildcards: a
+//! performed note may be absorbed by one at no cost, and the path may skip over one for free, so
+//! double stops do not break the alignment.
 //!
-//! * advance to `i + 1`, or skip forward over up to three score notes (a penalty per skipped
-//!   note; chord, grace, ornament and harmonic events are skipped for free),
-//! * be an *extra* note that matches nothing (the cursor stays at `i`), or
-//! * **jump** to the start of any measure of the unfolded sequence, backward (a restart, or a
-//!   repeat the score lacks) or forward (a passage not played), at a fixed penalty.
-//!
-//! Emission cost is a robust (Cauchy) cost on the distance in cents between the measured pitch,
-//! after the candidate tuning offset, and the reference pitch. Events that cannot be measured
-//! (double stops, grace notes, trills, harmonics) are wildcards: a performed note may be
-//! absorbed by one at no cost, and the path may skip over one for free, so double stops do not
-//! break the alignment. A second pass adds a log-ratio cost on the performed against the
-//! scored inter-onset interval, scaled by the global tempo found in the first pass; this tells
-//! apart repetitive figures such as scales and arpeggios. Jumps to measure starts use a running
-//! minimum, so one pass costs O(notes x events). Ties go to the lowest index, so the result is
-//! deterministic.
-//!
-//! Classification: a match more than 50 cents from the reference is `wrong_pitch`; performed
-//! notes with no score event are extra; score events inside the aligned range that no performed
-//! note reached are missed.
+//! Jumps to measure starts use a running minimum, so one pass costs O(notes x events). Ties go to
+//! the lowest index, so the result is deterministic.
 
 use super::segment::Segment;
 use crate::report::reference::reference_cents;
@@ -49,7 +33,7 @@ const START_OTHER_COST: f64 = 3.0;
 /// Weight and cap of the second pass's inter-onset cost.
 const TIME_WEIGHT: f64 = 1.5;
 const TIME_CAP: f64 = 0.916_290_731_874_155; // ln 2.5
-/// Beyond this many cents a match is a wrong pitch (ADR 0005).
+/// Beyond this many cents a match is a wrong pitch.
 pub(crate) const WRONG_PITCH_CENTS: f64 = 50.0;
 
 /// What a score event is for alignment and measurement.
@@ -218,6 +202,7 @@ impl Alignment {
     }
 }
 
+/// Cost of matching a note measured at `measured` cents to `ev`; wildcard events are free.
 fn emission(ev: &ScoreEvent, measured: f64, offset: f64) -> f64 {
     if ev.is_wildcard() {
         return 0.0;
@@ -226,6 +211,7 @@ fn emission(ev: &ScoreEvent, measured: f64, offset: f64) -> f64 {
     (1.0 + d * d).ln().min(MAX_EMISSION_COST)
 }
 
+/// Cost of starting the path at `ev`.
 fn start_cost(ev: &ScoreEvent) -> f64 {
     if ev.index == 0 {
         0.0
@@ -242,6 +228,8 @@ const BP_EXTRA: u32 = 1 << 30;
 const BP_JUMP: u32 = 1 << 31;
 const BP_MASK: u32 = BP_EXTRA - 1;
 
+/// The result of one Viterbi pass: back-pointers for the matched (`M`) and extra (`X`) states and
+/// the cheapest final state.
 struct Dp {
     /// Back-pointer of `M(j, i)` at `j * n + i`.
     bp_m: Vec<u32>,
@@ -251,6 +239,8 @@ struct Dp {
     final_state: (bool, usize), // (is_extra, event)
 }
 
+/// Run one Viterbi pass. With `spb` (seconds per quarter note) the inter-onset timing cost is
+/// added.
 fn run_dp(notes: &[Segment], events: &[ScoreEvent], offset: f64, spb: Option<f64>) -> Dp {
     let n = events.len();
     let jn = notes.len();
@@ -406,6 +396,7 @@ fn trace(dp: &Dp, n: usize, jn: usize) -> Vec<(bool, usize, Option<usize>)> {
     path
 }
 
+/// Turn the cheapest path of `dp` into assignments, jumps and missed events.
 fn build(notes: &[Segment], events: &[ScoreEvent], offset: f64, dp: &Dp) -> Alignment {
     let n = events.len();
     let path = trace(dp, n, notes.len());
@@ -544,6 +535,7 @@ mod tests {
         74, 72, 71, 69, 67,
     ];
 
+    /// The melody as events, four to a measure, with the kind of the listed events overridden.
     fn events(kinds: &[(usize, EventKind)]) -> Vec<ScoreEvent> {
         MELODY
             .iter()
@@ -583,10 +575,12 @@ mod tests {
             .collect()
     }
 
+    /// The event path that plays each half-open range of events in order.
     fn path(ranges: &[(usize, usize)]) -> Vec<Option<usize>> {
         ranges.iter().flat_map(|&(a, b)| (a..b).map(Some)).collect()
     }
 
+    /// The event each performed note was matched or absorbed by, `None` for extra notes.
     fn matched_events(a: &Alignment) -> Vec<Option<usize>> {
         a.assignments.iter().map(Assignment::event).collect()
     }

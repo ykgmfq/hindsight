@@ -26,6 +26,7 @@ pub(crate) struct Imported {
     pub structure: ScoreStructure,
 }
 
+/// The `<stem>.omr.json` path next to `score`.
 fn sidecar_candidate(score: &Path) -> Option<PathBuf> {
     let stem = score.file_stem()?.to_string_lossy().into_owned();
     Some(score.with_file_name(format!("{stem}.omr.json")))
@@ -149,6 +150,7 @@ pub(crate) fn import(req: &ImportScore) -> Result<Imported> {
     )
 }
 
+/// Assemble the imported score from the parsed document, its source facts and provenance.
 #[allow(clippy::too_many_arguments)]
 fn build(
     parsed: musicxml::Parsed,

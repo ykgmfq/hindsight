@@ -1,9 +1,7 @@
 //! Probing a stored take file with FFmpeg (ADR 0003, FR-023).
 //!
-//! The probe reads the container's facts only: format, duration, streams and the codec of the
-//! chosen audio stream. It opens the audio decoder to prove the file can be decoded, but it
-//! decodes no packet, because nothing derived from the performance may exist before the take is
-//! complete (spec.md, Take states). FFmpeg is given the `file` protocol only.
+//! The decoder is opened to prove the file can be decoded, but no packet is decoded, because
+//! nothing derived from the performance may exist before the take is complete (FR-010).
 
 use crate::error::{Error, ErrorKind, Result};
 use crate::types::{AudioTrack, SelectionReason};
@@ -156,6 +154,7 @@ fn duration_of(input: &format::context::Input) -> f64 {
 mod tests {
     use super::*;
 
+    /// The path of a media fixture.
     fn fixture(name: &str) -> std::path::PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures/media")

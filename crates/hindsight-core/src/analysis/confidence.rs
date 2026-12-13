@@ -1,19 +1,10 @@
 //! Alignment confidence and its threshold (ADR 0005, FR-011a).
 //!
-//! Confidence is the share of voiced performed duration covered by *anchored* matches. An
-//! anchored match is a correct-pitch match inside a run of at least 6 consecutive score-order
-//! correct matches. Chord, grace, ornament and harmonic events that a note was absorbed by do
-//! not break a run, and neither do wildcard events skipped between two matches. A single wrong
-//! pitch at the expected event also does not break it, but is not covered itself and does not
-//! count towards the length; two in a row, an extra note, a skipped measurable note or a jump
-//! do break it. A take of a different piece can match single pitches by chance, but it rarely
+//! Wildcard events that a note was absorbed by, or that were skipped between two matches, do not
+//! break a run. A single wrong pitch at the expected event bridges a run but is neither covered
+//! nor counted towards its length; two in a row, an extra note, a skipped measurable note or a
+//! jump break it. A take of a different piece can match single pitches by chance, but it rarely
 //! produces long runs in score order.
-//!
-//! Calibration (ADR 0005): with a minimum run of 4, a take of Double Stops Study scored
-//! 0.47 to 0.49 against the G-major scale, because both climb the same D-major and G-major
-//! steps in order. A minimum run of 6 brings that to 0.31, and bridging one wrong note keeps
-//! right-piece takes with restarts, skips and wrong notes at 0.92 or more. Both limits of ADR 0005
-//! (at least 0.80, at most 0.40) hold on the fixtures with a margin.
 
 use super::align::{Alignment, Assignment, ScoreEvent};
 use super::segment::Segment;
@@ -147,6 +138,8 @@ mod tests {
     use super::super::align::{EventKind, align};
     use super::*;
 
+    /// `n` events cycling through a 14-note figure, four to a measure, with the listed ones as
+    /// wildcards.
     fn events(n: usize, wildcard: &[usize]) -> Vec<ScoreEvent> {
         (0..n)
             .map(|i| ScoreEvent {
@@ -165,6 +158,7 @@ mod tests {
             .collect()
     }
 
+    /// Performed notes that play the events in `order`, 0.4 s apart, `shift` cents off pitch.
     fn play(ev: &[ScoreEvent], order: &[usize], shift: f64) -> Vec<Segment> {
         order
             .iter()
@@ -178,6 +172,7 @@ mod tests {
             .collect()
     }
 
+    /// Align `notes` to `ev` with no tuning offset and return the confidence.
     fn conf(ev: &[ScoreEvent], notes: &[Segment]) -> f64 {
         let a = align(notes, ev, 0.0);
         confidence(notes, ev, &a)

@@ -2,14 +2,15 @@
 
 A cello practice companion that only speaks **after** you play.
 
-No live cursor, tuner or colored notes while you play: real-time feedback
-undermines play-by-ear skill. Record a take, then get a report.
+No live cursor, tuner or colored notes while you play: real-time feedback undermines play-by-ear skill.
+Record a take, then get a report.
 
 ## Status
 
-Early development. The headless backend ([spec](specs/001-headless-backend/spec.md)) is delivered:
-a Rust engine library (`hindsight-core`) and a CLI (`hindsight-cli`). The GUI comes later and will
-embed the same library in the same process. Everything stays on your machine.
+Early development.
+The headless backend ([spec](specs/001-headless-backend/spec.md)) is a Rust engine library (`hindsight-core`) and a CLI (`hindsight-cli`).
+The GUI comes later and will embed the same library in the same process.
+Everything stays on your machine.
 
 ## Build and test
 
@@ -30,13 +31,12 @@ cargo fmt --all --check
 cargo clippy --workspace -- -D warnings
 ```
 
-The same checks run in CI (`.github/workflows/ci.yml`).
+The same checks run in CI.
 
 ## CLI usage
 
-The `hindsight` binary is a thin layer over the engine. State lives only in memory, so each
-invocation imports a score, runs one workflow, prints one JSON document to stdout and exits.
-Progress goes to stderr.
+The `hindsight` binary is a thin layer over the engine.
+Each invocation runs one whole workflow and prints one JSON document to stdout.
 
 ```sh
 B=target/release/hindsight
@@ -49,13 +49,8 @@ $B run --score $F/scores/scale_g_major.musicxml --provenance hand_authored \
        --pretty > run.json                            # one report per take, plus an aggregate
 ```
 
-Exit codes: `0` the workflow ran (per-take problems are in the output), `1` a score-level
-failure (the output has `error`), `2` a usage error. Scores must be MusicXML (`.musicxml`,
-`.xml` or `.mxl`); for an OMR-converted `.mxl`, put a `<name>.omr.json` sidecar next to it.
+Flags, exit codes and OMR sidecars are described in the engine API and CLI contract (see below).
 
-The small committed media fixtures, and the `ffmpeg` commands that made them, are described in
-`crates/hindsight-core/tests/fixtures/media/README.md`. Synthetic takes are generated during tests.
+The committed media fixtures are described in `crates/hindsight-core/tests/fixtures/media/README.md`.
 
-Further reading: [living spec](specs/001-headless-backend/spec.md),
-[engine API and CLI contract](specs/001-headless-backend/contracts/engine-api.md),
-[architecture decisions](docs/adr/), [constitution](.specify/memory/constitution.md).
+Further reading: [living spec](specs/001-headless-backend/spec.md), [engine API and CLI contract](specs/001-headless-backend/contracts/engine-api.md), [architecture decisions](docs/adr/), [constitution](.specify/memory/constitution.md).

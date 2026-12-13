@@ -1,16 +1,11 @@
 //! Tuning offset estimation, including takes more than a semitone off (ADR 0005).
 //!
-//! 1. The coarse offset is the circular mean of (frame cents mod 100), weighted by the voiced
-//!    probability, which gives a value in (-50, +50].
-//! 2. An alignment (ADR 0005) runs for each candidate `coarse + 100 k` with k in -2..=2. The candidate
-//!    with the highest alignment confidence is kept (among candidates within 0.02 of the best
-//!    confidence, the one with the lowest alignment cost; then the lowest k).
-//! 3. The final offset is the median, over correctly matched measured notes, of
-//!    (measured cents - reference cents). The take is aligned once more with that offset, so
-//!    that match statuses and deviations are consistent with it.
+//! Among candidates whose confidence is close to the best, the one with the lowest alignment cost
+//! wins, then the lowest k. The take is aligned once more with the final offset, so that match
+//! statuses and deviations are consistent with it.
 //!
-//! The offset is reported once per take as cents from A4 = 440 Hz. Because the reference is
-//! anchored at A (ADR 0006), the median is directly the player's A relative to 440 Hz.
+//! Because the reference is anchored at A (ADR 0006), the median deviation is directly the
+//! player's A relative to 440 Hz.
 
 use super::align::{Alignment, Assignment, ScoreEvent, align};
 use super::confidence::confidence;
@@ -58,6 +53,7 @@ pub(crate) fn coarse_offset(f0: &F0Track) -> Option<f64> {
     Some(if cents <= -50.0 { cents + 100.0 } else { cents })
 }
 
+/// The median of `v`, which is sorted in place; `None` for an empty slice.
 fn median(v: &mut [f64]) -> Option<f64> {
     if v.is_empty() {
         return None;
@@ -155,6 +151,7 @@ mod tests {
         67,
     ];
 
+    /// The melody as events, four to a measure, with a small spread around equal temperament.
     fn events() -> Vec<ScoreEvent> {
         MELODY
             .iter()

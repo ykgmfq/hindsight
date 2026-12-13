@@ -63,6 +63,7 @@ fn assert_silent(engine: &Engine, take: &TakeId, expect_in_progress: bool) {
     assert_eq!(json["state"], "receiving");
 }
 
+/// Wait until the copy of a take's media has started.
 fn wait_in_progress(engine: &Engine, id: &TakeId) {
     let start = Instant::now();
     while !engine.take(id).unwrap().media_in_progress {

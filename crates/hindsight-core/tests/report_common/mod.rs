@@ -1,9 +1,9 @@
 //! Helpers shared by the US4 and US5 report tests. A test file declares
 //! `mod support; mod analysis_common; mod report_common;`.
 //!
-//! The etude fixture is `etude_marked.musicxml` (see `fixtures/scores/README.md`): 82 notes in
-//! three sections, ten of them C#4. Every figure the tests expect comes from the planner's
-//! ground truth, from the score model the engine returns, or from the reference and findings rules (ADR 0006, ADR 0009).
+//! The etude fixture is `etude_marked.musicxml` (see `fixtures/scores/README.md`). Every figure the
+//! tests expect comes from the planner's ground truth, from the score model the engine returns, or
+//! from the reference and findings rules (ADR 0006, ADR 0009).
 #![allow(dead_code)]
 
 use crate::analysis_common::*;

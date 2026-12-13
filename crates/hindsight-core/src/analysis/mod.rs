@@ -17,7 +17,7 @@ pub(crate) use crate::media::decode::SAMPLE_RATE;
 
 /// The sample rate as a float.
 pub(crate) const SR: f64 = SAMPLE_RATE as f64;
-/// Analysis hop in samples (11.6 ms): pitch frames and onset-envelope frames share it.
+/// Analysis hop in samples: pitch frames and onset-envelope frames share it.
 pub(crate) const HOP: usize = 256;
 
 /// Absolute cents (MIDI number x 100, so A4 = 440 Hz is 6900) of a frequency.
@@ -57,6 +57,8 @@ pub(crate) mod testutil {
     }
 
     impl Note {
+        /// A note of `dur` seconds at `cents` from `start`, with default envelope and a few
+        /// harmonics.
         pub fn new(start: f64, dur: f64, cents: f64) -> Note {
             Note {
                 start,
@@ -70,18 +72,22 @@ pub(crate) mod testutil {
                 harmonics: 6,
             }
         }
+        /// Set the vibrato depth in cents.
         pub fn vibrato(mut self, cents: f64) -> Note {
             self.vibrato_cents = cents;
             self
         }
+        /// Set the attack time in seconds.
         pub fn attack(mut self, secs: f64) -> Note {
             self.attack = secs;
             self
         }
+        /// Set the release time in seconds.
         pub fn release(mut self, secs: f64) -> Note {
             self.release = secs;
             self
         }
+        /// Set the amplitude.
         pub fn amp(mut self, a: f64) -> Note {
             self.amp = a;
             self

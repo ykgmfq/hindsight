@@ -1,16 +1,8 @@
 //! The tempo model (ADR 0009, FR-014).
 //!
-//! Matched notes (correct or wrong pitch) are split into *runs* (contiguous alignment between
-//! jumps) and intersected with *section passes*. Each such group gets a least-squares fit
-//! `onset_seconds = a + b x + c x^2` in the beat position `x` (linear for 3 notes; groups of
-//! fewer than 3 notes are `rhythm_unfitted`). A note's `onset_deviation_ms` is the residual of
-//! its fit, so a gradual drift is absorbed by the fit and not counted as note-by-note error. The
-//! overall tempo is a pooled linear fit with a separate intercept per group. For each section
-//! pass the start and end tempo come from the derivative of the fit, and
-//! `drift_percent = (end / start - 1) * 100`.
-//!
-//! A pass that was played in several groups (a restart inside the section) pools their span for
-//! its mean tempo and takes start and end from its longest group.
+//! Notes are fitted per group of one run and one section pass. A pass that was played in several
+//! groups (a restart inside the section) pools their span for its mean tempo and takes start and
+//! end from its longest group.
 
 use super::intonation::MeasuredNote;
 use crate::types::{SectionPassTempo, Tempo};
@@ -244,6 +236,7 @@ mod tests {
     use super::*;
     use crate::types::{Match, MatchStatus};
 
+    /// A matched note at `beat` with its performed onset in seconds.
     fn note(
         k: usize,
         run: usize,
@@ -303,6 +296,7 @@ mod tests {
             .collect()
     }
 
+    /// The fitted onset deviations in milliseconds.
     fn residuals(m: &[MeasuredNote]) -> Vec<f64> {
         m.iter()
             .map(|n| n.m.onset_deviation_ms.expect("fitted"))

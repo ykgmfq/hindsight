@@ -8,7 +8,7 @@
 //! `scale_g_major_restart.webm`, which are committed. Run it with:
 //!
 //! ```sh
-//! HINDSIGHT_FIXTURE_OUT=/some/dir cargo test -p hindsight-core --test gen_media_sources -- --ignored
+//! HINDSIGHT_FIXTURE_OUT=/dir cargo test -p hindsight-core --test gen_media_sources -- --ignored
 //! ```
 mod support;
 
@@ -20,6 +20,7 @@ use support::*;
 const SAMPLE_RATE: u32 = 22_050;
 const QPM: f64 = 132.0;
 
+/// The directory that receives the WAV files, taken from `HINDSIGHT_FIXTURE_OUT`.
 fn out_dir() -> PathBuf {
     let dir = std::env::var_os("HINDSIGHT_FIXTURE_OUT")
         .map(PathBuf::from)
@@ -28,6 +29,7 @@ fn out_dir() -> PathBuf {
     dir
 }
 
+/// Perform the score and write the WAV file and its ground truth into `dir`.
 fn write(spec: PerformanceSpec, score: &hindsight_core::Score, name: &str, dir: &Path) {
     let perf = spec
         .with_sample_rate(SAMPLE_RATE)

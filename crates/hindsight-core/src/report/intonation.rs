@@ -1,6 +1,4 @@
-//! Per-note intonation (ADR 0006, FR-013): the `reference_cents`, `measured_cents` and
-//! `deviation_cents` of every matched note, with the tuning offset removed, and the
-//! `after_shift` flag.
+//! Per-note intonation (ADR 0006, FR-013), with the tuning offset removed.
 //!
 //! The deviation is left out (`None`) for `wrong_pitch` notes, which are kept for rhythm only.
 //! `onset_deviation_ms` is filled in later by [`super::rhythm`].
@@ -112,6 +110,7 @@ mod tests {
     use crate::types::{DeclaredProvenance, ImportScore};
     use std::path::PathBuf;
 
+    /// The G-major scale fixture, imported.
     fn scale() -> ScoreStructure {
         let mut req = ImportScore::new(
             PathBuf::from(env!("CARGO_MANIFEST_DIR"))

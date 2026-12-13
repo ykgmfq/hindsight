@@ -1,14 +1,5 @@
-//! Timing checks. They are `#[ignore]`d because they are slow and only meaningful with
-//! optimisation. Run them with
-//!
-//! ```sh
-//! cargo test -p hindsight-core --release -- --ignored perf
-//! ```
-//!
-//! * SC-002: importing `suite_prelude.musicxml` takes less than 5 s.
-//! * SC-003: analysing a synthetic 5-minute take takes no longer than 5 minutes (the design target
-//!   is under 30 s). The actual times are printed (`--nocapture` is not needed for a failing test,
-//!   but add it to see them on success).
+//! Timing checks for SC-002 (import) and SC-003 (analysis). They are `#[ignore]`d because they are
+//! slow and only meaningful with optimisation; the README has the command.
 mod support;
 
 use hindsight_core::*;
