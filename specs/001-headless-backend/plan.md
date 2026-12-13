@@ -99,24 +99,35 @@ dependency tree (research R19).
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
+Checked against constitution **v1.2.0**. That version replaced the old "proposed stack" with binding rules
+(a compiled codebase, a single full-stack process, in-process communication, user-provided MusicXML scores), and this
+plan meets each of them.
+
 | Principle / rule | Status | How the design complies |
 |---|---|---|
 | **I. Silence while playing** (non-negotiable; every plan must check it) | ✅ Pass | The API takes media only as a finished file (`attach_media(path)`). There is no streaming input, callback, event or observer (a snapshot test checks this). Until a take is `complete`, every call that could expose pitch, timing, position or correctness returns `take_not_complete`. Progress carries only a stage and a fraction. Scenarios 2.5 and 2.7 test this, against SC-007. |
 | **II. Offline analysis, robust to real playing** | ✅ Pass | Analysis runs only on complete takes. Jump-tolerant Viterbi alignment handles restarts, skips, missing or invented repeats, and wrong notes (R9). It is deterministic and re-runnable, with a digest per result (R16). |
 | **III. Context-aware musical reference** | ✅ Pass | The reference is fixed and named in every report: `melodic-pythagorean-a` v1, never plain equal temperament (R10). Rhythm is measured after removing the overall tempo and the drift within each section (R11). |
 | **IV. Actionable, aggregated reports** | ✅ Pass | Groups by pitch, string, position, section and subdivision, with n for every figure. Findings come from templates and thresholds (R14). Ear training gates the report and locks the rating once it has been seen (R20). |
-| **V. Local-first, private, simple** | ✅ Pass, with deviations recorded | The engine is in-process with no sockets, telemetry or uploads, and every dependency is justified above. Off-machine use is impossible in this feature, and `off_machine_uses` stays empty. The stack deviations are listed under Complexity Tracking. |
+| **V. Local-first, private, simple** | ✅ Pass | The engine is in-process with no sockets, telemetry or uploads (SC-009, R19, enforced by the `no-network` and `banned-deps` CI checks). Off-machine use is impossible in this feature, and `off_machine_uses` stays empty. Every dependency is justified in the table above, and persistence is left out as the simplest design that meets the spec. |
 | **VI. Scores carry provenance and review status** | ✅ Pass | Provenance and review status are required, and OMR scores start `unreviewed`. Reports from unreviewed scores carry `unreviewed_notice`. Inconsistent scores are flagged and never analysed (R5, R20). |
-| Tech: MusicXML input; sidecars `<name>.mxl` + `<name>.omr.json`; never modify PDFs | ✅ Pass | The sidecar is auto-detected next to the score, and its schema is in `contracts/omr-sidecar.schema.json`. All user files are opened read-only. |
-| Tech: unfold repeats from the structure, not trusting OMR | ✅ Pass | Repeats, endings and jumps are unfolded in our own code (R4). Alignment jumps absorb mistakes in OMR repeats (R9). |
+| Tech: compiled codebase | ✅ Pass | All shipped code (the engine and the CLI, and the later GUI) is Rust, and ships as native executables (R1). Fixture-generation scripts (`gen_scores.py`, `make_fixtures.sh`) and CI scripts are build-time tooling, which the rule exempts. |
+| Tech: single full-stack process | ✅ Pass | `hindsight-core` is a library with no listener. The CLI embeds it and runs a whole workflow in its own process, and the later GUI will embed the same library in its process (R2). |
+| Tech: in-process communication | ✅ Pass | Components talk through direct calls on the `Engine` API. There is no HTTP, no IPC and no serialisation round-trip between components. JSON appears only at the CLI's output edge (R2, R19). |
+| Tech: user-provided MusicXML scores; sidecar `<name>.omr.json` next to `<name>.mxl`; files opened read-only | ✅ Pass | The engine accepts `.musicxml`, `.xml` and `.mxl` files only. It does no PDF or OMR conversion, which is out of scope. The sidecar is auto-detected next to the score, and its schema is in `contracts/omr-sidecar.schema.json`. All user files are opened read-only (FR-008, R19, R20). |
+| Tech: repeats and endings unfolded from the structure, not trusted from OMR | ✅ Pass | Repeats, endings and jumps are unfolded in our own code (R4). Alignment jumps absorb mistakes in OMR repeats (R9). |
 | Tech: automated pitch and timing tests with ground truth | ✅ Pass | The seeded synthesiser produces known ground truth, with tests for SC-004, SC-005 and SC-006 (R18). |
-| Tech: proposed stack (Python, librosa/pYIN, SQLite, local web app, OSMD) | ⚠️ Deviation, recorded | Rust replaces Python, and pYIN is kept as a native implementation. SQLite is deferred because persistence is out of scope. The web app and OpenSheetMusicDisplay belong to the later GUI feature, and the GUI will be in-process. See Complexity Tracking. |
 
-**Gate result (before research)**: PASS. The deviations are justified below, as the constitution requires.
+**Gate result (before research)**: PASS, with no deviations to justify.
 
 **Re-check after Phase 1 design**: PASS. The data model, contract and quickstart keep every point above. In
 particular, the contract exposes no live data path (Principle I), every report type requires `reference`, `n` and
 `score_review_status` (SC-008), and the aggregate counts the takes it leaves out (FR-015). No new deviations came up.
+
+**Re-check against constitution v1.2.0 (T093)**: PASS. The earlier versions of this plan recorded "Rust instead of
+Python", "no local web app" and "SQLite deferred" as deviations from the proposed stack. v1.2.0 no longer names a
+stack: the Rust choice and the in-process library are what its Technical Constraints require, and the SQLite deferral
+is a scope decision (persistence is out of scope), not a deviation.
 
 ## Project Structure
 
@@ -184,15 +195,23 @@ committed media fixtures use other formats (FLAC, M4A, WebM, MP4, MKV, MP3), so 
 
 ## Complexity Tracking
 
-> These are the deviations from the constitution's proposed stack. Each is recorded as the Technical Constraints
-> require.
+> Fill this in only for constitution violations that must be justified. Under constitution v1.2.0 this feature has
+> none.
 
-| Deviation | Why needed | Simpler alternative rejected because |
+| Violation | Why needed | Simpler alternative rejected because |
 |---|---|---|
-| **Rust instead of the proposed Python backend** | The user requires a compiled language. | Python + librosa is excluded by that requirement. pYIN (the constitution's algorithm) is kept, implemented natively, and refined to sub-cent precision (R6). |
-| **SQLite deferred; state in memory only** | Persistence was removed from this feature (FR-019, Assumptions). | Adding SQLite now would mean designing storage semantics (migrations, a lifecycle, deletion) that the spec leaves out. The `Store` sits behind an interface, so the persistence feature can add SQLite. |
-| **No local web app or HTTP server; the backend is an in-process library** | The GUI will run in the same process (user's direction), so any IPC would have no remote party. | HTTP or a Unix-socket daemon would add a protocol, a listener to secure, and an upload path for nothing. An adapter can be added later if a client ever runs in another process (R2). |
-| **System FFmpeg as a native dependency** | The spec requires "any common audio or video format a general multimedia decoding library can read". | Pure-Rust symphonia lacks Opus, which is the browser and WebM recording codec (R3). |
+| None | – | – |
+
+Two earlier entries were removed, because v1.2.0 made them requirements rather than exceptions: the Rust codebase
+(Technical Constraints: compiled codebase) and the in-process library with no web app or HTTP server (single process,
+in-process communication). Two design choices stay on record for traceability, even though they violate nothing:
+
+- **SQLite deferred; state in memory only.** Persistence was removed from this feature (FR-019, Assumptions), and
+  adding SQLite now would mean designing storage semantics (migrations, a lifecycle, deletion) the spec leaves out.
+  The `Store` sits behind an interface, so the persistence feature can add a database (R17).
+- **System FFmpeg as a native dependency.** The spec requires "any common audio or video format a general multimedia
+  decoding library can read", and pure-Rust symphonia lacks Opus, the browser and WebM recording codec (R3). It is
+  justified in the dependency table, as Principle V requires.
 
 ## Follow-ups noted during planning (not blocking)
 
