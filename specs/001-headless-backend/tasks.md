@@ -185,11 +185,11 @@ Cargo workspace from plan.md "Source Code". `CORE` = `crates/hindsight-core`, `C
 
 ### Fixtures and tests for User Story 4 (write first; they must fail before the implementation) ⚠️
 
-- [ ] T067 [P] [US4] Hand-write `crates/hindsight-core/tests/fixtures/scores/etude_marked.musicxml` (rehearsal-mark sections, string and fingering markings on part of the notes, C#4 on the A string after shifts, beats, halves, quarters and triplets) and the matching `PerformanceSpec` presets in `crates/hindsight-core/tests/support/performance.rs`, with known per-note deviations (C#4 about −18 cents).
-- [ ] T068 [P] [US4] Write `crates/hindsight-core/tests/report_take.rs`, covering scenarios 4.1 and 4.3 plus: the `low_confidence` and `not_analysable` report shapes, `analysis_not_ready` while a job is queued or running (with state and progress in `detail`), and report immutability (the same record is returned until the analysis or the review status changes, and an old report is still fetchable by id with its old status).
-- [ ] T069 [P] [US4] Write `crates/hindsight-core/tests/report_rhythm.rs` (scenario 4.4: a 10 % speed-up across a section gives `drift_percent` ≈ +10 for that pass, while per-note onset deviations stay within 20 ms of truth).
-- [ ] T070 [P] [US4] Write `crates/hindsight-core/tests/report_aggregate.rs`, covering scenarios 4.2, 4.5 and 4.6 plus: a different-piece take left out and counted under `excluded.low_confidence` (SC-011), `not_analysable` and `not_analysed` takes counted, only takes of the one score used, and the analysis versions listed.
-- [ ] T071 [P] [US4] Write `crates/hindsight-core/tests/contract_types.rs` (scenario 4.7 / SC-008): serialise every public result and error type produced by the engine (Score, Take, Analysis, TakeReport, AggregateReport, Error, SystemInfo) and validate each with `assert_valid`; assert that every report has `reference`, `n` on every `GroupStat` and `score_review_status`.
+- [X] T067 [P] [US4] Hand-write `crates/hindsight-core/tests/fixtures/scores/etude_marked.musicxml` (rehearsal-mark sections, string and fingering markings on part of the notes, C#4 on the A string after shifts, beats, halves, quarters and triplets) and the matching `PerformanceSpec` presets in `crates/hindsight-core/tests/support/performance.rs`, with known per-note deviations (C#4 about −18 cents).
+- [X] T068 [P] [US4] Write `crates/hindsight-core/tests/report_take.rs`, covering scenarios 4.1 and 4.3 plus: the `low_confidence` and `not_analysable` report shapes, `analysis_not_ready` while a job is queued or running (with state and progress in `detail`), and report immutability (the same record is returned until the analysis or the review status changes, and an old report is still fetchable by id with its old status).
+- [X] T069 [P] [US4] Write `crates/hindsight-core/tests/report_rhythm.rs` (scenario 4.4: a 10 % speed-up across a section gives `drift_percent` ≈ +10 for that pass, while per-note onset deviations stay within 20 ms of truth).
+- [X] T070 [P] [US4] Write `crates/hindsight-core/tests/report_aggregate.rs`, covering scenarios 4.2, 4.5 and 4.6 plus: a different-piece take left out and counted under `excluded.low_confidence` (SC-011), `not_analysable` and `not_analysed` takes counted, only takes of the one score used, and the analysis versions listed.
+- [X] T071 [P] [US4] Write `crates/hindsight-core/tests/contract_types.rs` (scenario 4.7 / SC-008): serialise every public result and error type produced by the engine (Score, Take, Analysis, TakeReport, AggregateReport, Error, SystemInfo) and validate each with `assert_valid`; assert that every report has `reference`, `n` on every `GroupStat` and `score_review_status`.
 
 ### Implementation for User Story 4
 
@@ -216,7 +216,7 @@ Cargo workspace from plan.md "Source Code". `CORE` = `crates/hindsight-core`, `C
 
 ### Tests for User Story 5 (write first; they must fail before the implementation) ⚠️
 
-- [ ] T082 [P] [US5] Write `crates/hindsight-core/tests/ear_training.rs` for scenarios 5.1–5.5, plus: toggling through `set_settings`, a rating allowed in any take state, the aggregate leaving unrated takes out while ear training is on and counting them in `excluded.unrated`, and the CLI-visible `rating_required` message naming `poor`, `average` and `above_average`.
+- [X] T082 [P] [US5] Write `crates/hindsight-core/tests/ear_training.rs` for scenarios 5.1–5.5, plus: toggling through `set_settings`, a rating allowed in any take state, the aggregate leaving unrated takes out while ear training is on and counting them in `excluded.unrated`, and the CLI-visible `rating_required` message naming `poor`, `average` and `above_average`.
 
 ### Implementation for User Story 5
 
