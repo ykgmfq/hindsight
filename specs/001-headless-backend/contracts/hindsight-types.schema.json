@@ -1,0 +1,2488 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hindsight.local/contracts/hindsight-types/1.0.0",
+  "title": "Hindsight core: serialised types",
+  "description": "JSON form (serde) of every public data type of the hindsight-core Engine API, and of the hindsight CLI output. Method signatures are in engine-api.md. Within api_version 1.x, changes are additive only. Timestamps are RFC 3339 UTC.",
+  "$defs": {
+    "ScoreId": {
+      "type": "string",
+      "pattern": "^scr_[0-9a-f]{32}$"
+    },
+    "TakeId": {
+      "type": "string",
+      "pattern": "^tak_[0-9a-f]{32}$"
+    },
+    "AnalysisId": {
+      "type": "string",
+      "pattern": "^ana_[0-9a-f]{32}$"
+    },
+    "ReportId": {
+      "type": "string",
+      "pattern": "^rep_[0-9a-f]{32}$"
+    },
+    "ReviewStatus": {
+      "type": "string",
+      "enum": [
+        "unreviewed",
+        "checked",
+        "corrected"
+      ]
+    },
+    "Rating": {
+      "type": "string",
+      "enum": [
+        "poor",
+        "average",
+        "above_average"
+      ]
+    },
+    "Rational": {
+      "type": "string",
+      "pattern": "^-?\\d+(/\\d+)?$",
+      "description": "Exact rational in quarter notes, e.g. \"3/2\"."
+    },
+    "Warning": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "detail": {}
+      },
+      "required": [
+        "code",
+        "message"
+      ]
+    },
+    "Reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "const": "melodic-pythagorean-a"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "name"
+      ]
+    },
+    "SystemInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "api_version": {
+          "type": "string",
+          "description": "hindsight_core::API_VERSION"
+        },
+        "analysis_version": {
+          "type": "string"
+        },
+        "reference": {
+          "$ref": "#/$defs/Reference"
+        },
+        "decoder": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "libavformat": {
+              "type": "string"
+            },
+            "libavcodec": {
+              "type": "string"
+            },
+            "libswresample": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "libavformat",
+            "libavcodec",
+            "libswresample"
+          ]
+        }
+      },
+      "required": [
+        "api_version",
+        "analysis_version",
+        "reference",
+        "decoder"
+      ]
+    },
+    "Settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ear_training_enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ear_training_enabled"
+      ]
+    },
+    "Provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "hand_authored",
+            "publisher_musicxml",
+            "omr"
+          ]
+        },
+        "omr_tool": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "omr_tool_version": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_pdf": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "converted_at": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sidecar_review_status": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "unreviewed",
+                "checked",
+                "corrected"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "off_machine_uses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "service": {
+                "type": "string"
+              },
+              "purpose": {
+                "type": "string"
+              },
+              "opted_in_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "service",
+              "purpose",
+              "opted_in_at"
+            ]
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "omr_tool",
+        "omr_tool_version",
+        "source_pdf",
+        "converted_at",
+        "sidecar_review_status",
+        "off_machine_uses"
+      ]
+    },
+    "ConsistencyIssue": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "measure_index": {
+          "type": "integer"
+        },
+        "measure_number": {
+          "type": "string"
+        },
+        "voice": {
+          "type": "string"
+        },
+        "expected_length": {
+          "type": "string",
+          "pattern": "^-?\\d+(/\\d+)?$",
+          "description": "Exact rational in quarter notes, e.g. \"3/2\"."
+        },
+        "actual_length": {
+          "type": "string",
+          "pattern": "^-?\\d+(/\\d+)?$",
+          "description": "Exact rational in quarter notes, e.g. \"3/2\"."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "overfull",
+            "underfull"
+          ]
+        }
+      },
+      "required": [
+        "measure_index",
+        "measure_number",
+        "voice",
+        "expected_length",
+        "actual_length",
+        "kind"
+      ]
+    },
+    "Consistency": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "consistent": {
+          "type": "boolean"
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConsistencyIssue"
+          }
+        }
+      },
+      "required": [
+        "consistent",
+        "issues"
+      ]
+    },
+    "ScoreSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "musicxml",
+            "mxl"
+          ]
+        },
+        "size_bytes": {
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "sidecar_path": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sidecar_detected": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "format",
+        "size_bytes",
+        "sha256",
+        "sidecar_path",
+        "sidecar_detected"
+      ]
+    },
+    "ScoreSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ScoreId"
+        },
+        "title": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/ScoreSource"
+        },
+        "part": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_status": {
+          "$ref": "#/$defs/ReviewStatus"
+        },
+        "review_history": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "$ref": "#/$defs/ReviewStatus"
+              },
+              "changed_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "status",
+              "changed_at"
+            ]
+          }
+        },
+        "consistency": {
+          "$ref": "#/$defs/Consistency"
+        },
+        "measure_count": {
+          "type": "integer"
+        },
+        "note_count": {
+          "type": "integer"
+        },
+        "section_count": {
+          "type": "integer"
+        },
+        "take_count": {
+          "type": "integer"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Warning"
+          }
+        },
+        "imported_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "source",
+        "part",
+        "provenance",
+        "review_status",
+        "review_history",
+        "consistency",
+        "measure_count",
+        "note_count",
+        "section_count",
+        "take_count",
+        "warnings",
+        "imported_at"
+      ],
+      "description": "A score without its structure (as returned by import_score, scores and set_review_status). Score extends it."
+    },
+    "Measure": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "index": {
+          "type": "integer"
+        },
+        "number": {
+          "type": "string"
+        },
+        "time_signature": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "beats": {
+              "type": "integer"
+            },
+            "beat_type": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "beats",
+            "beat_type"
+          ]
+        },
+        "expected_length": {
+          "type": "string",
+          "pattern": "^-?\\d+(/\\d+)?$",
+          "description": "Exact rational in quarter notes, e.g. \"3/2\"."
+        },
+        "actual_length": {
+          "type": "string",
+          "pattern": "^-?\\d+(/\\d+)?$",
+          "description": "Exact rational in quarter notes, e.g. \"3/2\"."
+        },
+        "implicit": {
+          "type": "boolean"
+        },
+        "barline_left": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Barline"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "barline_right": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Barline"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "jumps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "segno",
+                  "coda",
+                  "dacapo",
+                  "dalsegno",
+                  "fine",
+                  "tocoda"
+                ]
+              },
+              "target": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "target"
+            ]
+          }
+        },
+        "section_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "index",
+        "number",
+        "time_signature",
+        "expected_length",
+        "actual_length",
+        "implicit",
+        "barline_left",
+        "barline_right",
+        "jumps",
+        "section_id"
+      ]
+    },
+    "Barline": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "style": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "repeat": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "direction": {
+                  "type": "string",
+                  "enum": [
+                    "forward",
+                    "backward"
+                  ]
+                },
+                "times": {
+                  "oneOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "direction",
+                "times"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ending": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "numbers": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "start",
+                    "stop",
+                    "discontinue"
+                  ]
+                }
+              },
+              "required": [
+                "numbers",
+                "type"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "style",
+        "repeat",
+        "ending"
+      ]
+    },
+    "Pitch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "type": "string",
+          "enum": [
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "A",
+            "B"
+          ]
+        },
+        "alter": {
+          "type": "integer"
+        },
+        "octave": {
+          "type": "integer"
+        },
+        "midi": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string",
+          "examples": [
+            "C#4",
+            "Bb2"
+          ]
+        }
+      },
+      "required": [
+        "step",
+        "alter",
+        "octave",
+        "midi",
+        "name"
+      ]
+    },
+    "ScoreNote": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "measure_index": {
+          "type": "integer"
+        },
+        "voice": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "string",
+          "pattern": "^-?\\d+(/\\d+)?$",
+          "description": "Exact rational in quarter notes, e.g. \"3/2\"."
+        },
+        "duration": {
+          "type": "string",
+          "pattern": "^-?\\d+(/\\d+)?$",
+          "description": "Exact rational in quarter notes, e.g. \"3/2\"."
+        },
+        "pitch": {
+          "$ref": "#/$defs/Pitch"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "single",
+            "simultaneous",
+            "grace"
+          ]
+        },
+        "measure_excluded_reason": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "ornament",
+                "harmonic"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "string": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4,
+              "description": "1=A, 2=D, 3=G, 4=C"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fingering": {
+          "oneOf": [
+            {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4
+                },
+                {
+                  "type": "string",
+                  "const": "thumb"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "position": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "subdivision": {
+          "type": "string",
+          "enum": [
+            "beat",
+            "1/2",
+            "1/4",
+            "3/4",
+            "1/3",
+            "2/3",
+            "other"
+          ]
+        },
+        "section_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "measure_index",
+        "voice",
+        "offset",
+        "duration",
+        "pitch",
+        "kind",
+        "measure_excluded_reason",
+        "string",
+        "fingering",
+        "position",
+        "subdivision",
+        "section_id"
+      ]
+    },
+    "UnfoldedEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "index": {
+          "type": "integer"
+        },
+        "occurrence": {
+          "type": "integer"
+        },
+        "note_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "beat": {
+          "type": "string",
+          "pattern": "^-?\\d+(/\\d+)?$",
+          "description": "Exact rational in quarter notes, e.g. \"3/2\"."
+        },
+        "section_pass": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "section_id": {
+              "type": "string"
+            },
+            "pass": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "section_id",
+            "pass"
+          ]
+        },
+        "is_measure_start": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "index",
+        "occurrence",
+        "note_ids",
+        "beat",
+        "section_pass",
+        "is_measure_start"
+      ]
+    },
+    "Section": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "rehearsal_mark",
+            "double_barline",
+            "title",
+            "whole_piece"
+          ]
+        },
+        "first_measure_index": {
+          "type": "integer"
+        },
+        "last_measure_index": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "source",
+        "first_measure_index",
+        "last_measure_index"
+      ]
+    },
+    "Score": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/ScoreSummary"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "measures": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Measure"
+              }
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ScoreNote"
+              }
+            },
+            "unfolded": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "measure_order": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "occurrence": {
+                        "type": "integer"
+                      },
+                      "measure_index": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "occurrence",
+                      "measure_index"
+                    ]
+                  }
+                },
+                "events": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/UnfoldedEvent"
+                  }
+                },
+                "fallback": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "measure_order",
+                "events",
+                "fallback"
+              ]
+            },
+            "sections": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Section"
+              }
+            }
+          },
+          "required": []
+        }
+      ],
+      "description": "ScoreSummary plus the structure. Fields listed in `include` are present; others are omitted.",
+      "unevaluatedProperties": false
+    },
+    "AudioTrack": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "stream_index": {
+          "type": "integer"
+        },
+        "codec": {
+          "type": "string"
+        },
+        "channels": {
+          "type": "integer"
+        },
+        "sample_rate": {
+          "type": "integer"
+        },
+        "language": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "is_default": {
+          "type": "boolean"
+        },
+        "selection_reason": {
+          "type": "string",
+          "enum": [
+            "default_disposition",
+            "first_audio_stream"
+          ]
+        }
+      },
+      "required": [
+        "stream_index",
+        "codec",
+        "channels",
+        "sample_rate",
+        "language",
+        "title",
+        "is_default",
+        "selection_reason"
+      ]
+    },
+    "MediaInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source_path": {
+          "type": "string"
+        },
+        "stored_path": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "container": {
+          "type": "string"
+        },
+        "duration_seconds": {
+          "type": "number"
+        },
+        "has_video": {
+          "type": "boolean"
+        },
+        "audio_track_count": {
+          "type": "integer"
+        },
+        "audio_track": {
+          "$ref": "#/$defs/AudioTrack"
+        }
+      },
+      "required": [
+        "source_path",
+        "stored_path",
+        "size_bytes",
+        "sha256",
+        "container",
+        "duration_seconds",
+        "has_video",
+        "audio_track_count",
+        "audio_track"
+      ],
+      "description": "Container facts only. Nothing here is derived from the performance."
+    },
+    "SelfRating": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/Rating"
+        },
+        "rated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "locked": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "value",
+        "rated_at",
+        "locked"
+      ]
+    },
+    "Take": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/TakeId"
+        },
+        "score_id": {
+          "$ref": "#/$defs/ScoreId"
+        },
+        "label": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "receiving",
+            "complete",
+            "analysed"
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completed_at": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "media_in_progress": {
+          "type": "boolean"
+        },
+        "last_media_error": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "interrupted",
+                "source_changed",
+                "undecodable_media",
+                "no_audio_track",
+                "too_large",
+                "too_long"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "media": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/MediaInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rating": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SelfRating"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "analysis_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AnalysisId"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "score_id",
+        "label",
+        "state",
+        "created_at",
+        "completed_at",
+        "media_in_progress",
+        "last_media_error",
+        "media",
+        "rating",
+        "analysis_ids"
+      ]
+    },
+    "Reason": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ]
+    },
+    "Versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "analysis_version": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "version"
+          ]
+        },
+        "decoder": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "analysis_version",
+        "reference",
+        "decoder"
+      ]
+    },
+    "Jump": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "restart",
+            "skip_forward"
+          ]
+        },
+        "at_seconds": {
+          "type": "number"
+        },
+        "from_event": {
+          "type": "integer"
+        },
+        "to_event": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "at_seconds",
+        "from_event",
+        "to_event"
+      ]
+    },
+    "SectionPassTempo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "section_id": {
+          "type": "string"
+        },
+        "pass": {
+          "type": "integer"
+        },
+        "mean_qpm": {
+          "type": "number"
+        },
+        "ratio_to_overall": {
+          "type": "number"
+        },
+        "start_qpm": {
+          "type": "number"
+        },
+        "end_qpm": {
+          "type": "number"
+        },
+        "drift_percent": {
+          "type": "number"
+        },
+        "n": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "section_id",
+        "pass",
+        "mean_qpm",
+        "ratio_to_overall",
+        "start_qpm",
+        "end_qpm",
+        "drift_percent",
+        "n"
+      ]
+    },
+    "Tempo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "overall_qpm": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "section_passes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SectionPassTempo"
+          }
+        }
+      },
+      "required": [
+        "overall_qpm",
+        "section_passes"
+      ]
+    },
+    "ExcludedCounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "simultaneous": {
+          "type": "integer"
+        },
+        "grace": {
+          "type": "integer"
+        },
+        "ornament": {
+          "type": "integer"
+        },
+        "harmonic": {
+          "type": "integer"
+        },
+        "rhythm_unfitted": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "simultaneous",
+        "grace",
+        "ornament",
+        "harmonic",
+        "rhythm_unfitted"
+      ]
+    },
+    "Match": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_index": {
+          "type": "integer"
+        },
+        "note_id": {
+          "type": "string"
+        },
+        "onset_seconds": {
+          "type": "number"
+        },
+        "offset_seconds": {
+          "type": "number"
+        },
+        "measured_cents": {
+          "type": "number"
+        },
+        "reference_cents": {
+          "type": "number"
+        },
+        "deviation_cents": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "onset_deviation_ms": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "correct",
+            "wrong_pitch"
+          ]
+        },
+        "after_shift": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "event_index",
+        "note_id",
+        "onset_seconds",
+        "offset_seconds",
+        "measured_cents",
+        "reference_cents",
+        "deviation_cents",
+        "onset_deviation_ms",
+        "status",
+        "after_shift"
+      ]
+    },
+    "AnalysisResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "duration_seconds": {
+          "type": "number"
+        },
+        "tuning_offset_cents": {
+          "type": "number"
+        },
+        "alignment": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "confidence": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "threshold": {
+              "type": "number"
+            },
+            "jumps": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Jump"
+              }
+            }
+          },
+          "required": [
+            "confidence",
+            "threshold",
+            "jumps"
+          ]
+        },
+        "tempo": {
+          "$ref": "#/$defs/Tempo"
+        },
+        "matches": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Match"
+          }
+        },
+        "extra_notes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "onset_seconds": {
+                "type": "number"
+              },
+              "measured_cents": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "onset_seconds",
+              "measured_cents"
+            ]
+          }
+        },
+        "missed_event_indices": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "excluded_counts": {
+          "$ref": "#/$defs/ExcludedCounts"
+        }
+      },
+      "required": [
+        "duration_seconds",
+        "tuning_offset_cents",
+        "alignment",
+        "tempo",
+        "matches",
+        "extra_notes",
+        "missed_event_indices",
+        "excluded_counts"
+      ]
+    },
+    "Analysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/AnalysisId"
+        },
+        "take_id": {
+          "$ref": "#/$defs/TakeId"
+        },
+        "score_id": {
+          "$ref": "#/$defs/ScoreId"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "succeeded",
+            "failed"
+          ]
+        },
+        "progress": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "stage": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "decoding",
+                "pitch",
+                "onsets",
+                "aligning",
+                "reporting",
+                "done"
+              ]
+            },
+            "fraction": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "stage",
+            "fraction"
+          ],
+          "description": "Stage and fraction only; never performance data."
+        },
+        "versions": {
+          "$ref": "#/$defs/Versions"
+        },
+        "score_review_status": {
+          "$ref": "#/$defs/ReviewStatus"
+        },
+        "outcome": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "analysed",
+                "low_confidence",
+                "not_analysable"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outcome_reason": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Reason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Reason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "queued_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "started_at": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finished_at": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "result": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AnalysisResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "result_digest": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "take_id",
+        "score_id",
+        "state",
+        "progress",
+        "versions",
+        "score_review_status",
+        "outcome",
+        "outcome_reason",
+        "error",
+        "queued_at",
+        "started_at",
+        "finished_at",
+        "result",
+        "result_digest"
+      ],
+      "description": "`result` is omitted (null) in analysis.list."
+    },
+    "Stat": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "n": {
+          "type": "integer"
+        },
+        "mean": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "median": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sd": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "se": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "n",
+        "mean",
+        "median",
+        "sd",
+        "se"
+      ]
+    },
+    "GroupStat": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "intonation_cents": {
+          "$ref": "#/$defs/Stat"
+        },
+        "rhythm_ms": {
+          "$ref": "#/$defs/Stat"
+        },
+        "takes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "key",
+        "intonation_cents",
+        "rhythm_ms",
+        "takes"
+      ]
+    },
+    "Groups": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "by_pitch": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GroupStat"
+          }
+        },
+        "by_string": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GroupStat"
+          }
+        },
+        "by_position": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GroupStat"
+          }
+        },
+        "by_section": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GroupStat"
+          }
+        },
+        "by_subdivision": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GroupStat"
+          }
+        }
+      },
+      "required": [
+        "by_pitch",
+        "by_string",
+        "by_position",
+        "by_section",
+        "by_subdivision"
+      ]
+    },
+    "Finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "intonation",
+            "rhythm"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "group": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "dimension": {
+              "type": "string",
+              "enum": [
+                "pitch",
+                "string",
+                "position",
+                "section",
+                "subdivision"
+              ]
+            },
+            "key": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "dimension",
+            "key"
+          ]
+        },
+        "mean": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "cents",
+            "ms"
+          ]
+        },
+        "n": {
+          "type": "integer"
+        },
+        "takes": {
+          "type": "integer"
+        },
+        "qualifiers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "text",
+        "group",
+        "mean",
+        "unit",
+        "n",
+        "takes",
+        "qualifiers"
+      ]
+    },
+    "ReportCommon": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ReportId"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "take",
+            "aggregate"
+          ]
+        },
+        "score_id": {
+          "$ref": "#/$defs/ScoreId"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reference": {
+          "$ref": "#/$defs/Reference"
+        },
+        "score_review_status": {
+          "$ref": "#/$defs/ReviewStatus"
+        },
+        "unreviewed_notice": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "groups": {
+          "$ref": "#/$defs/Groups"
+        },
+        "grouping_exclusions": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "no_string_marking": {
+              "type": "integer"
+            },
+            "no_position": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "no_string_marking",
+            "no_position"
+          ]
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          }
+        },
+        "low_sample": {
+          "type": "boolean"
+        },
+        "methods": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "analysis_versions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "confidence_threshold": {
+              "type": "number"
+            },
+            "finding_thresholds": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "min_n": {
+                  "type": "integer"
+                },
+                "min_takes_aggregate": {
+                  "type": "integer"
+                },
+                "intonation_cents": {
+                  "type": "number"
+                },
+                "rhythm_ms": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min_n",
+                "min_takes_aggregate",
+                "intonation_cents",
+                "rhythm_ms"
+              ]
+            },
+            "position_derivation": {
+              "type": "string"
+            },
+            "tempo_unit": {
+              "type": "string",
+              "const": "qpm"
+            }
+          },
+          "required": [
+            "analysis_versions",
+            "confidence_threshold",
+            "finding_thresholds",
+            "position_derivation",
+            "tempo_unit"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "score_id",
+        "created_at",
+        "reference",
+        "score_review_status",
+        "unreviewed_notice",
+        "groups",
+        "grouping_exclusions",
+        "findings",
+        "low_sample",
+        "methods"
+      ],
+      "description": "`unreviewed_notice` is a non-null sentence whenever score_review_status is `unreviewed`."
+    },
+    "ReportNote": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "note_id": {
+          "type": "string"
+        },
+        "pitch": {
+          "type": "string"
+        },
+        "measure_number": {
+          "type": "string"
+        },
+        "beat": {
+          "type": "string",
+          "pattern": "^-?\\d+(/\\d+)?$",
+          "description": "Exact rational in quarter notes, e.g. \"3/2\"."
+        },
+        "section_id": {
+          "type": "string"
+        },
+        "pass": {
+          "type": "integer"
+        },
+        "string": {
+          "oneOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "position": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "subdivision": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "correct",
+            "wrong_pitch"
+          ]
+        },
+        "deviation_cents": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "onset_deviation_ms": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "after_shift": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "note_id",
+        "pitch",
+        "measure_number",
+        "beat",
+        "section_id",
+        "pass",
+        "string",
+        "position",
+        "subdivision",
+        "status",
+        "deviation_cents",
+        "onset_deviation_ms",
+        "after_shift"
+      ]
+    },
+    "TakeReport": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/ReportCommon"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "take"
+            },
+            "take_id": {
+              "$ref": "#/$defs/TakeId"
+            },
+            "analysis_id": {
+              "$ref": "#/$defs/AnalysisId"
+            },
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "analysed",
+                "low_confidence",
+                "not_analysable"
+              ]
+            },
+            "outcome_reason": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/Reason"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "tuning_offset_cents": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "alignment": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "confidence": {
+                      "type": "number"
+                    },
+                    "threshold": {
+                      "type": "number"
+                    },
+                    "low_confidence": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "confidence",
+                    "threshold",
+                    "low_confidence"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "tempo": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/Tempo"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ReportNote"
+              }
+            },
+            "counts": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "matched": {
+                  "type": "integer"
+                },
+                "correct": {
+                  "type": "integer"
+                },
+                "wrong_pitch": {
+                  "type": "integer"
+                },
+                "extra": {
+                  "type": "integer"
+                },
+                "missed": {
+                  "type": "integer"
+                },
+                "excluded": {
+                  "$ref": "#/$defs/ExcludedCounts"
+                }
+              },
+              "required": [
+                "matched",
+                "correct",
+                "wrong_pitch",
+                "extra",
+                "missed",
+                "excluded"
+              ]
+            },
+            "rating": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/SelfRating"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "take_id",
+            "analysis_id",
+            "outcome",
+            "outcome_reason",
+            "tuning_offset_cents",
+            "alignment",
+            "tempo",
+            "notes",
+            "counts",
+            "rating"
+          ]
+        }
+      ],
+      "description": "For low_confidence: notes, groups and findings are empty. For not_analysable: only outcome, outcome_reason and common fields are meaningful. `rating` is present when ear training was enabled.",
+      "unevaluatedProperties": false
+    },
+    "AggregateReport": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/ReportCommon"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "aggregate"
+            },
+            "included": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "take_id": {
+                    "$ref": "#/$defs/TakeId"
+                  },
+                  "analysis_id": {
+                    "$ref": "#/$defs/AnalysisId"
+                  },
+                  "analysis_version": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "take_id",
+                  "analysis_id",
+                  "analysis_version"
+                ]
+              }
+            },
+            "excluded": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "low_confidence": {
+                  "type": "integer"
+                },
+                "not_analysable": {
+                  "type": "integer"
+                },
+                "not_analysed": {
+                  "type": "integer"
+                },
+                "unrated": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "low_confidence",
+                "not_analysable",
+                "not_analysed",
+                "unrated"
+              ]
+            },
+            "takes_total": {
+              "type": "integer"
+            },
+            "section_tempo": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "section_id": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "mean_ratio_to_overall": {
+                    "$ref": "#/$defs/Stat"
+                  },
+                  "drift_percent": {
+                    "$ref": "#/$defs/Stat"
+                  }
+                },
+                "required": [
+                  "section_id",
+                  "label",
+                  "mean_ratio_to_overall",
+                  "drift_percent"
+                ]
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "included",
+            "excluded",
+            "takes_total",
+            "section_tempo"
+          ]
+        }
+      ],
+      "description": "Covers takes of one score only.",
+      "unevaluatedProperties": false
+    },
+    "Error": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "type": "string",
+          "enum": [
+            "invalid_argument",
+            "not_found",
+            "invalid_path",
+            "invalid_score",
+            "invalid_sidecar",
+            "ambiguous_part",
+            "duplicate_score",
+            "score_inconsistent",
+            "take_not_complete",
+            "media_already_complete",
+            "media_in_progress",
+            "undecodable_media",
+            "no_audio_track",
+            "too_large",
+            "too_long",
+            "interrupted",
+            "source_changed",
+            "analysis_not_ready",
+            "rating_required",
+            "invalid_rating",
+            "rating_locked",
+            "internal"
+          ],
+          "description": "invalid_argument: An argument is malformed (e.g. unknown id format); detail says which.; not_found: Unknown score, take, analysis or report id.; invalid_path: Path is not absolute, does not exist, is not a regular file, or is not readable.; invalid_score: File is not valid MusicXML / MXL.; invalid_sidecar: Sidecar does not match omr-sidecar.schema.json.; ambiguous_part: Several parts and none identifiable as cello; pass part_id.; duplicate_score: Identical score already imported; data.existing_score_id names it.; score_inconsistent: Score failed the time-signature check; it cannot be analysed.; take_not_complete: Take is still receiving its media; no analysis or report is available.; media_already_complete: Take already has its media; it cannot be replaced.; media_in_progress: A media copy for this take is already running.; undecodable_media: No decoder could read the file.; no_audio_track: The file has no audio track to analyse.; too_large: File exceeds the configured size limit.; too_long: Audio exceeds the configured duration limit.; interrupted: Reading the file failed part-way; the partial copy was discarded.; source_changed: The file changed while being copied (still being written?).; analysis_not_ready: No successful analysis yet; data.latest_analysis gives state and progress.; rating_required: Ear training is on: submit a rating (poor, average, above_average) first.; invalid_rating: Rating must be one of poor, average, above_average.; rating_locked: The report was already shown; the rating can no longer change.; internal: Unexpected engine failure; the take and score are unchanged."
+        },
+        "message": {
+          "type": "string"
+        },
+        "detail": {}
+      },
+      "required": [
+        "reason",
+        "message"
+      ],
+      "description": "Serialised hindsight_core::Error. detail carries per-reason data, e.g. existing_score_id for duplicate_score."
+    },
+    "Envelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "api_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "api_version"
+      ],
+      "description": "Every serialised top-level document carries api_version."
+    },
+    "RunOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "api_version": {
+          "type": "string"
+        },
+        "system": {
+          "$ref": "#/$defs/SystemInfo"
+        },
+        "score": {
+          "$ref": "#/$defs/ScoreSummary"
+        },
+        "takes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "take": {
+                "$ref": "#/$defs/Take"
+              },
+              "analysis": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/Analysis"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "report": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/TakeReport"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "error": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/Error"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "take",
+              "analysis",
+              "report",
+              "error"
+            ]
+          }
+        },
+        "aggregate": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AggregateReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Error"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "api_version",
+        "system",
+        "score",
+        "takes",
+        "aggregate",
+        "error"
+      ],
+      "description": "Output of `hindsight run`. Per-take failures are reported in place; a score-level failure sets the top-level error and exit code 1."
+    }
+  }
+}
