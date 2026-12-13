@@ -425,15 +425,68 @@ impl Engine {
         Ok(take)
     }
 
-    /// Queue an analysis of a complete take.
+    /// Queue an analysis of a complete take. Returns at once with the analysis in state
+    /// `queued`; the job belongs to the engine and runs on its worker thread. Every call creates
+    /// a new analysis (FR-012). The analysis records the score's review status and the versions
+    /// it ran with, as they are now.
     ///
-    /// **Provisional (T066).** Only the silence-rule gate is in place: a take that is not
-    /// complete is refused with [`ErrorKind::TakeNotComplete`]. Analysis itself arrives with
-    /// the analysis user story; until then a complete take gets [`ErrorKind::Internal`].
+    /// Errors: [`ErrorKind::NotFound`], [`ErrorKind::TakeNotComplete`] (the silence rule) and
+    /// [`ErrorKind::ScoreInconsistent`] (FR-006).
     pub fn start_analysis(&self, take: &TakeId) -> Result<Analysis> {
         self.guard()?;
-        self.require_complete(take)?;
-        Err(Error::internal("analysis is not implemented yet"))
+        let take = self.require_complete(take)?;
+        let (summary, _) = self
+            .inner
+            .store
+            .score(&take.score_id)
+            .ok_or_else(|| Error::not_found("score", &take.score_id))?;
+        if !summary.consistency.consistent {
+            return Err(Error::with_detail(
+                ErrorKind::ScoreInconsistent,
+                format!(
+                    "score {} ({:?}) failed the time-signature check and cannot be analysed against",
+                    summary.id, summary.title
+                ),
+                serde_json::json!({ "score_id": summary.id.to_string() }),
+            ));
+        }
+        let reference = report::reference::reference();
+        let analysis = Analysis {
+            id: AnalysisId::generate(),
+            take_id: take.id.clone(),
+            score_id: take.score_id.clone(),
+            state: AnalysisState::Queued,
+            progress: Progress {
+                stage: Stage::Queued,
+                fraction: 0.0,
+            },
+            versions: Versions {
+                analysis_version: analysis::pipeline::ANALYSIS_VERSION.to_string(),
+                reference: ReferenceVersion {
+                    id: reference.id,
+                    version: reference.version,
+                },
+                decoder: media::decode::libavcodec_version(),
+            },
+            score_review_status: summary.review_status,
+            outcome: None,
+            outcome_reason: None,
+            error: None,
+            queued_at: Timestamp::now(),
+            started_at: None,
+            finished_at: None,
+            result: None,
+            result_digest: None,
+        };
+        self.inner.store.insert_analysis(analysis.clone());
+        self.inner.store.update_take(&take.id, &mut |t| {
+            t.analysis_ids.push(analysis.id.clone());
+            Ok(())
+        })?;
+        if !self.inner.worker.submit(analysis.id.clone()) {
+            return Err(Error::shut_down());
+        }
+        Ok(analysis)
     }
 
     /// The analyses of a take, oldest first, each with `result` = `None`.

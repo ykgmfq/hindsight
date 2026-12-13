@@ -30,6 +30,8 @@ macro_rules! id_type {
         pub struct $name(String);
 
         impl $name {
+            // `ReportId::generate` is first used by the report story (T077).
+            #[allow(dead_code)]
             pub(crate) fn generate() -> Self {
                 $name(format!(concat!($prefix, "{}"), random_hex()))
             }
@@ -351,9 +353,12 @@ pub(crate) mod round {
 
     macro_rules! rounder {
         ($name:ident, $name_opt:ident, $scale:expr) => {
+            // Some rounders are first used by the report types (US4).
+            #[allow(dead_code)]
             pub fn $name<S: Serializer>(x: &f64, s: S) -> Result<S::Ok, S::Error> {
                 s.serialize_f64(r(*x, $scale))
             }
+            #[allow(dead_code)]
             pub fn $name_opt<S: Serializer>(x: &Option<f64>, s: S) -> Result<S::Ok, S::Error> {
                 match x {
                     Some(v) => s.serialize_f64(r(*v, $scale)),

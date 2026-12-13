@@ -1,8 +1,5 @@
 //! Take media: copying, probing and decoding with FFmpeg.
 
-// `decode` is called by the analysis pipeline (T065).
-#![allow(dead_code)]
-
 pub(crate) mod copy;
 pub(crate) mod decode;
 pub(crate) mod probe;

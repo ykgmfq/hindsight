@@ -34,10 +34,10 @@ fn sidecar_candidate(score: &Path) -> Option<PathBuf> {
 /// Read and parse a score (and its sidecar). Blocks on file reads; takes no locks.
 pub(crate) fn import(req: &ImportScore) -> Result<Imported> {
     // Everything the client gave us is checked before any file is read.
-    if let Some(p) = &req.sidecar_path {
-        if !p.is_absolute() {
-            return Err(Error::invalid_path(p, "path must be absolute"));
-        }
+    if let Some(p) = &req.sidecar_path
+        && !p.is_absolute()
+    {
+        return Err(Error::invalid_path(p, "path must be absolute"));
     }
     let (file, meta) = paths::open_regular_file(&req.path)?;
     if meta.len() > MAX_SCORE_BYTES {

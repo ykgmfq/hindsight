@@ -3,9 +3,6 @@
 //! Everything here is a pure function of its inputs: single-threaded, f64 math, fixed FFT sizes
 //! and no randomness (R16).
 
-// The pipeline (T065) is the caller of these modules.
-#![allow(dead_code)]
-
 pub(crate) mod align;
 pub(crate) mod confidence;
 pub(crate) mod digest;
@@ -28,7 +25,8 @@ pub(crate) fn hz_to_cents(hz: f64) -> f64 {
     6900.0 + 1200.0 * (hz / 440.0).log2()
 }
 
-/// The frequency of an absolute pitch in cents.
+/// The frequency of an absolute pitch in cents (used by the synthetic tones of the unit tests).
+#[cfg(test)]
 pub(crate) fn cents_to_hz(cents: f64) -> f64 {
     440.0 * ((cents - 6900.0) / 1200.0).exp2()
 }

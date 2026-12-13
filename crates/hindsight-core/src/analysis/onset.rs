@@ -33,9 +33,11 @@ const FINE_WIN: usize = 256;
 /// The onset envelope with its peaks.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct OnsetEnvelope {
-    /// Spectral flux at each analysis frame.
+    /// Spectral flux at each analysis frame (kept for inspection in tests).
+    #[allow(dead_code)]
     pub flux: Vec<f64>,
-    /// The adaptive threshold at each frame.
+    /// The adaptive threshold at each frame (kept for inspection in tests).
+    #[allow(dead_code)]
     pub threshold: Vec<f64>,
     /// Frames of the picked peaks, increasing.
     pub peaks: Vec<usize>,

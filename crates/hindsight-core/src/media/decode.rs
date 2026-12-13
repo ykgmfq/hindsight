@@ -161,6 +161,11 @@ pub(crate) fn decode(
      -> Result<()> {
         let mut decoded = frame::Audio::empty();
         while decoder.receive_frame(&mut decoded).is_ok() {
+            // Raw PCM (WAV) frames carry no channel layout; the resampler rejects them as
+            // "input changed" unless they are given the default layout of their channel count.
+            if decoded.channel_layout().is_empty() {
+                decoded.set_channel_layout(ChannelLayout::default(i32::from(decoded.channels())));
+            }
             if converter.as_ref().is_none_or(|c| !c.matches(&decoded)) {
                 if let Some(old) = converter.as_mut() {
                     old.finish(samples).map_err(|e| decode_error(path, e))?;
@@ -282,6 +287,28 @@ mod tests {
         // A video stream is not an audio stream.
         let e = decode(&fixture("video_audio.mp4"), 0, 2.0, &mut |_| {}).unwrap_err();
         assert_eq!(e.kind, ErrorKind::UndecodableMedia);
+    }
+
+    #[test]
+    fn raw_pcm_wav_without_a_channel_layout_decodes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tone.wav");
+        let spec = hound::WavSpec {
+            channels: 1,
+            sample_rate: 44_100,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        };
+        let mut w = hound::WavWriter::create(&path, spec).unwrap();
+        for i in 0..44_100 {
+            let t = f64::from(i) / 44_100.0;
+            w.write_sample((8000.0 * (2.0 * std::f64::consts::PI * 220.0 * t).sin()) as i16)
+                .unwrap();
+        }
+        w.finalize().unwrap();
+        let d = decode(&path, 0, 1.0, &mut |_| {}).unwrap();
+        assert!((d.duration_seconds() - 1.0).abs() < 0.05);
+        assert!((zero_crossing_hz(&d.samples) - 220.0).abs() < 2.0);
     }
 
     #[test]
