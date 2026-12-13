@@ -1,0 +1,417 @@
+"""Writes the hand-designed MusicXML test scores in this directory.
+
+Run with:  uv run python gen_scores.py
+The scores are tiny and their expected structure is written out by hand in the tests and in
+../truth/*.json; this script only saves typing XML. It is not part of the shipped code.
+"""
+import os
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+HEAD = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" '
+    '"http://www.musicxml.org/dtds/partwise.dtd">\n'
+)
+
+STEP_SEMI = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+
+
+def esc(s):
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def note(step, octave, dur, typ="quarter", alter=0, voice=1, chord=False, grace=False,
+         tie=None, technical=None, ornaments=None, tuplet=False, notations_extra="", rest=False,
+         dot=False):
+    x = "<note>"
+    if grace:
+        x += "<grace/>"
+    if chord:
+        x += "<chord/>"
+    if rest:
+        x += "<rest/>"
+    else:
+        x += "<pitch><step>%s</step>" % step
+        if alter:
+            x += "<alter>%d</alter>" % alter
+        x += "<octave>%d</octave></pitch>" % octave
+    if not grace:
+        x += "<duration>%d</duration>" % dur
+    if tie in ("start", "both"):
+        x += '<tie type="start"/>'
+    if tie in ("stop", "both"):
+        x += '<tie type="stop"/>'
+    x += "<voice>%d</voice><type>%s</type>" % (voice, typ)
+    if dot:
+        x += "<dot/>"
+    if tuplet:
+        x += "<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>"
+    notations = ""
+    if tie in ("start", "both"):
+        notations += '<tied type="start"/>'
+    if tie in ("stop", "both"):
+        notations += '<tied type="stop"/>'
+    if ornaments:
+        notations += "<ornaments>%s</ornaments>" % ornaments
+    if technical:
+        notations += "<technical>%s</technical>" % technical
+    notations += notations_extra
+    if notations:
+        x += "<notations>%s</notations>" % notations
+    return x + "</note>"
+
+
+def tech(string=None, fingering=None, harmonic=False, thumb=False):
+    t = ""
+    if string is not None:
+        t += "<string>%d</string>" % string
+    if fingering is not None:
+        t += "<fingering>%d</fingering>" % fingering
+    if harmonic:
+        t += "<harmonic/>"
+    if thumb:
+        t += "<thumb-position/>"
+    return t
+
+
+def attrs(divisions=None, fifths=None, beats=None, beat_type=None, clef=True, transpose=None, senza=False):
+    x = "<attributes>"
+    if divisions is not None:
+        x += "<divisions>%d</divisions>" % divisions
+    if fifths is not None:
+        x += "<key><fifths>%d</fifths></key>" % fifths
+    if beats is not None:
+        x += "<time><beats>%d</beats><beat-type>%d</beat-type></time>" % (beats, beat_type)
+    if senza:
+        x += "<time><senza-misura/></time>"
+    if clef:
+        x += "<clef><sign>F</sign><line>4</line></clef>"
+    if transpose:
+        x += "<transpose><diatonic>%d</diatonic><chromatic>%d</chromatic></transpose>" % transpose
+    return x + "</attributes>"
+
+
+def barline(loc, style=None, repeat=None, ending=None, times=None):
+    x = '<barline location="%s">' % loc
+    if style:
+        x += "<bar-style>%s</bar-style>" % style
+    if ending:
+        num, typ = ending
+        x += '<ending number="%s" type="%s"/>' % (num, typ)
+    if repeat:
+        x += '<repeat direction="%s"%s/>' % (repeat, (' times="%d"' % times) if times else "")
+    return x + "</barline>"
+
+
+def direction(words=None, bold=False, rehearsal=None, sound=None, segno=False, coda=False):
+    x = "<direction placement=\"above\"><direction-type>"
+    if words:
+        x += '<words%s>%s</words>' % (' font-weight="bold"' if bold else "", esc(words))
+    if rehearsal:
+        x += "<rehearsal>%s</rehearsal>" % esc(rehearsal)
+    if segno:
+        x += "<segno/>"
+    if coda:
+        x += "<coda/>"
+    x += "</direction-type>"
+    if sound:
+        x += "<sound %s/>" % sound
+    return x + "</direction>"
+
+
+def measure(num, body, implicit=False):
+    return '<measure number="%s"%s>%s</measure>' % (num, ' implicit="yes"' if implicit else "", body)
+
+
+def part(pid, measures):
+    return '<part id="%s">%s</part>' % (pid, "".join(measures))
+
+
+def score(title, parts, part_list):
+    pl = "".join('<score-part id="%s"><part-name>%s</part-name></score-part>' % (i, esc(n)) for i, n in part_list)
+    t = "<work><work-title>%s</work-title></work>" % esc(title) if title else ""
+    return HEAD + '<score-partwise version="4.0">%s<part-list>%s</part-list>%s</score-partwise>\n' % (t, pl, "".join(parts))
+
+
+def write(name, text):
+    with open(os.path.join(HERE, name), "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+# ----- scale helpers -------------------------------------------------------------------------
+G_MAJOR = [("G", 0), ("A", 0), ("B", 0), ("C", 0), ("D", 0), ("E", 0), ("F", 1)]  # step, alter
+
+
+def g_major_scale(start_octave=2, count=15):
+    """Return `count` ascending notes of G major from G<start_octave>."""
+    out = []
+    octave = start_octave
+    for i in range(count):
+        step, alter = G_MAJOR[i % 7]
+        # octave number rolls over at C
+        out.append((step, alter, octave))
+        nxt = G_MAJOR[(i + 1) % 7][0]
+        if nxt == "C":
+            octave += 1
+    return out
+
+
+def scale_sequence():
+    up = g_major_scale(2, 15)           # G2 .. G4
+    down = list(reversed(up[:-1]))      # F#4 .. G2
+    up2 = up[1:]                        # A2 .. G4
+    seq = up + down + up2 + down        # 15 + 14 + 14 + 14 = 57
+    seq += up[:7]                       # G2 .. F#3  (64 notes)
+    return seq
+
+
+def scale_measures(extra_note_in=None, change_note=None):
+    seq = scale_sequence()
+    # position/fingering marks on the first stretch: G string (3) first position-ish
+    marks = {
+        0: tech(3, 0),   # G2 open
+        1: tech(3, 1),   # A2
+        2: tech(3, 2),   # B2
+        3: tech(3, 3),   # C3
+        4: tech(2, 0),   # D3 open
+        5: tech(2, 1),   # E3
+        6: tech(2, 3),   # F#3
+        7: tech(2, 4),   # G3
+        8: tech(1, 0),   # A3 open
+    }
+    ms = []
+    for m in range(16):
+        body = ""
+        if m == 0:
+            body += attrs(2, 1, 4, 4)
+        for b in range(4):
+            i = m * 4 + b
+            step, alter, octave = seq[i]
+            if change_note == i:
+                step, alter, octave = "D", 0, 4
+            body += note(step, octave, 2, alter=alter, technical=marks.get(i))
+            if extra_note_in == m + 1 and b == 3:
+                body += note("G", 2, 2)
+        if m == 15:
+            body += barline("right", style="light-heavy")
+        ms.append(measure(m + 1, body))
+    return ms
+
+
+def q(step, octave, alter=0, **kw):
+    return note(step, octave, 2, alter=alter, **kw)
+
+
+def four(steps, **kw):
+    """Four quarter notes from (step, octave[, alter]) tuples."""
+    return "".join(q(s[0], s[1], s[2] if len(s) > 2 else 0) for s in steps)
+
+
+# ----- fixtures ---------------------------------------------------------------------------------
+def gen():
+    write("scale_g_major.musicxml", score("G Major Scale", [part("P1", scale_measures())], [("P1", "Cello")]))
+    write("bad_measure.musicxml", score("G Major Scale", [part("P1", scale_measures(extra_note_in=5))], [("P1", "Cello")]))
+    write("scale_g_major_edited.musicxml", score("G Major Scale", [part("P1", scale_measures(change_note=10))], [("P1", "Cello")]))
+
+    # OMR piece (sources for the .mxl)
+    os.makedirs(os.path.join(HERE, "src", "omr_piece", "META-INF"), exist_ok=True)
+    ms = []
+    pitches = [("D", 3), ("E", 3), ("F", 3, 1), ("G", 3), ("A", 3), ("G", 3), ("F", 3, 1), ("E", 3)]
+    for m in range(8):
+        body = attrs(2, 2, 4, 4) if m == 0 else ""
+        body += four([pitches[(m + k) % 8] for k in range(4)])
+        ms.append(measure(m + 1, body))
+    omr = score("OMR Etude", [part("P1", ms)], [("P1", "Violoncello")])
+    with open(os.path.join(HERE, "src", "omr_piece", "score.xml"), "w", encoding="utf-8") as f:
+        f.write(omr)
+    with open(os.path.join(HERE, "src", "omr_piece", "META-INF", "container.xml"), "w", encoding="utf-8") as f:
+        f.write('<?xml version="1.0" encoding="UTF-8"?>\n<container><rootfiles>'
+                '<rootfile full-path="score.xml" media-type="application/vnd.recordare.musicxml+xml"/>'
+                "</rootfiles></container>\n")
+
+    # repeats_endings: M1 |: M2 | 1. M3 :| 2. M4 | M5 | M6 (D.C. al Fine) ; Fine is on M2.
+    seq = [("D", 3), ("E", 3), ("F", 3, 1), ("G", 3)]
+    ms = []
+    for i in range(6):
+        body = ""
+        if i == 0:
+            body += attrs(2, 2, 4, 4) + barline("left", style="heavy-light", repeat="forward")
+        if i == 1:
+            body += direction(words="Fine", sound='fine="yes"')
+        body += four([seq[(i + k) % 4] for k in range(4)])
+        if i == 2:
+            body = barline("left", ending=("1", "start")) + body + barline(
+                "right", style="light-heavy", repeat="backward", ending=("1", "stop"))
+        if i == 3:
+            body = barline("left", ending=("2", "start")) + body + barline("right", ending=("2", "stop"))
+        if i == 5:
+            body = direction(words="D.C. al Fine", sound='dacapo="yes"') + body
+        ms.append(measure(i + 1, body))
+    write("repeats_endings.musicxml", score("Repeats and Endings", [part("P1", ms)], [("P1", "Cello")]))
+
+    # repeats_jumps: M1 M2(segno) M3(to coda) M4(D.S. al Coda) M5(coda) M6
+    ms = []
+    for i in range(6):
+        body = attrs(2, 2, 4, 4) if i == 0 else ""
+        if i == 1:
+            body += direction(segno=True, sound='segno="segno"')
+        if i == 2:
+            body += direction(words="To Coda", sound='tocoda="coda"')
+        if i == 3:
+            body += direction(words="D.S. al Coda", sound='dalsegno="segno"')
+        if i == 4:
+            body += direction(coda=True, sound='coda="coda"')
+        body += four([seq[(i + k) % 4] for k in range(4)])
+        ms.append(measure(i + 1, body))
+    write("repeats_jumps.musicxml", score("Segno and Coda", [part("P1", ms)], [("P1", "Cello")]))
+
+    # special_notes: transposed up a major second (diatonic 1, chromatic 2), divisions 2 then 3
+    m1 = attrs(2, 1, 4, 4, transpose=(1, 2))
+    m1 += note("A", 2, 4, typ="half", tie="start", technical=tech(3, 1))
+    m1 += note("A", 2, 2, tie="stop")
+    m1 += note("B", 2, 2)
+    m2 = note("D", 3, 4, typ="half", technical=tech(2, 0)) + note("A", 3, 4, typ="half", chord=True, technical=tech(1, 0))
+    m2 += note("E", 3, 0, typ="eighth", grace=True)
+    m2 += note("E", 3, 2) + note("G", 3, 2, rest=True)
+    m2 = m2.replace("<note><rest/><duration>2</duration>", "<note><rest/><duration>2</duration>")
+    m3 = note("C", 3, 4, typ="half", ornaments="<trill-mark/>") + note("A", 3, 4, typ="half", technical=tech(harmonic=True))
+    m4 = attrs(divisions=3, clef=False)
+    m4 += note("G", 2, 1, typ="eighth", tuplet=True) + note("A", 2, 1, typ="eighth", tuplet=True) + note("B", 2, 1, typ="eighth", tuplet=True)
+    m4 += note("C", 3, 3) + note("D", 3, 3) + note("E", 3, 3)
+    write("special_notes.musicxml", score("Special Notes", [part("P1", [measure(1, m1), measure(2, m2), measure(3, m3), measure(4, m4)])], [("P1", "Cello")]))
+
+    # multipart: piano + cello
+    pm = [measure(i + 1, (attrs(2, 0, 4, 4, clef=False) if i == 0 else "") + four([("C", 4), ("E", 4), ("G", 4), ("C", 5)])) for i in range(2)]
+    cm = [measure(i + 1, (attrs(2, 0, 4, 4) if i == 0 else "") + four([("C", 3), ("D", 3), ("E", 3), ("F", 3)])) for i in range(2)]
+    write("multipart.musicxml", score("Multipart", [part("P1", pm), part("P2", cm)], [("P1", "Piano"), ("P2", "Violoncello")]))
+    am = [measure(i + 1, (attrs(2, 0, 4, 4) if i == 0 else "") + four([("C", 3), ("D", 3), ("E", 3), ("F", 3)])) for i in range(2)]
+    bm = [measure(i + 1, (attrs(2, 0, 4, 4) if i == 0 else "") + four([("C", 4), ("D", 4), ("E", 4), ("F", 4)])) for i in range(2)]
+    write("ambiguous_parts.musicxml", score("Ambiguous", [part("P1", am), part("P2", bm)], [("P1", "Part 1"), ("P2", "Part 2")]))
+
+    # sections_marked: 10 measures
+    ms = []
+    for i in range(10):
+        num = i + 1
+        body = attrs(2, 0, 4, 4) if i == 0 else ""
+        if num == 3:
+            body += direction(rehearsal="A")
+        if num == 5:
+            body += direction(words="Variation I", bold=True)
+        body += four([seq[(i + k) % 4] for k in range(4)])
+        if num == 6:
+            body += barline("right", style="light-light")
+        ms.append(measure(num, body))
+    write("sections_marked.musicxml", score("Sections", [part("P1", ms)], [("P1", "Cello")]))
+
+    # unfold_broken: a D.S. that names a segno which does not exist
+    ms = []
+    for i in range(4):
+        body = attrs(2, 2, 4, 4) if i == 0 else ""
+        if i == 2:
+            body += direction(words="D.S.", sound='dalsegno="nowhere"')
+        body += four([seq[(i + k) % 4] for k in range(4)])
+        ms.append(measure(i + 1, body))
+    write("unfold_broken.musicxml", score("Broken Jumps", [part("P1", ms)], [("P1", "Cello")]))
+
+    gen_analysis()
+
+
+def gen_analysis():
+    """Scores for the analysis tests (User Story 3): double stops, a different piece, a long prelude."""
+    # Letter + octave helpers: "F#3" -> ("F", 1, 3).
+    def pn(name):
+        step = name[0]
+        alter = 1 if "#" in name else (-1 if name[1:2] == "b" else 0)
+        return step, alter, int(name[-1])
+
+    # divisions = 2 (a quarter is 2). name, duration, type.
+    types = {1: "eighth", 2: "quarter", 3: "quarter", 4: "half", 6: "half", 8: "whole"}
+
+    def seq(items):
+        """items: ("D3", 2) single notes, or (["D3", "A3"], 4) double stops."""
+        out = ""
+        for what, dur in items:
+            names = what if isinstance(what, list) else [what]
+            for k, nm in enumerate(names):
+                st, al, oc = pn(nm)
+                out += note(st, oc, dur, typ=types[dur], alter=al, chord=(k > 0), dot=dur in (3, 6))
+        return out
+
+    def rest_(dur):
+        return note("C", 3, dur, typ=types[dur], rest=True, dot=dur in (3, 6))
+
+    # double_stops: D major, 4/4, 12 measures, 10 double-stop events (20 notes) among single notes.
+    ds = [
+        [("D3", 2), ("E3", 2), ("F#3", 2), ("G3", 2)],
+        [("A3", 2), ("B3", 2), ("C#4", 2), ("D4", 2)],
+        [(["D3", "A3"], 4), (["G3", "B3"], 4)],
+        [("A3", 2), ("G3", 2), ("F#3", 2), ("E3", 2)],
+        [("D3", 2), ("F#3", 2), (["A3", "D4"], 4)],
+        [("E3", 2), ("G3", 2), (["B3", "E4"], 2), (["A3", "C#4"], 2)],
+        [("D3", 2), ("E3", 2), ("F#3", 2), ("G3", 2)],
+        [(["G2", "D3"], 4), (["A2", "E3"], 4)],
+        [("B2", 2), ("C#3", 2), ("D3", 2), ("E3", 2)],
+        [("F#3", 2), ("G3", 2), ("A3", 2), ("B3", 2)],
+        [(["D3", "A3"], 2), ("F#3", 2), (["E3", "B3"], 2), ("A3", 2)],
+        [(["D3", "A3"], 8)],
+    ]
+    ms = []
+    for i, items in enumerate(ds):
+        body = attrs(2, 2, 4, 4) if i == 0 else ""
+        body += seq(items)
+        if i == len(ds) - 1:
+            body += barline("right", style="light-heavy")
+        ms.append(measure(i + 1, body))
+    write("double_stops.musicxml", score("Double Stops Study", [part("P1", ms)], [("P1", "Cello")]))
+
+    # other_piece: E minor, 3/4, 12 measures of leaps and dotted rhythms, C2..A4-ish like the others.
+    op = [
+        [("E2", 2), ("B2", 2), ("G3", 2)],
+        [("F#3", 3), ("B3", 1), ("A3", 1), ("F#3", 1)],
+        [("G3", 4), ("E3", 2)],
+        [("C4", 2), ("A3", 2), ("E3", 2)],
+        [("D3", 3), ("F#3", 1), ("A3", 2)],
+        [("B3", 6)],
+        [("E4", 2), ("D4", 1), ("C4", 1), ("B3", 2)],
+        [("G3", 2), ("E3", 2), ("B2", 2)],
+        [("C3", 3), ("D3", 1), ("E3", 2)],
+        [("A3", 4), ("F#3", 2)],
+        [("B2", 1), ("D3", 1), ("F#3", 1), ("A3", 1), ("D4", 2)],
+        [("E3", 6)],
+    ]
+    ms = []
+    for i, items in enumerate(op):
+        body = attrs(2, 1, 3, 4) if i == 0 else ""
+        body += seq(items)
+        if i == len(op) - 1:
+            body += barline("right", style="light-heavy")
+        ms.append(measure(i + 1, body))
+    write("other_piece.musicxml", score("Wandering Song", [part("P1", ms)], [("P1", "Cello")]))
+
+    # suite_prelude: G major, 4/4, 40 measures of 16 sixteenths (divisions 4) in the style of a
+    # cello-suite prelude: one broken-chord figure per measure over a diatonic progression.
+    g_scale = []
+    octave = 2
+    for i in range(7 * 3):
+        step, alter = G_MAJOR[i % 7]
+        g_scale.append((step, alter, octave))
+        if G_MAJOR[(i + 1) % 7][0] == "C":
+            octave += 1
+    degrees = [0, 3, 4, 0, 5, 1, 4, 2] * 5   # 40 measures
+    figure = [0, 4, 9, 8, 9, 4, 9, 4]          # root, fifth, third (octave up), second, ...
+    ms = []
+    for i, d in enumerate(degrees):
+        body = attrs(4, 1, 4, 4) if i == 0 else ""
+        for _ in range(2):
+            for f in figure:
+                st, al, oc = g_scale[d + f]
+                body += note(st, oc, 1, typ="16th", alter=al)
+        if i == len(degrees) - 1:
+            body += barline("right", style="light-heavy")
+        ms.append(measure(i + 1, body))
+    write("suite_prelude.musicxml", score("Suite Prelude", [part("P1", ms)], [("P1", "Violoncello")]))
+
+
+if __name__ == "__main__":
+    gen()

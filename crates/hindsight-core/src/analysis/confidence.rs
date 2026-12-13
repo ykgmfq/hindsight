@@ -1,0 +1,241 @@
+//! Alignment confidence and its threshold (research R15, FR-011a).
+//!
+//! Confidence is the share of voiced performed duration covered by *anchored* matches. An
+//! anchored match is a correct-pitch match inside a run of at least 4 consecutive score-order
+//! correct matches. Chord, grace, ornament and harmonic events that a note was absorbed by do
+//! not break a run, and neither do wildcard events skipped between two matches; a wrong pitch,
+//! an extra note, a skipped measurable note or a jump does. A take of a different piece can
+//! match single pitches by chance, but it rarely produces long runs in score order.
+
+use super::align::{Alignment, Assignment, ScoreEvent};
+use super::segment::Segment;
+use crate::types::{AlignmentInfo, MatchStatus, Reason};
+
+/// Below this confidence the outcome is `low_confidence`.
+pub(crate) const THRESHOLD: f64 = 0.60;
+/// Consecutive correct matches that make a run anchored.
+const MIN_ANCHOR_RUN: usize = 4;
+
+/// True when `next` follows `prev` in score order inside one run: no measurable event is
+/// stepped over.
+fn follows(prev: usize, next: usize, events: &[ScoreEvent]) -> bool {
+    next > prev && (prev + 1..next).all(|k| events.get(k).is_some_and(ScoreEvent::is_wildcard))
+}
+
+/// Per performed note, whether it lies in an anchored run.
+pub(crate) fn anchored(events: &[ScoreEvent], a: &Alignment) -> Vec<bool> {
+    let n = a.assignments.len();
+    let mut anchored = vec![false; n];
+    // The current chain: its members (correct matches, and notes absorbed by wildcard events,
+    // which belong to it without counting towards its length) and the last event and run.
+    let mut members: Vec<(usize, bool)> = Vec::new();
+    let mut last: Option<(usize, usize)> = None; // (event, run)
+
+    let close = |members: &mut Vec<(usize, bool)>, anchored: &mut Vec<bool>| {
+        if members.iter().filter(|m| m.1).count() >= MIN_ANCHOR_RUN {
+            for &(m, _) in members.iter() {
+                anchored[m] = true;
+            }
+        }
+        members.clear();
+    };
+
+    for (j, assignment) in a.assignments.iter().enumerate() {
+        match *assignment {
+            Assignment::Matched {
+                event,
+                status: MatchStatus::Correct,
+                run,
+                ..
+            } => {
+                if !last.is_some_and(|(le, lr)| lr == run && follows(le, event, events)) {
+                    close(&mut members, &mut anchored);
+                }
+                members.push((j, true));
+                last = Some((event, run));
+            }
+            Assignment::Absorbed { event, run }
+                if last.is_some_and(|(le, lr)| lr == run && follows(le, event, events)) =>
+            {
+                members.push((j, false));
+                last = Some((event, run));
+            }
+            _ => {
+                close(&mut members, &mut anchored);
+                last = None;
+            }
+        }
+    }
+    close(&mut members, &mut anchored);
+    anchored
+}
+
+/// The alignment confidence in `[0, 1]`.
+pub(crate) fn confidence(notes: &[Segment], events: &[ScoreEvent], a: &Alignment) -> f64 {
+    let total: f64 = notes.iter().map(Segment::voiced_seconds).sum();
+    if total <= 0.0 {
+        return 0.0;
+    }
+    let covered: f64 = anchored(events, a)
+        .iter()
+        .zip(notes)
+        .filter(|(anchored, _)| **anchored)
+        .map(|(_, n)| n.voiced_seconds())
+        .sum();
+    (covered / total).clamp(0.0, 1.0)
+}
+
+/// True when the confidence is below the threshold.
+pub(crate) fn is_low(confidence: f64) -> bool {
+    confidence < THRESHOLD
+}
+
+/// The explanation of a `low_confidence` outcome.
+pub(crate) fn low_confidence_reason(confidence: f64) -> Reason {
+    let pct = (confidence * 100.0).round() as i64;
+    Reason::new(
+        "low_confidence",
+        format!(
+            "only {pct} % of the played notes follow the score (at least {} % are needed to \
+             measure the performance); is this the right score for this take?",
+            (THRESHOLD * 100.0).round() as i64
+        ),
+    )
+}
+
+/// `AnalysisResult.alignment`: the confidence, the threshold and the jumps.
+pub(crate) fn alignment_info(confidence: f64, a: &Alignment) -> AlignmentInfo {
+    AlignmentInfo {
+        confidence,
+        threshold: THRESHOLD,
+        jumps: a.jumps.clone(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::align::{EventKind, align};
+    use super::*;
+
+    fn events(n: usize, wildcard: &[usize]) -> Vec<ScoreEvent> {
+        (0..n)
+            .map(|i| ScoreEvent {
+                index: i,
+                beat: i as f64,
+                reference_cents: 5500.0
+                    + 100.0 * [0, 2, 4, 5, 7, 9, 11, 12, 11, 9, 7, 5, 4, 2][i % 14] as f64,
+                kind: if wildcard.contains(&i) {
+                    EventKind::Simultaneous
+                } else {
+                    EventKind::Normal
+                },
+                is_measure_start: i % 4 == 0,
+                note_count: 1,
+            })
+            .collect()
+    }
+
+    fn play(ev: &[ScoreEvent], order: &[usize], shift: f64) -> Vec<Segment> {
+        order
+            .iter()
+            .enumerate()
+            .map(|(k, &i)| Segment {
+                onset: 1.0 + 0.4 * k as f64,
+                offset: 1.0 + 0.4 * k as f64 + 0.3,
+                cents: ev[i].reference_cents + shift,
+                voiced_share: 1.0,
+            })
+            .collect()
+    }
+
+    fn conf(ev: &[ScoreEvent], notes: &[Segment]) -> f64 {
+        let a = align(notes, ev, 0.0);
+        confidence(notes, ev, &a)
+    }
+
+    #[test]
+    fn the_right_piece_scores_high_even_with_restarts_skips_and_wrong_notes() {
+        let ev = events(40, &[]);
+        let order: Vec<usize> = (0..40).collect();
+        assert!(conf(&ev, &play(&ev, &order, 0.0)) > 0.99);
+
+        // A restart and a skip.
+        let order: Vec<usize> = (0..14).chain(8..24).chain(32..40).collect();
+        assert!(conf(&ev, &play(&ev, &order, 0.0)) >= 0.9);
+
+        // Four wrong notes among forty.
+        let order: Vec<usize> = (0..40).collect();
+        let mut notes = play(&ev, &order, 0.0);
+        for k in [6, 15, 23, 31] {
+            notes[k].cents += 200.0;
+        }
+        let c = conf(&ev, &notes);
+        assert!((0.6..1.0).contains(&c), "{c}");
+        assert!(c >= 0.8, "R15 calibration needs at least 0.80, got {c}");
+    }
+
+    #[test]
+    fn a_different_piece_scores_low() {
+        let ev = events(40, &[]);
+        // Another tune in the same range: pitches drawn from the same scale, different order.
+        let other: Vec<f64> = [
+            7, 0, 9, 2, 11, 4, 5, 12, 2, 7, 0, 11, 9, 4, 12, 5, 0, 7, 2, 9, 4, 11, 5, 0, 12, 7, 2,
+            9, 11, 4, 0, 5, 7, 12, 9, 2, 4, 11, 0, 5,
+        ]
+        .iter()
+        .map(|&s| 5500.0 + 100.0 * f64::from(s))
+        .collect();
+        let notes: Vec<Segment> = other
+            .iter()
+            .enumerate()
+            .map(|(k, &c)| Segment {
+                onset: 1.0 + 0.4 * k as f64,
+                offset: 1.0 + 0.4 * k as f64 + 0.3,
+                cents: c,
+                voiced_share: 1.0,
+            })
+            .collect();
+        let c = conf(&ev, &notes);
+        assert!(
+            c <= 0.40,
+            "a different piece should score at most 0.40, got {c}"
+        );
+        assert!(is_low(c));
+        let r = low_confidence_reason(c);
+        assert_eq!(r.code, "low_confidence");
+        assert!(r.message.starts_with("only "), "{}", r.message);
+    }
+
+    #[test]
+    fn absorbed_double_stops_do_not_break_a_run() {
+        let ev = events(12, &[3, 7]);
+        // Played over the double stops, once absorbed and once left out.
+        let order: Vec<usize> = (0..12).filter(|&i| i != 7).collect();
+        let notes = play(&ev, &order, 0.0);
+        let a = align(&notes, &ev, 0.0);
+        assert!(confidence(&notes, &ev, &a) > 0.99);
+    }
+
+    #[test]
+    fn short_runs_are_not_anchors() {
+        let ev = events(40, &[]);
+        // Alternate between two distant places every 3 notes: no run reaches 4.
+        let mut order = Vec::new();
+        for k in 0..6 {
+            order.extend(if k % 2 == 0 { 0..3 } else { 20..23 });
+        }
+        let notes = play(&ev, &order, 0.0);
+        let a = align(&notes, &ev, 0.0);
+        assert_eq!(confidence(&notes, &ev, &a), 0.0);
+    }
+
+    #[test]
+    fn nothing_voiced_is_zero_and_the_info_carries_the_threshold() {
+        let ev = events(10, &[]);
+        let a = align(&[], &ev, 0.0);
+        assert_eq!(confidence(&[], &ev, &a), 0.0);
+        let info = alignment_info(0.75, &a);
+        assert_eq!((info.confidence, info.threshold), (0.75, THRESHOLD));
+        assert!(!is_low(0.60) && is_low(0.5999));
+    }
+}

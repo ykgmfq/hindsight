@@ -1,0 +1,9 @@
+{
+  "format_version": 1,
+  "tool": "Audiveris",
+  "tool_version": "5.4.1",
+  "source_pdf": "omr_piece.pdf",
+  "converted_at": "2026-11-02T18:30:00Z",
+  "review_status": "checked",
+  "notes": "Fixture. The recorded status is checked, but an imported OMR score still starts unreviewed."
+}

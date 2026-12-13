@@ -4,3 +4,4 @@ node_modules/
 *.sqlite
 *.wav
 takes/
+target/

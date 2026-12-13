@@ -87,6 +87,8 @@ the same process.
 | `sha2` | Source hashes and `result_digest` | Cryptographic hashes need a vetted implementation |
 | `tempfile` | Private work directory, cleaned up on drop | It handles permissions and cleanup correctly |
 | `thiserror` | `Error` and `ErrorKind` boilerplate | A derive macro only, with no runtime cost |
+| `uuid` (v4) | `scr_`/`tak_`/`ana_`/`rep_` identifiers | Hand-rolled random ids would need an OS randomness source anyway. No networking and no async runtime |
+| `time` | RFC 3339 UTC timestamps (`Timestamp`) | Formatting dates by hand is error-prone. No networking and no async runtime |
 | `clap` (CLI crate only) | Argument parsing for `hindsight run`, `score` and `info` | Stays out of the library |
 | `jsonschema`, `hound`, `rand_chacha` (dev only) | Contract validation, writing synthetic WAVs, seeded noise | Test-only |
 

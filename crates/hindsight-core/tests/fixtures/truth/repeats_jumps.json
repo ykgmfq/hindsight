@@ -1,0 +1,6 @@
+{
+  "fixture": "repeats_jumps.musicxml",
+  "derivation": "M1 M2(segno) M3(To Coda) M4(D.S. al Coda) M5(coda) M6. Play M1 to M4, D.S. back to the segno at M2, play M2 M3, take the To Coda jump to M5 and finish with M6.",
+  "measure_order": [0, 1, 2, 3, 1, 2, 4, 5],
+  "section_pass_by_occurrence": [1, 1, 1, 1, 2, 2, 2, 2]
+}
