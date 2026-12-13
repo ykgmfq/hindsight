@@ -220,9 +220,9 @@ Cargo workspace from plan.md "Source Code". `CORE` = `crates/hindsight-core`, `C
 
 ### Implementation for User Story 5
 
-- [ ] T083 [US5] In `crates/hindsight-core/src/types.rs` add `Rating` (`poor`, `average`, `above_average`; `FromStr` returns `InvalidRating`, whose message names the allowed values), `SelfRating` (data-model.md `SelfRating.value`, `SelfRating.rated_at`, `SelfRating.locked`) and `SettingsUpdate` (engine-api.md).
-- [ ] T084 [US5] Add `settings`, `set_settings` and `set_rating` to `Engine` in `crates/hindsight-core/src/lib.rs`, store the rating in `Take.rating`, and extend `take_report` (T077) and `report/aggregate.rs` (T076): with ear training on, a missing rating gives `RatingRequired`, the first returned report sets `SelfRating.locked` (later changes give `RatingLocked`), `Report.rating` is filled only when ear training was on, and unrated takes go into `Report.excluded` (`unrated`).
-- [ ] T085 [US5] Add `--ear-training` and one `--rating` per `--take` (in order) to `hindsight run` in `crates/hindsight-cli/src/main.rs`; a take without its rating gets `report = null` and `error.reason = rating_required`. Extend `crates/hindsight-cli/tests/cli_run.rs` with both cases.
+- [X] T083 [US5] In `crates/hindsight-core/src/types.rs` add `Rating` (`poor`, `average`, `above_average`; `FromStr` returns `InvalidRating`, whose message names the allowed values), `SelfRating` (data-model.md `SelfRating.value`, `SelfRating.rated_at`, `SelfRating.locked`) and `SettingsUpdate` (engine-api.md).
+- [X] T084 [US5] Add `settings`, `set_settings` and `set_rating` to `Engine` in `crates/hindsight-core/src/lib.rs`, store the rating in `Take.rating`, and extend `take_report` (T077) and `report/aggregate.rs` (T076): with ear training on, a missing rating gives `RatingRequired`, the first returned report sets `SelfRating.locked` (later changes give `RatingLocked`), `Report.rating` is filled only when ear training was on, and unrated takes go into `Report.excluded` (`unrated`).
+- [X] T085 [US5] Add `--ear-training` and one `--rating` per `--take` (in order) to `hindsight run` in `crates/hindsight-cli/src/main.rs`; a take without its rating gets `report = null` and `error.reason = rating_required`. Extend `crates/hindsight-cli/tests/cli_run.rs` with both cases.
 
 **Checkpoint**: All five user stories work independently.
 
