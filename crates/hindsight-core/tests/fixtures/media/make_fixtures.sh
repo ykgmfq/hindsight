@@ -35,4 +35,14 @@ head -c 2048 tone.m4a > corrupt.m4a
 # Plain text with an audio extension: the probe must refuse it as undecodable (scenario 2.4).
 echo "this is not audio" > not_audio.flac
 
+# The walkthrough takes (task T080): a clean take of scale_g_major.musicxml, and one with a restart
+# in bar 9. The WAV sources are synthesised by an ignored test, which writes them into
+# $HINDSIGHT_FIXTURE_OUT (they are not committed; the transcoded files are):
+#   HINDSIGHT_FIXTURE_OUT=/some/dir cargo test -p hindsight-core --test gen_media_sources -- --ignored
+# Without that variable this step is skipped, so the rest of the script still works.
+if [ -n "${HINDSIGHT_FIXTURE_OUT:-}" ]; then
+  "${FF[@]}" -i "$HINDSIGHT_FIXTURE_OUT/scale_g_major.wav" -ac 1 -c:a aac -b:a 32k scale_g_major.m4a
+  "${FF[@]}" -i "$HINDSIGHT_FIXTURE_OUT/scale_g_major_restart.wav" -ac 1 -c:a libopus -b:a 24k scale_g_major_restart.webm
+fi
+
 ls -l

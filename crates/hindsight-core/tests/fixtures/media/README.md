@@ -16,6 +16,8 @@ performance: the tones only give the probe something to read.
 | `two_audio_tracks.mkv` | two FLAC tracks: 220 Hz (stream 0) and 330 Hz (stream 1, flagged `default`) | scenario 2.3 |
 | `corrupt.m4a` | `tone.m4a` cut to its first 2 KiB (the `moov` index is at the end) | `undecodable_media` (scenario 2.4) |
 | `not_audio.flac` | one line of text with an audio extension | `undecodable_media` |
+| `scale_g_major.m4a` | synthesised clean take of `scores/scale_g_major.musicxml` (30 s, mono AAC 32 kbit/s) | `hindsight run` walkthrough, `cli_run.rs` |
+| `scale_g_major_restart.webm` | synthesised take that stumbles in bar 9 and restarts from there (32 s, mono Opus 24 kbit/s) | `hindsight run` walkthrough, `cli_run.rs` |
 
 ## Commands
 
@@ -41,5 +43,16 @@ head -c 2048 tone.m4a > corrupt.m4a
 echo "this is not audio" > not_audio.flac
 ```
 
-The takes the analysis tests need (`scale_g_major.m4a` and friends) are added with the
-`hindsight run` walkthrough fixtures, not here.
+The two `scale_g_major` takes are performances. `tests/gen_media_sources.rs` (an ignored test)
+synthesises them as WAV files into `$HINDSIGHT_FIXTURE_OUT` (22.05 kHz, 132 qpm, seeded), and
+`make_fixtures.sh` transcodes them when that variable is set:
+
+```sh
+HINDSIGHT_FIXTURE_OUT=/some/dir cargo test -p hindsight-core --test gen_media_sources -- --ignored
+HINDSIGHT_FIXTURE_OUT=/some/dir tests/fixtures/media/make_fixtures.sh
+ffmpeg -i scale_g_major.wav -ac 1 -c:a aac -b:a 32k scale_g_major.m4a
+ffmpeg -i scale_g_major_restart.wav -ac 1 -c:a libopus -b:a 24k scale_g_major_restart.webm
+```
+
+Re-running the script re-encodes every file, and the bytes of some change with the FFmpeg
+version, so commit only the files you mean to change.

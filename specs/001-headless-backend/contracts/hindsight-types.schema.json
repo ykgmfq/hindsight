@@ -2403,7 +2403,14 @@
           "$ref": "#/$defs/SystemInfo"
         },
         "score": {
-          "$ref": "#/$defs/ScoreSummary"
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ScoreSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "takes": {
           "type": "array",
@@ -2482,7 +2489,7 @@
         "aggregate",
         "error"
       ],
-      "description": "Output of `hindsight run`. Per-take failures are reported in place; a score-level failure sets the top-level error and exit code 1."
+      "description": "Output of `hindsight run`. Per-take failures are reported in place; a score-level failure sets the top-level error and exit code 1. `score` is null only when the score could not be imported."
     }
   }
 }

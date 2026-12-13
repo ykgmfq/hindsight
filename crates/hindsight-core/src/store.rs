@@ -48,12 +48,8 @@ pub(crate) trait Store: Send + Sync {
         f: &mut dyn FnMut(&mut Analysis),
     ) -> Option<Analysis>;
 
-    // Reports are stored by the report story (T077).
-    #[allow(dead_code)]
     fn insert_report(&self, report: Report, cache_key: Option<String>);
-    #[allow(dead_code)]
     fn report(&self, id: &ReportId) -> Option<Report>;
-    #[allow(dead_code)]
     fn report_by_key(&self, key: &str) -> Option<Report>;
 }
 
@@ -63,10 +59,7 @@ struct State {
     score_order: Vec<ScoreId>,
     takes: HashMap<TakeId, Take>,
     analyses: HashMap<AnalysisId, Analysis>,
-    // Read by the report story (T077).
-    #[allow(dead_code)]
     reports: HashMap<ReportId, Report>,
-    #[allow(dead_code)]
     report_keys: HashMap<String, ReportId>,
 }
 

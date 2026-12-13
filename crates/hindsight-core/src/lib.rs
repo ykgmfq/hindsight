@@ -72,6 +72,8 @@ struct Inner {
     worker: worker::Worker,
     work_dir: Mutex<Option<WorkDir>>,
     work_path: PathBuf,
+    /// Serialises building and storing reports, so a report is built once per set of inputs.
+    reports: Mutex<()>,
     alive: AtomicBool,
     #[cfg(feature = "test-hooks")]
     copy_throttle: Mutex<std::time::Duration>,
@@ -117,6 +119,44 @@ impl Drop for MediaClaim<'_> {
     }
 }
 
+/// `AnalysisNotReady` for a take with no successful analysis: `latest` is its newest analysis
+/// (queued, running or failed), or `None` when it was never analysed. Carries only state and
+/// progress, never performance data.
+fn analysis_not_ready(take: &TakeId, latest: Option<&Analysis>) -> Error {
+    let (message, detail) = match latest {
+        None => (
+            format!("take {take} has no analysis yet: call start_analysis first"),
+            serde_json::json!({
+                "take_id": take.to_string(),
+                "analysis_id": null,
+                "state": null,
+                "progress": null,
+            }),
+        ),
+        Some(a) => {
+            let state = serde_json::to_value(a.state).unwrap_or_default();
+            let what = match a.state {
+                AnalysisState::Failed => "failed".to_string(),
+                _ => format!(
+                    "is {} ({:.0} % done)",
+                    state.as_str().unwrap_or("not finished"),
+                    a.progress.fraction * 100.0
+                ),
+            };
+            (
+                format!("the latest analysis of take {take} {what}, so there is no report yet"),
+                serde_json::json!({
+                    "take_id": take.to_string(),
+                    "analysis_id": a.id.to_string(),
+                    "state": state,
+                    "progress": a.progress,
+                }),
+            )
+        }
+    };
+    Error::with_detail(ErrorKind::AnalysisNotReady, message, detail)
+}
+
 /// The Hindsight engine. Cloning is cheap (an `Arc`).
 #[derive(Clone)]
 pub struct Engine {
@@ -150,6 +190,7 @@ impl Engine {
                 worker,
                 work_dir: Mutex::new(Some(work_dir)),
                 work_path,
+                reports: Mutex::new(()),
                 alive: AtomicBool::new(true),
                 #[cfg(feature = "test-hooks")]
                 copy_throttle: Mutex::new(std::time::Duration::ZERO),
@@ -507,15 +548,124 @@ impl Engine {
             .collect())
     }
 
-    /// The report of a complete take.
+    /// The report of a complete take, built from its latest successful analysis (FR-013).
     ///
-    /// **Provisional (T077).** Only the silence-rule gate is in place: a take that is not
-    /// complete is refused with [`ErrorKind::TakeNotComplete`]. Reports arrive with the report
-    /// user story; until then a complete take gets [`ErrorKind::Internal`].
+    /// If neither that analysis nor the score's review status has changed since the last call,
+    /// the existing record is returned (research R20). Otherwise a new report is built and
+    /// stored; reports are never changed afterwards and each has its own id, so
+    /// [`report`](Engine::report) still returns every earlier one. A report carries the review
+    /// status the score has *now* (FR-017).
+    ///
+    /// Errors: [`ErrorKind::NotFound`], [`ErrorKind::TakeNotComplete`] (the silence rule),
+    /// [`ErrorKind::AnalysisNotReady`] (no analysis has succeeded; `detail` holds the latest
+    /// analysis's state and progress) and [`ErrorKind::RatingRequired`] (ear training is on and
+    /// the take has no rating).
     pub fn take_report(&self, take: &TakeId) -> Result<TakeReport> {
         self.guard()?;
-        self.require_complete(take)?;
-        Err(Error::internal("reports are not implemented yet"))
+        let take = self.require_complete(take)?;
+        let (summary, structure) = self
+            .inner
+            .store
+            .score(&take.score_id)
+            .ok_or_else(|| Error::not_found("score", &take.score_id))?;
+        // Build and store under one lock, so two threads asking at once get one record.
+        let _building = self.inner.reports.lock().unwrap_or_else(|p| p.into_inner());
+        let analyses = self.inner.store.analyses_of(&take.id);
+        let analysis = report::aggregate::latest_successful(&analyses)
+            .ok_or_else(|| analysis_not_ready(&take.id, analyses.last()))?;
+        let rating = self.rating_for_report(&take)?;
+        let key = format!(
+            "take:{}:{}:{}",
+            analysis.id,
+            summary.review_status,
+            rating.map_or("-", |r| r.value.as_str())
+        );
+        if let Some(Report::Take(existing)) = self.inner.store.report_by_key(&key) {
+            return Ok(*existing);
+        }
+        let built = report::take::build(analysis, &structure, summary.review_status, rating)?;
+        self.inner
+            .store
+            .insert_report(Report::Take(Box::new(built.clone())), Some(key));
+        Ok(built)
+    }
+
+    /// The rating to put into a take's report: `Some` only when ear training is on, and then it
+    /// must exist ([`ErrorKind::RatingRequired`] otherwise).
+    fn rating_for_report(&self, take: &Take) -> Result<Option<SelfRating>> {
+        if !self.settings()?.ear_training_enabled {
+            return Ok(None);
+        }
+        take.rating.map(Some).ok_or_else(|| {
+            Error::with_detail(
+                ErrorKind::RatingRequired,
+                format!(
+                    "ear training is on: rate take {} as poor, average or above_average before its report",
+                    take.id
+                ),
+                serde_json::json!({
+                    "take_id": take.id.to_string(),
+                    "allowed": ["poor", "average", "above_average"],
+                }),
+            )
+        })
+    }
+
+    /// The aggregate report over every take of one score (FR-015): each take's latest successful
+    /// analysis, grouped by pitch, string, position, section and subdivision. Takes that are left
+    /// out are counted by reason in `excluded`. As with [`take_report`](Engine::take_report), the
+    /// existing record is returned when no take's latest successful analysis, no take's rating
+    /// status and not the score's review status has changed.
+    ///
+    /// Errors: [`ErrorKind::NotFound`].
+    pub fn aggregate_report(&self, score: &ScoreId) -> Result<AggregateReport> {
+        self.guard()?;
+        let ear_training = self.settings()?.ear_training_enabled;
+        let (summary, structure) = self
+            .inner
+            .store
+            .score(score)
+            .ok_or_else(|| Error::not_found("score", score))?;
+        let _building = self.inner.reports.lock().unwrap_or_else(|p| p.into_inner());
+        let takes = self.inner.store.takes_of(score);
+        let analyses: Vec<Vec<Analysis>> = takes
+            .iter()
+            .map(|t| self.inner.store.analyses_of(&t.id))
+            .collect();
+        let inputs: Vec<report::aggregate::TakeInput<'_>> = takes
+            .iter()
+            .zip(&analyses)
+            .map(|(t, a)| report::aggregate::TakeInput {
+                take_id: &t.id,
+                analyses: a,
+                unrated: ear_training && t.rating.is_none(),
+            })
+            .collect();
+        let mut key = format!("aggregate:{score}:{}", summary.review_status);
+        for i in &inputs {
+            let latest = report::aggregate::latest_successful(i.analyses)
+                .map_or_else(|| "-".to_string(), |a| a.id.to_string());
+            key.push_str(&format!(":{}={latest}/{}", i.take_id, u8::from(i.unrated)));
+        }
+        if let Some(Report::Aggregate(existing)) = self.inner.store.report_by_key(&key) {
+            return Ok(*existing);
+        }
+        let built = report::aggregate::build(score, &structure, summary.review_status, &inputs)?;
+        self.inner
+            .store
+            .insert_report(Report::Aggregate(Box::new(built.clone())), Some(key));
+        Ok(built)
+    }
+
+    /// Any report built earlier, exactly as it was returned (take or aggregate).
+    ///
+    /// Errors: [`ErrorKind::NotFound`].
+    pub fn report(&self, id: &ReportId) -> Result<Report> {
+        self.guard()?;
+        self.inner
+            .store
+            .report(id)
+            .ok_or_else(|| Error::not_found("report", id))
     }
 
     /// Test hook: pause after every 4 KiB of the next media copies, so tests can observe a copy

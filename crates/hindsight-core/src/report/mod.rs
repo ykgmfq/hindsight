@@ -4,9 +4,6 @@
 //! [`take::build`] and [`aggregate::build`] turn finished analyses and the score's review status
 //! into report values. [`groups`] and [`findings`] hold the shared statistics (research R14).
 
-// The analysis pipeline (T065) and the engine's report methods (T077) are the callers.
-#![allow(dead_code)]
-
 pub(crate) mod aggregate;
 pub(crate) mod findings;
 pub(crate) mod groups;
