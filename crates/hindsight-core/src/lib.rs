@@ -548,13 +548,55 @@ impl Engine {
             .collect())
     }
 
+    /// Set (or, until its report is first returned, change) a take's self-rating (FR-018).
+    /// Allowed in any take state, and whether or not ear training is on. The rating is stored in
+    /// `Take.rating` with `locked = false`; it locks when the take's report is first returned
+    /// with ear training on (research R20).
+    ///
+    /// Errors: [`ErrorKind::NotFound`], [`ErrorKind::InvalidRating`] (the message names the
+    /// allowed values) and [`ErrorKind::RatingLocked`].
+    pub fn set_rating(&self, take: &TakeId, rating: &str) -> Result<SelfRating> {
+        self.guard()?;
+        // Serialised with `take_report`, so a rating cannot change while its report is built.
+        let _building = self.inner.reports.lock().unwrap_or_else(|p| p.into_inner());
+        let current = self
+            .inner
+            .store
+            .take(take)
+            .ok_or_else(|| Error::not_found("take", take))?;
+        let value: Rating = rating.parse()?;
+        if current.rating.is_some_and(|r| r.locked) {
+            return Err(Error::with_detail(
+                ErrorKind::RatingLocked,
+                format!(
+                    "the report of take {take} was already shown: its rating can no longer change"
+                ),
+                serde_json::json!({ "take_id": take.to_string() }),
+            ));
+        }
+        let rated = SelfRating {
+            value,
+            rated_at: Timestamp::now(),
+            locked: false,
+        };
+        self.inner.store.update_take(take, &mut |t| {
+            t.rating = Some(rated);
+            Ok(())
+        })?;
+        Ok(rated)
+    }
+
     /// The report of a complete take, built from its latest successful analysis (FR-013).
     ///
-    /// If neither that analysis nor the score's review status has changed since the last call,
-    /// the existing record is returned (research R20). Otherwise a new report is built and
-    /// stored; reports are never changed afterwards and each has its own id, so
-    /// [`report`](Engine::report) still returns every earlier one. A report carries the review
-    /// status the score has *now* (FR-017).
+    /// If neither that analysis nor the score's review status (nor, with ear training on, the
+    /// rating) has changed since the last call, the existing record is returned (research R20).
+    /// Otherwise a new report is built and stored; reports are never changed afterwards and each
+    /// has its own id, so [`report`](Engine::report) still returns every earlier one. A report
+    /// carries the review status the score has *now* (FR-017).
+    ///
+    /// With ear training on, the report carries the take's rating, and returning it locks that
+    /// rating (the report's copy already shows `locked = true`, so a stored report never
+    /// changes). With ear training off, the report has no rating and nothing is locked.
     ///
     /// Errors: [`ErrorKind::NotFound`], [`ErrorKind::TakeNotComplete`] (the silence rule),
     /// [`ErrorKind::AnalysisNotReady`] (no analysis has succeeded; `detail` holds the latest
@@ -568,11 +610,18 @@ impl Engine {
             .store
             .score(&take.score_id)
             .ok_or_else(|| Error::not_found("score", &take.score_id))?;
-        // Build and store under one lock, so two threads asking at once get one record.
+        // Build and store under one lock, so two threads asking at once get one record, and
+        // `set_rating` cannot interleave.
         let _building = self.inner.reports.lock().unwrap_or_else(|p| p.into_inner());
         let analyses = self.inner.store.analyses_of(&take.id);
         let analysis = report::aggregate::latest_successful(&analyses)
             .ok_or_else(|| analysis_not_ready(&take.id, analyses.last()))?;
+        // Read again under the lock: the rating may have been set since `require_complete`.
+        let take = self
+            .inner
+            .store
+            .take(&take.id)
+            .ok_or_else(|| Error::not_found("take", &take.id))?;
         let rating = self.rating_for_report(&take)?;
         let key = format!(
             "take:{}:{}:{}",
@@ -580,35 +629,50 @@ impl Engine {
             summary.review_status,
             rating.map_or("-", |r| r.value.as_str())
         );
-        if let Some(Report::Take(existing)) = self.inner.store.report_by_key(&key) {
-            return Ok(*existing);
+        let report = match self.inner.store.report_by_key(&key) {
+            Some(Report::Take(existing)) => *existing,
+            _ => {
+                let built =
+                    report::take::build(analysis, &structure, summary.review_status, rating)?;
+                self.inner
+                    .store
+                    .insert_report(Report::Take(Box::new(built.clone())), Some(key));
+                built
+            }
+        };
+        if rating.is_some() {
+            self.inner.store.update_take(&take.id, &mut |t| {
+                if let Some(r) = t.rating.as_mut() {
+                    r.locked = true;
+                }
+                Ok(())
+            })?;
         }
-        let built = report::take::build(analysis, &structure, summary.review_status, rating)?;
-        self.inner
-            .store
-            .insert_report(Report::Take(Box::new(built.clone())), Some(key));
-        Ok(built)
+        Ok(report)
     }
 
     /// The rating to put into a take's report: `Some` only when ear training is on, and then it
-    /// must exist ([`ErrorKind::RatingRequired`] otherwise).
+    /// must exist ([`ErrorKind::RatingRequired`] otherwise). The returned copy is already
+    /// locked, because the report it goes into is the one that locks it.
     fn rating_for_report(&self, take: &Take) -> Result<Option<SelfRating>> {
         if !self.settings()?.ear_training_enabled {
             return Ok(None);
         }
-        take.rating.map(Some).ok_or_else(|| {
-            Error::with_detail(
-                ErrorKind::RatingRequired,
-                format!(
-                    "ear training is on: rate take {} as poor, average or above_average before its report",
-                    take.id
-                ),
-                serde_json::json!({
-                    "take_id": take.id.to_string(),
-                    "allowed": ["poor", "average", "above_average"],
-                }),
-            )
-        })
+        take.rating
+            .map(|r| Some(SelfRating { locked: true, ..r }))
+            .ok_or_else(|| {
+                Error::with_detail(
+                    ErrorKind::RatingRequired,
+                    format!(
+                        "ear training is on: rate take {} as poor, average or above_average before its report",
+                        take.id
+                    ),
+                    serde_json::json!({
+                        "take_id": take.id.to_string(),
+                        "allowed": ["poor", "average", "above_average"],
+                    }),
+                )
+            })
     }
 
     /// The aggregate report over every take of one score (FR-015): each take's latest successful

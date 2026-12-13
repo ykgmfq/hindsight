@@ -356,3 +356,104 @@ fn run_usage_errors_exit_2() {
     assert_eq!(out.status.code(), Some(2));
     assert!(out.stdout.is_empty());
 }
+
+// ----- ear training (US5) ------------------------------------------------------------------------
+
+#[test]
+fn run_with_ear_training_returns_the_rating_in_the_report() {
+    let out = run_cmd()
+        .arg("--ear-training")
+        .arg("--take")
+        .arg(media_fixture("scale_g_major.m4a"))
+        .arg("--take")
+        .arg(media_fixture("scale_g_major_restart.webm"))
+        .args(["--rating", "poor", "--rating", "above_average"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0), "{}", stderr_text(&out));
+    let v = stdout_json(&out);
+    assert_valid("RunOutput", &v);
+    assert!(v["error"].is_null());
+    for (t, rating) in v["takes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(["poor", "above_average"])
+    {
+        assert!(t["error"].is_null(), "{t}");
+        assert_eq!(t["report"]["rating"]["value"], rating);
+        assert_eq!(t["report"]["rating"]["locked"], true);
+        assert_eq!(t["take"]["rating"]["value"], rating);
+    }
+    assert_eq!(v["aggregate"]["included"].as_array().unwrap().len(), 2);
+    assert_eq!(v["aggregate"]["excluded"]["unrated"], 0);
+}
+
+#[test]
+fn run_with_ear_training_and_a_missing_rating_withholds_that_takes_report() {
+    // One rating for two takes: the first take gets it, the second has none.
+    let out = run_cmd()
+        .arg("--ear-training")
+        .arg("--take")
+        .arg(media_fixture("scale_g_major.m4a"))
+        .arg("--take")
+        .arg(media_fixture("scale_g_major_restart.webm"))
+        .args(["--rating", "average"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0), "{}", stderr_text(&out));
+    let v = stdout_json(&out);
+    assert_valid("RunOutput", &v);
+    assert!(
+        v["error"].is_null(),
+        "a missing rating is that take's error"
+    );
+    let takes = v["takes"].as_array().unwrap();
+    assert_eq!(takes[0]["report"]["rating"]["value"], "average");
+    assert!(takes[0]["error"].is_null());
+    assert!(takes[1]["report"].is_null());
+    assert_eq!(takes[1]["error"]["reason"], "rating_required");
+    let message = takes[1]["error"]["message"].as_str().unwrap();
+    for allowed in ["poor", "average", "above_average"] {
+        assert!(message.contains(allowed), "{message}");
+    }
+    // The analysis itself finished, and the unrated take is left out of the aggregate.
+    assert_eq!(takes[1]["analysis"]["state"], "succeeded");
+    assert_eq!(v["aggregate"]["included"].as_array().unwrap().len(), 1);
+    assert_eq!(v["aggregate"]["excluded"]["unrated"], 1);
+}
+
+#[test]
+fn run_without_ear_training_reports_have_no_rating() {
+    let out = run_cmd()
+        .arg("--take")
+        .arg(media_fixture("scale_g_major.m4a"))
+        .args(["--rating", "average"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0), "{}", stderr_text(&out));
+    let v = stdout_json(&out);
+    assert_valid("RunOutput", &v);
+    assert!(v["takes"][0]["report"]["rating"].is_null());
+    assert_eq!(v["takes"][0]["take"]["rating"]["locked"], false);
+}
+
+#[test]
+fn run_rating_usage_errors_exit_2() {
+    let out = run_cmd()
+        .arg("--take")
+        .arg(media_fixture("scale_g_major.m4a"))
+        .args(["--rating", "great"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(stderr_text(&out).contains("above_average"));
+    let out = run_cmd()
+        .arg("--take")
+        .arg(media_fixture("scale_g_major.m4a"))
+        .args(["--rating", "poor", "--rating", "average"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(out.stdout.is_empty());
+}

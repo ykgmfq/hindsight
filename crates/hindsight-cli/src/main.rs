@@ -7,8 +7,8 @@
 use clap::{Args, CommandFactory, Parser, Subcommand};
 use hindsight_core::{
     API_VERSION, AggregateReport, Analysis, AnalysisState, DeclaredProvenance, Engine,
-    EngineConfig, Error, ErrorKind, ImportScore, Include, Progress, ReviewStatus, ScoreSummary,
-    SystemInfo, Take, TakeReport,
+    EngineConfig, Error, ErrorKind, ImportScore, Include, Progress, Rating, ReviewStatus,
+    ScoreSummary, SystemInfo, Take, TakeReport,
 };
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -86,6 +86,13 @@ struct RunArgs {
     /// Label of a take; the n-th `--label` belongs to the n-th `--take`.
     #[arg(long = "label", value_name = "TEXT")]
     labels: Vec<String>,
+    /// Ear training: withhold a take's report until the take is rated (`--rating`).
+    #[arg(long)]
+    ear_training: bool,
+    /// Rating of a take (poor, average or above_average); the n-th `--rating` belongs to the
+    /// n-th `--take`. With `--ear-training`, a take without one gets no report.
+    #[arg(long = "rating", value_name = "RATING", value_parser = parse_rating)]
+    ratings: Vec<Rating>,
     /// Do not build the aggregate report.
     #[arg(long)]
     no_aggregate: bool,
@@ -107,6 +114,10 @@ fn parse_provenance(s: &str) -> Result<DeclaredProvenance, String> {
 
 fn parse_review_status(s: &str) -> Result<ReviewStatus, String> {
     s.parse::<ReviewStatus>().map_err(|e| e.message)
+}
+
+fn parse_rating(s: &str) -> Result<Rating, String> {
+    s.parse::<Rating>().map_err(|e| e.message)
 }
 
 /// The engine requires absolute paths; scripts commonly pass relative ones.
@@ -235,6 +246,7 @@ fn run_take(
     n: usize,
     path: &Path,
     label: Option<String>,
+    rating: Option<Rating>,
 ) -> Result<TakeRun, Error> {
     let created = engine.create_take(&score.id, label)?;
     let mut run = TakeRun {
@@ -258,6 +270,9 @@ fn run_take(
         if let Some(e) = failed {
             return Err(e);
         }
+        if let Some(r) = rating {
+            engine.set_rating(&created.id, r.as_str())?;
+        }
         run.report = Some(engine.take_report(&created.id)?);
         Ok(())
     })();
@@ -278,7 +293,19 @@ fn run(args: RunArgs) -> ExitCode {
             )
             .exit();
     }
-    let engine = match Engine::new(EngineConfig::default()) {
+    if args.ratings.len() > args.takes.len() {
+        Cli::command()
+            .error(
+                clap::error::ErrorKind::ValueValidation,
+                "more --rating values than --take values",
+            )
+            .exit();
+    }
+    let config = EngineConfig {
+        ear_training_enabled: args.ear_training,
+        ..EngineConfig::default()
+    };
+    let engine = match Engine::new(config) {
         Ok(e) => e,
         Err(e) => return fail(&e, args.pretty),
     };
@@ -322,8 +349,9 @@ fn run(args: RunArgs) -> ExitCode {
     }
 
     let mut labels = args.labels.into_iter();
+    let mut ratings = args.ratings.into_iter();
     for (i, path) in args.takes.iter().enumerate() {
-        match run_take(&engine, &score, i + 1, path, labels.next()) {
+        match run_take(&engine, &score, i + 1, path, labels.next(), ratings.next()) {
             Ok(t) => out.takes.push(t),
             Err(e) => {
                 out.error = Some(e);
