@@ -1,0 +1,429 @@
+//! The contract (quickstart scenario 4.7, SC-008): every public result and error type the engine
+//! produces serialises to a document that validates against `hindsight-types.schema.json`, and
+//! every report names its reference, gives `n` on every group, and shows the score's review
+//! status.
+mod analysis_common;
+mod report_common;
+mod support;
+
+use analysis_common::*;
+use hindsight_core::*;
+use report_common::*;
+use serde::Serialize;
+use serde_json::Value;
+use std::collections::BTreeSet;
+use support::performance::presets;
+use support::*;
+
+/// Serialise `value`, validate it against `$defs/<def>` and return the document.
+fn check<T: Serialize>(def: &str, value: &T) -> Value {
+    let json = serde_json::to_value(value).expect("serialise");
+    assert_valid(def, &json);
+    json
+}
+
+/// Every report produced by a test, as the document a client would see.
+#[derive(Default)]
+struct Reports {
+    docs: Vec<Value>,
+}
+
+impl Reports {
+    fn take(&mut self, engine: &Engine, r: &TakeReport) {
+        let json = check("TakeReport", r);
+        assert_eq!(json["kind"], "take");
+        assert_json_report_shape(&json);
+        // The same document comes back through `report(id)`. The rating is left out of the
+        // comparison: it is filled in when the report is returned while ear training is on.
+        match engine.report(&r.common.id).expect("report by id") {
+            Report::Take(by_id) => {
+                let (mut a, mut b) = (check("TakeReport", &*by_id), json.clone());
+                a["rating"] = Value::Null;
+                b["rating"] = Value::Null;
+                assert_eq!(a, b);
+            }
+            other => panic!("not a take report: {other:?}"),
+        }
+        self.docs.push(json);
+    }
+
+    fn aggregate(&mut self, engine: &Engine, r: &AggregateReport) {
+        let json = check("AggregateReport", r);
+        assert_eq!(json["kind"], "aggregate");
+        assert_json_report_shape(&json);
+        for key in ["included", "excluded", "takes_total", "section_tempo"] {
+            assert!(!json[key].is_null(), "aggregate without {key}");
+        }
+        for key in [
+            "low_confidence",
+            "not_analysable",
+            "not_analysed",
+            "unrated",
+        ] {
+            assert!(json["excluded"][key].is_u64(), "excluded.{key}");
+        }
+        match engine.report(&r.common.id).expect("report by id") {
+            Report::Aggregate(by_id) => assert_eq!(check("AggregateReport", &*by_id), json),
+            other => panic!("not an aggregate: {other:?}"),
+        }
+        self.docs.push(json);
+    }
+}
+
+#[test]
+fn scenario_4_7_every_report_has_reference_n_on_every_group_and_review_status() {
+    let (engine, id, score) = etude_engine();
+    let (_, other) = import(&engine, "other_piece.musicxml");
+    let (empty_id, _) = import(&engine, "scale_g_major.musicxml");
+    let mut reports = Reports::default();
+
+    // Take reports: analysed (unreviewed, then checked, then corrected), low confidence, silent,
+    // too short.
+    let good = analysed_take(
+        &engine,
+        &id,
+        &presets::etude_known(1, -12.0).perform(&score),
+        "good",
+    )
+    .0;
+    let wrong = analysed_take(
+        &engine,
+        &id,
+        &presets::different_piece(2).perform(&other),
+        "wrong",
+    )
+    .0;
+    let silent = analysed_take(&engine, &id, &presets::silence(4.0), "silent").0;
+    let short = analysed_take(
+        &engine,
+        &id,
+        &presets::too_short(3).perform(&score),
+        "short",
+    )
+    .0;
+    let r = report_of(&engine, &good);
+    assert_eq!(r.common.score_review_status, ReviewStatus::Unreviewed);
+    reports.take(&engine, &r);
+    for take in [&wrong, &silent, &short] {
+        reports.take(&engine, &report_of(&engine, take));
+    }
+    // An aggregate of what is there: one usable take, three left out.
+    let a = aggregate_of(&engine, &id);
+    assert_eq!(
+        (
+            a.included.len(),
+            a.excluded.low_confidence,
+            a.excluded.not_analysable
+        ),
+        (1, 1, 2)
+    );
+    reports.aggregate(&engine, &a);
+    // A score with no takes at all.
+    reports.aggregate(&engine, &aggregate_of(&engine, &empty_id));
+
+    for status in [ReviewStatus::Checked, ReviewStatus::Corrected] {
+        engine.set_review_status(&id, status).unwrap();
+        let r = report_of(&engine, &good);
+        assert_eq!(r.common.score_review_status, status);
+        reports.take(&engine, &r);
+        reports.aggregate(&engine, &aggregate_of(&engine, &id));
+    }
+
+    // A fuller aggregate: four takes, findings, section tempo.
+    for seed in 2..=5 {
+        etude_take(&engine, &id, &score, seed);
+    }
+    let full = aggregate_of(&engine, &id);
+    assert!(!full.common.findings.is_empty());
+    reports.aggregate(&engine, &full);
+
+    // Ear training: a take report with its rating, an aggregate with an unrated take left out.
+    engine
+        .set_settings(SettingsUpdate {
+            ear_training_enabled: Some(true),
+        })
+        .unwrap();
+    engine.set_rating(&good, "above_average").unwrap();
+    let rated = report_of(&engine, &good);
+    assert!(rated.rating.is_some());
+    reports.take(&engine, &rated);
+    let with_unrated = aggregate_of(&engine, &id);
+    assert!(with_unrated.excluded.unrated > 0);
+    reports.aggregate(&engine, &with_unrated);
+
+    // Every one of them, read as JSON: the reference, the review status, n on every group.
+    assert!(reports.docs.len() >= 12, "{} reports", reports.docs.len());
+    let mut statuses = BTreeSet::new();
+    let mut kinds = BTreeSet::new();
+    let mut groups_seen = 0;
+    for doc in &reports.docs {
+        assert_json_report_shape(doc);
+        statuses.insert(doc["score_review_status"].as_str().unwrap().to_string());
+        kinds.insert(doc["kind"].as_str().unwrap().to_string());
+        for dim in [
+            "by_pitch",
+            "by_string",
+            "by_position",
+            "by_section",
+            "by_subdivision",
+        ] {
+            groups_seen += doc["groups"][dim].as_array().unwrap().len();
+        }
+    }
+    assert!(groups_seen > 50, "only {groups_seen} groups checked");
+    assert_eq!(statuses.len(), 3, "{statuses:?}");
+    assert_eq!(kinds.len(), 2, "{kinds:?}");
+}
+
+#[test]
+fn scores_takes_and_analyses_validate() {
+    let engine = test_engine();
+    let (id, score) = import(&engine, ETUDE);
+
+    // Scores: summary, with and without structure, listing, inconsistent, OMR, name conflict.
+    check("ScoreSummary", &score.summary);
+    check("Score", &score);
+    check("Score", &engine.score(&id, Include::NONE).unwrap());
+    let bad = import_hand(&engine, "bad_measure.musicxml");
+    assert!(!bad.consistency.consistent);
+    check("ScoreSummary", &bad);
+    let omr = engine
+        .import_score(ImportScore::new(score_fixture("omr_piece.mxl")))
+        .unwrap();
+    assert_eq!(omr.provenance.kind, ProvenanceKind::Omr);
+    check("ScoreSummary", &omr);
+    check("Score", &engine.score(&omr.id, Include::ALL).unwrap());
+    import_hand(&engine, "scale_g_major.musicxml");
+    let conflict = import_hand(&engine, "scale_g_major_edited.musicxml");
+    assert!(!conflict.warnings.is_empty());
+    check("ScoreSummary", &conflict);
+    let set_status = engine
+        .set_review_status(&id, ReviewStatus::Checked)
+        .unwrap();
+    check("ScoreSummary", &set_status);
+    for s in engine.scores().unwrap() {
+        check("ScoreSummary", &s);
+    }
+
+    // Takes: receiving, receiving after a failed attach, with video, analysed and rated.
+    let receiving = engine.create_take(&id, Some("label".into())).unwrap();
+    check("Take", &receiving);
+    let failed = engine.create_take(&id, None).unwrap();
+    engine
+        .attach_media(&failed.id, &media_fixture("corrupt.m4a"))
+        .expect_err("corrupt");
+    let t = engine.take(&failed.id).unwrap();
+    assert!(t.last_media_error.is_some());
+    check("Take", &t);
+    let video = engine.create_take(&id, None).unwrap();
+    let with_video = engine
+        .attach_media(&video.id, &media_fixture("video_audio.mp4"))
+        .unwrap();
+    assert!(with_video.media.as_ref().unwrap().has_video);
+    check("Take", &with_video);
+
+    let perf = presets::etude_marked(1).perform(&score);
+    let take = take_with(&engine, &id, &perf, "to analyse");
+    check("Take", &engine.take(&take).unwrap());
+    // Analyses: the queued snapshot, every poll while it runs, the finished one, the listing.
+    let queued = engine.start_analysis(&take).unwrap();
+    check("Analysis", &queued);
+    let mut states = BTreeSet::new();
+    let done = loop {
+        let a = engine.analysis(&queued.id).unwrap();
+        check("Analysis", &a);
+        states.insert(format!("{:?}", a.state));
+        if matches!(a.state, AnalysisState::Succeeded | AnalysisState::Failed) {
+            break a;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    };
+    assert_eq!(done.state, AnalysisState::Succeeded);
+    assert!(done.result.is_some());
+    let listed = engine.analyses(&take).unwrap();
+    assert_eq!(listed.len(), 1);
+    assert!(listed[0].result.is_none());
+    check("Analysis", &listed[0]);
+    engine.set_rating(&take, "average").unwrap();
+    let analysed = engine.take(&take).unwrap();
+    assert_eq!(analysed.state, TakeState::Analysed);
+    check("Take", &analysed);
+    for t in engine.takes(&id).unwrap() {
+        check("Take", &t);
+    }
+
+    // The other outcomes: a different piece (low confidence), silence (no result).
+    let (_, other) = import(&engine, "other_piece.musicxml");
+    let low = analysed_take(
+        &engine,
+        &id,
+        &presets::different_piece(1).perform(&other),
+        "low",
+    )
+    .1;
+    assert_eq!(low.outcome, Some(Outcome::LowConfidence));
+    check("Analysis", &low);
+    let none = analysed_take(&engine, &id, &presets::silence(3.0), "silent").1;
+    assert_eq!(none.outcome, Some(Outcome::NotAnalysable));
+    assert!(none.result.is_none());
+    check("Analysis", &none);
+}
+
+#[test]
+fn system_info_settings_and_every_kind_of_error_validate() {
+    let engine = test_engine();
+    let info = check("SystemInfo", &engine.info());
+    assert_eq!(info["api_version"], API_VERSION);
+    assert_eq!(info["reference"]["id"], "melodic-pythagorean-a");
+    check("Settings", &engine.settings().unwrap());
+    check(
+        "Settings",
+        &engine
+            .set_settings(SettingsUpdate {
+                ear_training_enabled: Some(true),
+            })
+            .unwrap(),
+    );
+    engine
+        .set_settings(SettingsUpdate {
+            ear_training_enabled: Some(false),
+        })
+        .unwrap();
+
+    let mut errors: Vec<Error> = Vec::new();
+    fn fails<T: std::fmt::Debug>(errors: &mut Vec<Error>, r: hindsight_core::Result<T>) {
+        errors.push(r.expect_err("the call must fail"));
+    }
+
+    let (id, score) = import(&engine, ETUDE);
+    let ghost_take: TakeId = "tak_00000000000000000000000000000000".parse().unwrap();
+    let ghost_score: ScoreId = "scr_00000000000000000000000000000000".parse().unwrap();
+
+    // Malformed id, unknown ids.
+    fails(&mut errors, "not-an-id".parse::<TakeId>());
+    fails(&mut errors, engine.take(&ghost_take));
+    fails(&mut errors, engine.score(&ghost_score, Include::ALL));
+    fails(&mut errors, engine.report(&ghost_report_id()));
+    fails(&mut errors, engine.aggregate_report(&ghost_score));
+    // Import errors.
+    let hand = |path: std::path::PathBuf| {
+        let mut req = ImportScore::new(path);
+        req.provenance = Some(DeclaredProvenance::HandAuthored);
+        req
+    };
+    fails(
+        &mut errors,
+        engine.import_score(hand("relative.musicxml".into())),
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let junk = dir.path().join("junk.musicxml");
+    std::fs::write(&junk, b"this is not xml").unwrap();
+    fails(&mut errors, engine.import_score(hand(junk)));
+    let mut bad_sidecar = ImportScore::new(score_fixture("omr_piece.mxl"));
+    bad_sidecar.sidecar_path = Some(score_fixture("omr_bad.omr.json"));
+    fails(&mut errors, engine.import_score(bad_sidecar));
+    fails(
+        &mut errors,
+        engine.import_score(hand(score_fixture("ambiguous_parts.musicxml"))),
+    );
+    fails(&mut errors, engine.import_score(hand(score_fixture(ETUDE))));
+    // Takes, media, analyses.
+    let receiving = engine.create_take(&id, None).unwrap();
+    fails(&mut errors, engine.start_analysis(&receiving.id));
+    fails(&mut errors, engine.take_report(&receiving.id));
+    fails(
+        &mut errors,
+        engine.attach_media(&receiving.id, &media_fixture("corrupt.m4a")),
+    );
+    fails(
+        &mut errors,
+        engine.attach_media(&receiving.id, &media_fixture("video_only.mp4")),
+    );
+    let perf = presets::etude_marked(1).perform(&score);
+    let done = take_with(&engine, &id, &perf, "done");
+    fails(
+        &mut errors,
+        engine.attach_media(&done, &media_fixture("tone.flac")),
+    );
+    fails(&mut errors, engine.take_report(&done)); // analysis_not_ready
+    let bad = import_hand(&engine, "bad_measure.musicxml");
+    let on_bad = take_with(&engine, &bad.id, &perf, "on bad score");
+    fails(&mut errors, engine.start_analysis(&on_bad)); // score_inconsistent
+    // Ratings: invalid value, the gate, the lock.
+    fails(&mut errors, engine.set_rating(&done, "great"));
+    run_analysis(&engine, &done);
+    engine
+        .set_settings(SettingsUpdate {
+            ear_training_enabled: Some(true),
+        })
+        .unwrap();
+    fails(&mut errors, engine.take_report(&done)); // rating_required
+    engine.set_rating(&done, "poor").unwrap();
+    report_of(&engine, &done);
+    fails(&mut errors, engine.set_rating(&done, "average")); // rating_locked
+    // Limits, in engines of their own.
+    let small = Engine::new(EngineConfig {
+        max_media_bytes: 10_000,
+        ..EngineConfig::default()
+    })
+    .unwrap();
+    let (small_id, _) = import(&small, ETUDE);
+    let t = small.create_take(&small_id, None).unwrap();
+    fails(
+        &mut errors,
+        small.attach_media(&t.id, &media_fixture("tone.flac")),
+    );
+    let short = Engine::new(EngineConfig {
+        max_media_seconds: 1,
+        ..EngineConfig::default()
+    })
+    .unwrap();
+    let (short_id, _) = import(&short, ETUDE);
+    let t = short.create_take(&short_id, None).unwrap();
+    fails(
+        &mut errors,
+        short.attach_media(&t.id, &media_fixture("tone.flac")),
+    );
+    // After shutdown every call is `internal`.
+    let gone = test_engine();
+    gone.shutdown();
+    fails(&mut errors, gone.settings());
+
+    let mut reasons = BTreeSet::new();
+    for e in &errors {
+        let json = check("Error", e);
+        assert_eq!(json["reason"], serde_json::to_value(e.kind).unwrap(), "{e}");
+        assert!(!json["message"].as_str().unwrap().is_empty(), "{e}");
+        assert!(
+            e.to_string().starts_with(json["reason"].as_str().unwrap()),
+            "{e}"
+        );
+        reasons.insert(json["reason"].as_str().unwrap().to_string());
+    }
+    for expected in [
+        "invalid_argument",
+        "not_found",
+        "invalid_path",
+        "invalid_score",
+        "invalid_sidecar",
+        "ambiguous_part",
+        "duplicate_score",
+        "score_inconsistent",
+        "take_not_complete",
+        "media_already_complete",
+        "undecodable_media",
+        "no_audio_track",
+        "too_large",
+        "too_long",
+        "analysis_not_ready",
+        "rating_required",
+        "invalid_rating",
+        "rating_locked",
+        "internal",
+    ] {
+        assert!(
+            reasons.contains(expected),
+            "no `{expected}` error was produced: {reasons:?}"
+        );
+    }
+}

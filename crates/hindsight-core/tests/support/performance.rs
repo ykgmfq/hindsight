@@ -39,8 +39,8 @@
 //! # Extending
 //!
 //! Add a field to [`PerformanceSpec`] (and its `Default`), a `with_*` builder, a function in
-//! [`presets`], and use the field in `plan`. T067 adds `etude_marked` presets in `presets` the same way
-//! (use `Deviations::per_pitch` for "C#4 is about -18 cents").
+//! [`presets`], and use the field in `plan`. The `etude_*` presets (T067) show the pattern: they are
+//! `clean` takes with `Deviations::per_pitch` entries ("C#4 is about -18 cents").
 
 use super::synth::{self, Ramp, SynthConfig, TempWav, TempoCurve, Tone, Vibrato};
 use hindsight_core::{ExcludedReason, JumpKind, NoteKind, Score, ScoreNote};
@@ -1010,5 +1010,34 @@ pub mod presets {
             seed,
             ..PerformanceSpec::default()
         }
+    }
+
+    // ----- etude_marked.musicxml (User Story 4) --------------------------------------------------
+
+    /// Pitch deviations the `etude_*` presets give (written name, cents): C#4 is the one the report
+    /// tests look for (about -18 cents, scenario 4.2). The others are small and distinct.
+    pub const ETUDE_C_SHARP_4_CENTS: f64 = -18.0;
+
+    /// A clean take of `etude_marked.musicxml` where every C#4 (ten of them, eight on the A string
+    /// right after a shift) is played 18 cents flat, on top of the usual per-note noise (sd 2,
+    /// at most 4 cents). Scenario 4.2: several of these seeds make the aggregate.
+    pub fn etude_marked(seed: u64) -> PerformanceSpec {
+        clean(seed).with_pitch_deviation("C#4", ETUDE_C_SHARP_4_CENTS)
+    }
+
+    /// Scenario 4.1: an `etude_marked` take with known deviations for several pitches (C#4 -18,
+    /// F#3 +9, G3 -11, B3 +5 cents) and the whole take `offset` cents out of tune.
+    pub fn etude_known(seed: u64, offset: f64) -> PerformanceSpec {
+        etude_marked(seed)
+            .with_pitch_deviation("F#3", 9.0)
+            .with_pitch_deviation("G3", -11.0)
+            .with_pitch_deviation("B3", 5.0)
+            .with_offset(offset)
+    }
+
+    /// Scenario 4.4: an `etude_marked` take whose tempo rises by `percent` over bars 5 to 8 (section
+    /// B), then returns to the base tempo for section C. Sections A and C stay steady.
+    pub fn etude_speedup(seed: u64, percent: f64) -> PerformanceSpec {
+        drift_over_bars(seed, 5, 8, percent).with_pitch_deviation("C#4", ETUDE_C_SHARP_4_CENTS)
     }
 }

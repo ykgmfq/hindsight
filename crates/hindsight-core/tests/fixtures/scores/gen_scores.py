@@ -315,6 +315,7 @@ def gen():
     write("unfold_broken.musicxml", score("Broken Jumps", [part("P1", ms)], [("P1", "Cello")]))
 
     gen_analysis()
+    gen_etude()
 
 
 def gen_analysis():
@@ -411,6 +412,65 @@ def gen_analysis():
             body += barline("right", style="light-heavy")
         ms.append(measure(i + 1, body))
     write("suite_prelude.musicxml", score("Suite Prelude", [part("P1", ms)], [("P1", "Violoncello")]))
+
+
+def gen_etude():
+    """etude_marked.musicxml for the report tests (User Story 4): 12 bars of 4/4 in D major, three
+    sections (rehearsal marks A, B, C), string and fingering marked on part of the notes (two notes
+    have a string but no fingering), C#4 ten times: eight on the A string right after a shift (a
+    different closed-hand position than the last marked note) and two unmarked. Subdivisions: beat, 1/2 (offbeat eighths), 1/4 and 3/4
+    (sixteenths, dotted rhythm), 1/3 and 2/3 (eighth triplets). divisions = 12 (a quarter)."""
+    def pn(name):
+        step = name[0]
+        alter = 1 if "#" in name else 0
+        return step, alter, int(name[-1])
+
+    Q, E, S, T, H, W, DE = 12, 6, 3, 4, 24, 48, 9       # quarter, eighth, 16th, triplet eighth, half, whole, dotted eighth
+    kinds = {Q: "quarter", E: "eighth", S: "16th", T: "eighth", H: "half", W: "whole", DE: "eighth"}
+
+    def n(name, dur, mark=None):
+        """One note: pitch name, duration in divisions, optional (string, finger)."""
+        step, alter, octave = pn(name)
+        return note(step, octave, dur, typ=kinds[dur], alter=alter, dot=(dur == DE), tuplet=(dur == T),
+                    technical=tech(*mark) if mark else None)
+
+    # Marks: A string = 1, D string = 2. (string, finger)
+    a0, b1, c1, d1 = (1, 0), (1, 1), (1, 1), (1, 1)   # A3 open; B3, C#4, D4 with finger 1
+    d_open, e1, f3, g4 = (2, 0), (2, 1), (2, 3), (2, 4)
+
+    bars = [
+        # Section A (bars 1-4): beats and offbeat eighths.
+        [n("A3", Q, a0), n("B3", Q, b1), n("C#4", Q, c1), n("B3", Q, b1)],
+        [n("D3", E, d_open), n("E3", E, e1), n("F#3", E, f3), n("G3", E, g4),
+         n("A3", E), n("G3", E), n("F#3", E), n("E3", E)],
+        [n("B3", Q, b1), n("C#4", E, c1), n("B3", E, b1), n("A3", Q, a0), n("B3", E, b1), n("C#4", E, c1)],
+        [n("D4", H, d1), n("C#4", Q), n("B3", Q, (1, None))],
+        # Section B (bars 5-8): sixteenths (1/4, 3/4), dotted eighths.
+        [n("D3", S), n("E3", S), n("F#3", S), n("E3", S), n("F#3", S), n("G3", S), n("A3", S), n("G3", S),
+         n("A3", S, a0), n("B3", S, b1), n("C#4", S, c1), n("B3", S, b1), n("A3", S, a0), n("G3", S), n("F#3", S), n("E3", S)],
+        [n("F#3", DE, f3), n("G3", S, g4), n("A3", DE, a0), n("G3", S), n("F#3", DE), n("E3", S, e1), n("D3", DE, d_open), n("E3", S)],
+        [n("F#3", E), n("G3", S), n("A3", S), n("B3", E, b1), n("C#4", S, c1), n("D4", S, d1),
+         n("C#4", E, c1), n("B3", S, b1), n("A3", S, a0), n("G3", Q)],
+        [n("F#3", H, f3), n("E3", Q, e1), n("D3", Q, d_open)],
+        # Section C (bars 9-12): eighth triplets (1/3, 2/3), quarters, halves.
+        [n("D4", T, d1), n("C#4", T), n("B3", T, b1), n("A3", T, a0), n("B3", T, b1), n("C#4", T, c1),
+         n("D4", T, d1), n("B3", T), n("A3", T), n("G3", T), n("A3", T, a0), n("B3", T, b1)],
+        [n("C#4", Q, c1), n("B3", T, b1), n("A3", T), n("G3", T), n("F#3", Q, f3), n("G3", T), n("A3", T), n("B3", T, b1)],
+        [n("A3", H, a0), n("F#3", Q, f3), n("G3", Q, g4)],
+        [n("D3", W, (2, None))],
+    ]
+    ms = []
+    for i, notes in enumerate(bars):
+        body = ""
+        if i == 0:
+            body += attrs(12, 2, 4, 4)
+        if i in (0, 4, 8):
+            body += direction(rehearsal="ABC"[i // 4])
+        body += "".join(notes)
+        if i == len(bars) - 1:
+            body += barline("right", style="light-heavy")
+        ms.append(measure(i + 1, body))
+    write("etude_marked.musicxml", score("Etude in D", [part("P1", ms)], [("P1", "Cello")]))
 
 
 if __name__ == "__main__":

@@ -19,6 +19,7 @@ XML; the expected structure of each score is written out by hand in the tests an
 | `sections_marked.musicxml` | section derivation |
 | `double_stops.musicxml` | analysis (scenario 3.5): D major, 12 bars of 4/4, 10 double-stop events (20 simultaneous notes) among 30 single notes |
 | `other_piece.musicxml` | analysis (scenario 3.7): "Wandering Song", E minor 3/4, 12 bars, 34 notes with leaps and dotted rhythms, played against another score to test low confidence |
+| `etude_marked.musicxml` | reports (US4): "Etude in D", 12 bars of 4/4 in three sections (rehearsal marks A, B, C), 82 notes. 51 carry a string marking and 49 a fingering; ten are C#4 (eight on the A string right after a shift, two unmarked); every subdivision occurs (beat, 1/2, 1/4, 3/4, 1/3, 2/3) |
 | `suite_prelude.musicxml` | analysis (SC-002): G major 4/4, 40 bars of 16 sixteenths, 640 notes, one broken-chord figure per bar |
 
 ## Building `omr_piece.mxl`
