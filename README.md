@@ -2,23 +2,55 @@
 
 A cello practice companion that only speaks **after** you play.
 
-No live cursor, tuner or colored notes while you play: real-time feedback
-undermines play-by-ear skill. Record a take, then get a report.
-
-## Plan
-
-1. **Score in:** MusicXML (PDF via Audiveris later).
-2. **Capture:** record a take with no on-screen feedback.
-3. **Pitch:** pYIN (or CREPE) f0 tracking and onset detection.
-4. **Align:** offline DTW/HMM alignment of the take to the score, robust to repeats, restarts and wrong notes.
-5. **Report:** per-note cents deviation, aggregated across takes by pitch, string and position, against a context-aware reference (melodic/just intonation, not plain equal temperament). Example: "C#4 averages -18 cents (n=34), mostly on the A string after a shift."
-6. **Ear training:** rate your own intonation before seeing the report, then compare.
-
-## Stack (proposed)
-
-Local web app: OpenSheetMusicDisplay for score display, Python backend
-(librosa/pYIN), SQLite for takes and stats. Everything stays on your machine.
+No live cursor, tuner or colored notes while you play: real-time feedback undermines play-by-ear skill.
+Record a take, then get a report.
 
 ## Status
 
-Idea stage.
+Early development.
+The headless backend ([spec](specs/001-headless-backend/spec.md)) is a Rust engine library (`hindsight-core`) and a CLI (`hindsight-cli`).
+The GUI comes later and will embed the same library in the same process.
+Everything stays on your machine.
+
+## Build and test
+
+Prerequisites (on Fedora Atomic, install inside a toolbox or with Homebrew):
+
+| Need | Why | Install |
+|---|---|---|
+| Rust stable, the version pinned in `rust-toolchain.toml` | Build | `brew install rustup && rustup-init`, or the installer from rustup.rs (`rustup` installs the pinned version on first use) |
+| FFmpeg 6 to 8 shared libraries and headers | Decoding take media ([ADR 0003](docs/adr/0003-ffmpeg-for-media-decoding.md)) | `brew install ffmpeg`, or in a toolbox: `sudo dnf install ffmpeg-free-devel` |
+| clang / libclang and pkg-config | `ffmpeg-next` generates its bindings at build time | `brew install llvm pkg-config`, or `sudo dnf install clang pkgconf-pkg-config` |
+
+```sh
+pkg-config --modversion libavformat libavcodec libswresample   # should print three versions
+cargo build --workspace --release
+cargo test --workspace                                         # unit, integration, contract, CLI
+cargo test -p hindsight-core --release -- --ignored perf       # timing checks (SC-002, SC-003)
+cargo fmt --all --check
+cargo clippy --workspace -- -D warnings
+```
+
+The same checks run in CI.
+
+## CLI usage
+
+The `hindsight` binary is a thin layer over the engine.
+Each invocation runs one whole workflow and prints one JSON document to stdout.
+
+```sh
+B=target/release/hindsight
+F=crates/hindsight-core/tests/fixtures
+
+$B info --pretty                                      # versions and reference
+$B score $F/scores/scale_g_major.musicxml --pretty    # import only: structure, status, consistency
+$B run --score $F/scores/scale_g_major.musicxml --provenance hand_authored \
+       --take $F/media/scale_g_major.m4a --take $F/media/scale_g_major_restart.webm \
+       --pretty > run.json                            # one report per take, plus an aggregate
+```
+
+Flags, exit codes and OMR sidecars are described in the engine API and CLI contract (see below).
+
+The committed media fixtures are described in `crates/hindsight-core/tests/fixtures/media/README.md`.
+
+Further reading: [living spec](specs/001-headless-backend/spec.md), [engine API and CLI contract](specs/001-headless-backend/contracts/engine-api.md), [architecture decisions](docs/adr/), [constitution](.specify/memory/constitution.md).

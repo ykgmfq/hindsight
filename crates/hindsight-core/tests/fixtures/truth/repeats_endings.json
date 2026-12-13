@@ -1,0 +1,6 @@
+{
+  "fixture": "repeats_endings.musicxml",
+  "derivation": "M1 |: M2(Fine) | 1. M3 :| 2. M4 | M5 | M6 D.C. al Fine. Play M1 M2 M3, repeat M1 M2 and skip to the second ending M4, then M5 M6, D.C. back to M1 with repeats ignored, M2 is Fine.",
+  "measure_order": [0, 1, 2, 0, 1, 3, 4, 5, 0, 1],
+  "section_pass_by_occurrence": [1, 1, 1, 2, 2, 2, 2, 2, 3, 3]
+}

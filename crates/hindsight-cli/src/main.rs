@@ -1,0 +1,406 @@
+//! `hindsight`: a thin command-line layer over `hindsight-core` for scripts (FR-002, SC-001).
+//!
+//! Output and exit codes are described in the engine API contract.
+
+use clap::{Args, CommandFactory, Parser, Subcommand};
+use hindsight_core::{
+    API_VERSION, AggregateReport, Analysis, AnalysisState, DeclaredProvenance, Engine,
+    EngineConfig, Error, ErrorKind, ImportScore, Include, Progress, Rating, ReviewStatus,
+    ScoreSummary, SystemInfo, Take, TakeReport,
+};
+use serde::Serialize;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::time::Duration;
+
+#[derive(Parser)]
+#[command(
+    name = "hindsight",
+    version,
+    about = "Hindsight practice analysis engine"
+)]
+/// The command line.
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+/// The subcommands.
+#[derive(Subcommand)]
+enum Command {
+    /// Import a score, analyse one or more takes against it and print the reports.
+    Run(RunArgs),
+    /// Import a score and print its structure, status and consistency.
+    Score(ScoreArgs),
+    /// Print the engine, analysis, reference and decoder versions.
+    Info(InfoArgs),
+}
+
+/// Arguments of `score`.
+#[derive(Args)]
+struct ScoreArgs {
+    /// MusicXML (`.musicxml`, `.xml`) or compressed (`.mxl`) score.
+    path: PathBuf,
+    /// OMR sidecar (default: `<name>.omr.json` next to the score when it exists).
+    #[arg(long)]
+    sidecar: Option<PathBuf>,
+    /// Ignore any `<name>.omr.json` next to the score.
+    #[arg(long, conflicts_with = "sidecar")]
+    no_sidecar: bool,
+    /// Provenance for a score without a sidecar.
+    #[arg(long, value_parser = parse_provenance, default_value = "hand_authored")]
+    provenance: DeclaredProvenance,
+    /// Review status for a score without a sidecar.
+    #[arg(long, value_parser = parse_review_status)]
+    review_status: Option<ReviewStatus>,
+    /// Part id, when the cello part cannot be identified.
+    #[arg(long)]
+    part: Option<String>,
+    /// Indent the JSON.
+    #[arg(long)]
+    pretty: bool,
+}
+
+/// Arguments of `run`.
+#[derive(Args)]
+struct RunArgs {
+    /// MusicXML (`.musicxml`, `.xml`) or compressed (`.mxl`) score.
+    #[arg(long, value_name = "PATH")]
+    score: PathBuf,
+    /// OMR sidecar (default: `<name>.omr.json` next to the score when it exists).
+    #[arg(long)]
+    sidecar: Option<PathBuf>,
+    /// Ignore any `<name>.omr.json` next to the score.
+    #[arg(long, conflicts_with = "sidecar")]
+    no_sidecar: bool,
+    /// Provenance for a score without a sidecar.
+    #[arg(long, value_parser = parse_provenance, default_value = "hand_authored")]
+    provenance: DeclaredProvenance,
+    /// Review status for a score without a sidecar.
+    #[arg(long, value_parser = parse_review_status)]
+    review_status: Option<ReviewStatus>,
+    /// Part id, when the cello part cannot be identified.
+    #[arg(long)]
+    part: Option<String>,
+    /// A finished recording (audio or video) of the score; repeat for more takes.
+    #[arg(long = "take", value_name = "PATH", required = true)]
+    takes: Vec<PathBuf>,
+    /// Label of a take; the n-th `--label` belongs to the n-th `--take`.
+    #[arg(long = "label", value_name = "TEXT")]
+    labels: Vec<String>,
+    /// Ear training: withhold a take's report until the take is rated (`--rating`).
+    #[arg(long)]
+    ear_training: bool,
+    /// Rating of a take (poor, average or above_average); the n-th `--rating` belongs to the
+    /// n-th `--take`. With `--ear-training`, a take without one gets no report.
+    #[arg(long = "rating", value_name = "RATING", value_parser = parse_rating)]
+    ratings: Vec<Rating>,
+    /// Do not build the aggregate report.
+    #[arg(long)]
+    no_aggregate: bool,
+    /// Indent the JSON.
+    #[arg(long)]
+    pretty: bool,
+}
+
+/// Arguments of `info`.
+#[derive(Args)]
+struct InfoArgs {
+    /// Indent the JSON.
+    #[arg(long)]
+    pretty: bool,
+}
+
+/// Parse a `--provenance` value, reporting the engine's message on failure.
+fn parse_provenance(s: &str) -> Result<DeclaredProvenance, String> {
+    s.parse::<DeclaredProvenance>().map_err(|e| e.message)
+}
+
+/// Parse a `--review-status` value, reporting the engine's message on failure.
+fn parse_review_status(s: &str) -> Result<ReviewStatus, String> {
+    s.parse::<ReviewStatus>().map_err(|e| e.message)
+}
+
+/// Parse a `--rating` value, reporting the engine's message on failure.
+fn parse_rating(s: &str) -> Result<Rating, String> {
+    s.parse::<Rating>().map_err(|e| e.message)
+}
+
+/// The engine requires absolute paths; scripts commonly pass relative ones.
+fn absolute(p: &Path) -> PathBuf {
+    std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf())
+}
+
+/// Print `value` as one JSON document on stdout.
+fn print<T: Serialize>(value: &T, pretty: bool) {
+    let text = if pretty {
+        serde_json::to_string_pretty(value)
+    } else {
+        serde_json::to_string(value)
+    };
+    println!("{}", text.expect("types serialise"));
+}
+
+/// Print `error` as the output and give the exit code for a score-level failure.
+fn fail(error: &Error, pretty: bool) -> ExitCode {
+    print(error, pretty);
+    ExitCode::from(1)
+}
+
+/// The import request shared by `score` and `run`.
+fn import_request(
+    path: &Path,
+    sidecar: Option<&Path>,
+    no_sidecar: bool,
+    provenance: DeclaredProvenance,
+    review_status: Option<ReviewStatus>,
+    part: Option<String>,
+) -> ImportScore {
+    let mut req = ImportScore::new(absolute(path));
+    req.sidecar_path = sidecar.map(absolute);
+    req.detect_sidecar = !no_sidecar;
+    req.provenance = Some(provenance);
+    req.review_status = review_status;
+    req.part_id = part;
+    req
+}
+
+/// The `score` subcommand: import only and print the score.
+fn score(args: ScoreArgs) -> ExitCode {
+    let engine = match Engine::new(EngineConfig::default()) {
+        Ok(e) => e,
+        Err(e) => return fail(&e, args.pretty),
+    };
+    let req = import_request(
+        &args.path,
+        args.sidecar.as_deref(),
+        args.no_sidecar,
+        args.provenance,
+        args.review_status,
+        args.part,
+    );
+    let result = engine
+        .import_score(req)
+        .and_then(|s| engine.score(&s.id, Include::ALL));
+    match result {
+        // `$defs/Score` is printed as the schema defines it.
+        Ok(score) => {
+            print(&score, args.pretty);
+            ExitCode::SUCCESS
+        }
+        Err(e) => fail(&e, args.pretty),
+    }
+}
+
+/// `$defs/RunOutput`.
+#[derive(Serialize)]
+struct RunOutput {
+    api_version: &'static str,
+    system: SystemInfo,
+    /// Null only when the score could not be imported.
+    score: Option<ScoreSummary>,
+    takes: Vec<TakeRun>,
+    aggregate: Option<AggregateReport>,
+    error: Option<Error>,
+}
+
+/// One entry of `RunOutput.takes`.
+#[derive(Serialize)]
+struct TakeRun {
+    take: Take,
+    analysis: Option<Analysis>,
+    report: Option<TakeReport>,
+    error: Option<Error>,
+}
+
+/// How often the analysis is polled.
+const POLL: Duration = Duration::from_millis(20);
+
+/// A progress line: stage and fraction only (never anything about the performance).
+fn progress_line(n: usize, p: &Progress) -> String {
+    let stage = serde_json::to_value(p.stage)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_owned))
+        .unwrap_or_default();
+    format!("take {n} {stage} {:.2}", p.fraction)
+}
+
+/// Wait for the analysis, writing a progress line to stderr whenever stage or fraction change.
+/// Only called once the take's media is complete (Principle I).
+fn wait_for(engine: &Engine, n: usize, analysis: Analysis) -> Result<Analysis, Error> {
+    let mut shown = String::new();
+    let mut current = analysis;
+    loop {
+        let line = progress_line(n, &current.progress);
+        if line != shown {
+            eprintln!("{line}");
+            shown = line;
+        }
+        if matches!(
+            current.state,
+            AnalysisState::Succeeded | AnalysisState::Failed
+        ) {
+            return Ok(current);
+        }
+        std::thread::sleep(POLL);
+        current = engine.analysis(&current.id)?;
+    }
+}
+
+/// Create, attach, analyse and report one take. The take that results is always returned; the
+/// failure, if any, is in its `error`.
+fn run_take(
+    engine: &Engine,
+    score: &ScoreSummary,
+    n: usize,
+    path: &Path,
+    label: Option<String>,
+    rating: Option<Rating>,
+) -> Result<TakeRun, Error> {
+    let created = engine.create_take(&score.id, label)?;
+    let mut run = TakeRun {
+        take: created.clone(),
+        analysis: None,
+        report: None,
+        error: None,
+    };
+    let outcome = (|| -> Result<(), Error> {
+        engine.attach_media(&created.id, &absolute(path))?;
+        let queued = engine.start_analysis(&created.id)?;
+        let done = wait_for(engine, n, queued)?;
+        let failed = (done.state == AnalysisState::Failed).then(|| {
+            let msg = done
+                .error
+                .as_ref()
+                .map_or("the analysis failed".to_string(), |e| e.message.clone());
+            Error::new(ErrorKind::Internal, msg)
+        });
+        run.analysis = Some(done);
+        if let Some(e) = failed {
+            return Err(e);
+        }
+        if let Some(r) = rating {
+            engine.set_rating(&created.id, r.as_str())?;
+        }
+        run.report = Some(engine.take_report(&created.id)?);
+        Ok(())
+    })();
+    if let Err(e) = outcome {
+        run.error = Some(e);
+    }
+    // Show the take as it is now: complete and analysed, or still receiving with its last error.
+    run.take = engine.take(&created.id).unwrap_or(created);
+    Ok(run)
+}
+
+/// The `run` subcommand: one whole workflow, printed as one document.
+fn run(args: RunArgs) -> ExitCode {
+    if args.labels.len() > args.takes.len() {
+        Cli::command()
+            .error(
+                clap::error::ErrorKind::ValueValidation,
+                "more --label values than --take values",
+            )
+            .exit();
+    }
+    if args.ratings.len() > args.takes.len() {
+        Cli::command()
+            .error(
+                clap::error::ErrorKind::ValueValidation,
+                "more --rating values than --take values",
+            )
+            .exit();
+    }
+    let config = EngineConfig {
+        ear_training_enabled: args.ear_training,
+        ..EngineConfig::default()
+    };
+    let engine = match Engine::new(config) {
+        Ok(e) => e,
+        Err(e) => return fail(&e, args.pretty),
+    };
+    let mut out = RunOutput {
+        api_version: API_VERSION,
+        system: engine.info(),
+        score: None,
+        takes: Vec::new(),
+        aggregate: None,
+        error: None,
+    };
+    let req = import_request(
+        &args.score,
+        args.sidecar.as_deref(),
+        args.no_sidecar,
+        args.provenance,
+        args.review_status,
+        args.part.clone(),
+    );
+    let score = match engine.import_score(req) {
+        Ok(s) => s,
+        Err(e) => {
+            out.error = Some(e);
+            print(&out, args.pretty);
+            return ExitCode::from(1);
+        }
+    };
+    out.score = Some(score.clone());
+    if !score.consistency.consistent {
+        // Every take would be refused, so none is created (FR-006).
+        out.error = Some(Error::with_detail(
+            ErrorKind::ScoreInconsistent,
+            format!(
+                "score {} ({:?}) failed the time-signature check and cannot be analysed against",
+                score.id, score.title
+            ),
+            serde_json::json!({ "score_id": score.id.to_string() }),
+        ));
+        print(&out, args.pretty);
+        return ExitCode::from(1);
+    }
+
+    let mut labels = args.labels.into_iter();
+    let mut ratings = args.ratings.into_iter();
+    for (i, path) in args.takes.iter().enumerate() {
+        match run_take(&engine, &score, i + 1, path, labels.next(), ratings.next()) {
+            Ok(t) => out.takes.push(t),
+            Err(e) => {
+                out.error = Some(e);
+                break;
+            }
+        }
+    }
+    if out.error.is_none() && !args.no_aggregate {
+        match engine.aggregate_report(&score.id) {
+            Ok(a) => out.aggregate = Some(a),
+            Err(e) => out.error = Some(e),
+        }
+    }
+    // The score summary now counts the takes.
+    out.score = engine
+        .scores()
+        .ok()
+        .and_then(|all| all.into_iter().find(|s| s.id == score.id))
+        .or(out.score);
+    print(&out, args.pretty);
+    ExitCode::from(u8::from(out.error.is_some()))
+}
+
+/// The `info` subcommand: print the versions.
+fn info(args: InfoArgs) -> ExitCode {
+    match Engine::new(EngineConfig::default()) {
+        Ok(engine) => {
+            print(&engine.info(), args.pretty);
+            ExitCode::SUCCESS
+        }
+        Err(e) => fail(&e, args.pretty),
+    }
+}
+
+/// Parse the command line and run the chosen subcommand.
+fn main() -> ExitCode {
+    match Cli::parse().command {
+        Command::Run(a) => run(a),
+        Command::Score(a) => score(a),
+        Command::Info(a) => info(a),
+    }
+}

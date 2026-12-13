@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hindsight.local/contracts/omr-sidecar/1",
+  "title": "OMR sidecar (<name>.omr.json)",
+  "description": "Provenance and review status of a score converted from PDF by an external OMR tool (for example Audiveris). It sits next to <name>.mxl and <name>.pdf. Hindsight reads it and never writes it. Unknown properties are ignored, so other tools can add their own.",
+  "type": "object",
+  "required": ["format_version", "tool", "tool_version"],
+  "properties": {
+    "format_version": { "const": 1 },
+    "tool": { "type": "string", "minLength": 1, "examples": ["Audiveris"] },
+    "tool_version": { "type": "string", "minLength": 1, "examples": ["5.4.1"] },
+    "source_pdf": { "type": ["string", "null"], "description": "PDF file name, relative to the sidecar's directory. For information only; it is never opened." },
+    "converted_at": { "type": ["string", "null"], "format": "date-time" },
+    "review_status": {
+      "enum": ["unreviewed", "checked", "corrected", null],
+      "description": "Recorded as provenance.sidecar_review_status. An imported OMR score always starts as unreviewed (FR-004)."
+    },
+    "notes": { "type": ["string", "null"] }
+  }
+}
