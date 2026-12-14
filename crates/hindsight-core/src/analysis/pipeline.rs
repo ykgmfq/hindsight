@@ -298,6 +298,14 @@ fn execute(store: &dyn Store, sources: &Sources, max_seconds: u32, id: &Analysis
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&inputs, ctl)));
     match outcome {
         Ok(Ok(Some(v))) => {
+            // The first success moves the take on; later ones leave it as it is.
+            // This comes first, so that a client that sees the analysis succeed also sees the take analysed.
+            let _ = store.update_take(&analysis.take_id, &mut |t| {
+                if t.state == TakeState::Complete {
+                    t.state = TakeState::Analysed;
+                }
+                Ok(())
+            });
             store.update_analysis(id, &mut |a| {
                 a.state = AnalysisState::Succeeded;
                 if let Some(decoder) = &v.decoder {
@@ -310,13 +318,6 @@ fn execute(store: &dyn Store, sources: &Sources, max_seconds: u32, id: &Analysis
                 a.progress.stage = Stage::Done;
                 a.progress.fraction = 1.0;
                 a.finished_at = Some(Timestamp::now());
-            });
-            // The first success moves the take on; later ones leave it as it is.
-            let _ = store.update_take(&analysis.take_id, &mut |t| {
-                if t.state == TakeState::Complete {
-                    t.state = TakeState::Analysed;
-                }
-                Ok(())
             });
         }
         Ok(Ok(None)) => fail(store, id, "cancelled", "the engine shut down".into()),

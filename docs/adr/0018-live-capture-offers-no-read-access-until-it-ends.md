@@ -35,7 +35,7 @@ A test-only stand-in backend, with a deliberately different native format, cover
 - Silence while playing is structural: there is no accessor to misuse, and the engine only opens streams for a `complete` take.
 - A live source cannot be re-opened.
   The later capture feature ends a capture by writing its stored copy, and attaches the take through a `FileSource` over it (ADR 0017).
-- Blocks are pulled on a private recorder thread inside `hindsight-io`.
-  No channel or callback crosses the seam, but this is a thread beyond the engine's worker.
-  Moving the pulling into the backend is still open for the capture feature to decide.
+- Blocks are pulled on a private recorder thread inside `hindsight-io`, because the IO module owns capture.
+  It is a thread beyond the engine's worker, accepted for that reason.
+  No channel or callback crosses the seam, and backends stay single-threaded: they only answer `read_block`.
 - Audio-device crates must stay out of `hindsight-io` until that feature adds a backend, and a dependency audit test checks it.
