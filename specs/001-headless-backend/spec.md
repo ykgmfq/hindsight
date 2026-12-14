@@ -17,6 +17,15 @@ The engine's public API is the contract any such client relies on.
 
 The engine is delivered as a library (`hindsight-core`) and a thin command-line tool (`hindsight`, crate `hindsight-cli`).
 
+## Clarifications
+
+### Session 2026-12-14
+
+- Q: While ear training is on and a take has no rating yet, should the engine withhold that take's analysis details from `Engine::analysis()` (and so from the CLI's output) as well as from its report? → A: No engine change: analyses stay readable in full; a client that honours ear training shows performance data only from reports, which is a documented client duty, and the CLI's `run` output keeps printing each take's analysis as is.
+- Q: When the engine gives clients the score as written, for drawing, which musical elements must it include? → A: The desktop set: clefs, key and time signatures, notes (type, dots, stems, beams, tuplets, grace notes, chords), rests, ties, written accidentals, barlines, repeats, voltas, string and fingering marks; each written notehead linked to its engine note, tied continuations to the note they continue.
+- Q: When a take report lists extra notes (notes played that aren't in the score), how should it say where each one happened? → A: Time in the recording, the nearest written pitch name, and the id of the last matched score note before it (none if it comes before the first).
+- Q: Should the command-line tool also be able to print a score's written notation, or should notation be available only through the library API? → A: Add `--notation` to `hindsight score`, which then also prints the notation as JSON.
+
 ## User Scenarios
 
 ### User Story 1 - Import a score and see its status (Priority: P1)
@@ -37,6 +46,7 @@ Every later step needs a trustworthy score, so this is the foundation.
    **Given** a changed file with the same title, **Then** it is imported as a new score with a name-conflict warning.
    Nothing is overwritten.
 6. **Given** a score with no rehearsal marks, section titles or double barlines, **When** it is imported, **Then** it has exactly one section, "Whole piece".
+7. **Given** an imported score (consistent or not), **When** a client asks for its written notation, **Then** it gets the cello part as written (see FR-027), and every score note is linked by exactly one written notehead, with tied continuations linked to the note they continue.
 
 ### User Story 2 - Store a take without any live feedback (Priority: P1)
 
@@ -92,6 +102,8 @@ Findings are phrased as patterns the player can act on.
 4. **Given** a take that drifts in tempo, **When** the rhythm report is built, **Then** drift per section is reported, and the drift is not counted as note-by-note error.
 5. **Given** an aggregate over one take, **Then** it is marked low-sample, makes no findings, and still shows n.
 6. **Given** notes without string or fingering markings, **Then** they appear in the pitch, section and subdivision groups, are left out of the string and position groups, and are counted.
+7. **Given** an analysed take with missed notes, extra notes and a restart, **When** its report is built, **Then** the report lists each missed note by score note, each extra note by time, nearest written pitch and the last matched note before it, and each jump with its kind and its from and to notes and measures.
+   Notes played again after a restart carry an attempt number, and the listed counts equal the report's totals.
 
 ### User Story 5 - Self-rating before the report (Priority: P3)
 
@@ -170,6 +182,9 @@ This supports a later front-end feature.
 - **FR-018**: Where ear training is enabled, the engine MUST withhold a take's report until the player's own rating (poor, average or above average) is stored, then return both.
   The rating is locked once the report has been returned.
   While ear training is on, unrated takes are left out of aggregates and counted, so an aggregate cannot reveal an unrated take's figures.
+  The gate covers reports and aggregates only: an analysis record stays readable in full, whatever the setting.
+  A client that shows performance data MUST therefore take it only from reports to honour ear training; this client duty is stated in the contract.
+  The CLI's `run` output includes each take's analysis as is, and a script that honours ear training reads the take's `report`.
   Ear training is off by default.
 - **FR-020**: The engine MUST NOT send audio, video, scores, or practice data to any off-machine service, MUST NOT open any network listener, and MUST NOT emit telemetry.
   Any off-machine use needs explicit per-use opt-in recorded in the score's provenance (this list is always empty).
@@ -189,6 +204,17 @@ This supports a later front-end feature.
   Requesting it again returns the same record until either input changes.
   Earlier reports stay retrievable by identifier, unchanged.
 - **FR-026**: Aggregates use each take's latest successful analysis and list the analysis versions they used.
+- **FR-027**: The engine MUST give a client the written notation of a score's cello part, for drawing, built from the same reading of the file as the score's structure (the file is not read again).
+  It contains clefs, key and time signatures and their changes; notes with written pitch, note type, dots, stem direction, beams, tuplets, grace and chord membership; rests (including whole-measure rests); ties; written accidentals; barlines, repeats and voltas; and string and fingering marks.
+  Other elements (slurs, dynamics, articulations, ornaments, lyrics, text) are left out, and their presence never causes an error.
+  Every score note is linked by exactly one written notehead; each tied continuation is linked to the note it continues.
+  It is available for inconsistent scores too, and identical score bytes give identical notation.
+  The command-line tool prints it with `hindsight score --notation`.
+- **FR-028**: A take report MUST itemise everything a client needs to show the take on the score, so that no client has to read an analysis's internal result.
+  It lists missed notes (score note, measure, beat, section and pass), extra notes (time in the recording, nearest written pitch name, and the last matched score note before it, or none if before the first), and jumps (kind, time, and the score notes and measures jumped from and to).
+  Every per-note entry carries an attempt number, which is 1 on the first play-through of that score event and higher after a restart.
+  The number of missed and extra entries equals the report's counts.
+  Like the per-note list, these lists are empty for low-confidence and not-analysable takes, and fall under the ear-training rule of FR-018.
 
 *Retired identifiers*: FR-019 (durable storage and deletion) was removed from scope and is not reused.
 SC-010 (its success criterion) likewise; SC-009 was never assigned.
@@ -198,6 +224,7 @@ SC-010 (its success criterion) likewise; SC-009 was never assigned.
 - **Score**: A piece of music.
   Has structure (measures, notes, repeats and endings, unfolded order, sections), provenance, review status with history, a consistency flag with issues, and warnings.
   Note spelling is kept as written, because the intonation reference depends on it.
+  Its written notation (FR-027) is a read-only view for drawing, linked to the score's notes.
   Time inside a score is exact (rational quarter notes).
   Strings (1 = A, 2 = D, 3 = G, 4 = C), fingerings (0 to 4, thumb) and positions come only from markings in the score.
   A position is derived only when both a string and a fingering are marked, with a closed-hand approximation (extensions read as the next position), and a note is "after a shift" when its position differs from the previous measured note's in the same run.
@@ -209,7 +236,7 @@ SC-010 (its success criterion) likewise; SC-009 was never assigned.
   Holds progress (stage and fraction only), the versions that made it (analysis, reference, decoder), the score's review status at the start, the overall tuning offset, alignment confidence and recorded jumps (restart, skip forward), matched notes (measured pitch and onset, deviation, status `correct` or `wrong_pitch`, after-shift flag), extra and missed notes, tempo by section pass, counts of notes left out by reason, and a result digest.
 - **Report**: An immutable presentation of one analysis (take report) or of several (aggregate).
   Holds the named reference, the score's review status and unreviewed notice, groups by pitch, string, position, section and subdivision (each with n, mean, median, standard deviation and standard error, for cents and milliseconds), grouping exclusions, findings, a low-sample flag, and a methods block.
-  A take report adds the tuning offset, alignment, tempo, per-note list and counts, and the rating when ear training was on.
+  A take report adds the tuning offset, alignment, tempo, the per-note list (with attempt numbers), missed and extra notes, jumps and counts, and the rating when ear training was on.
   An aggregate adds the included takes, the excluded takes by reason (`low_confidence`, `not_analysable`, `not_analysed`, `unrated`) and the total take count.
 - **Self-rating**: The player's own assessment of a take, given before seeing its report.
   One of poor, average or above average, with a locked flag.
@@ -228,15 +255,16 @@ Normative definitions:
 
 Summary of what the contract guarantees:
 
-- **Operations**: import a score, list and retrieve scores, change a review status, create a take, attach its media file, list and retrieve takes, set a rating, start an analysis, query analyses, build a take report, build an aggregate report, retrieve any earlier report, read and change settings.
+- **Operations**: import a score, list and retrieve scores, read a score's written notation, change a review status, create a take, attach its media file, list and retrieve takes, set a rating, start an analysis, query analyses, build a take report, build an aggregate report, retrieve any earlier report, read and change settings.
 - **Identifiers** are opaque strings with a type prefix: `scr_`, `tak_`, `ana_`, `rep_`.
 - **Files** are passed by absolute path and never written to.
 - **Stability**: semver, with additive-only changes within 1.x.
   Results are versioned separately, by `analysis_version` and the reference id and version.
 - **Silence rule**: there is no streaming input, callback, event or observer, and until a take is complete `start_analysis` and `take_report` fail with `take_not_complete`.
+- **Ear training is the client's to honour**: the engine withholds reports and keeps unrated takes out of aggregates, but analysis records are not gated, so a client shows performance data only from reports (FR-018).
 - **Concurrency**: every method may be called from any thread at once.
 - **State lifetime**: all state lives in memory for the life of the engine (see [Out of scope](#out-of-scope)).
-- **Command line**: `hindsight run` runs a whole workflow, `hindsight score` imports only, and `hindsight info` prints versions and the reference.
+- **Command line**: `hindsight run` runs a whole workflow, `hindsight score` imports only (with `--notation`, it also prints the written notation), and `hindsight info` prints versions and the reference.
   Output and exit codes are in the engine API contract.
 
 ### Errors
