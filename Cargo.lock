@@ -537,11 +537,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 
 [[package]]
+name = "hindsight-audio"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "hindsight-cli"
 version = "0.1.0"
 dependencies = [
  "clap",
  "hindsight-core",
+ "hindsight-io",
  "jsonschema",
  "serde",
  "serde_json",
@@ -551,9 +561,7 @@ dependencies = [
 name = "hindsight-core"
 version = "0.1.0"
 dependencies = [
- "ffmpeg-next",
- "hindsight-core",
- "hound",
+ "hindsight-audio",
  "jsonschema",
  "num-rational",
  "rand",
@@ -568,6 +576,25 @@ dependencies = [
  "time",
  "uuid",
  "zip",
+]
+
+[[package]]
+name = "hindsight-io"
+version = "0.1.0"
+dependencies = [
+ "ffmpeg-next",
+ "hindsight-audio",
+ "hindsight-core",
+ "hindsight-io",
+ "hound",
+ "jsonschema",
+ "rand",
+ "rand_chacha",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
 ]
 
 [[package]]

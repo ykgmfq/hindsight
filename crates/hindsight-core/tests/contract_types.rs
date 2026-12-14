@@ -7,11 +7,13 @@ mod report_common;
 mod support;
 
 use analysis_common::*;
+use hindsight_audio::MemorySource;
 use hindsight_core::*;
 use report_common::*;
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeSet;
+use std::sync::Arc;
 use support::performance::presets;
 use support::*;
 
@@ -207,22 +209,28 @@ fn scores_takes_and_analyses_validate() {
         check("ScoreSummary", &s);
     }
 
-    // Takes: receiving, receiving after a failed attach, with video, analysed and rated.
+    // Takes: receiving, receiving after a failed attach, from a memory source, analysed and rated.
     let receiving = engine.create_take(&id, Some("label".into())).unwrap();
     check("Take", &receiving);
     let failed = engine.create_take(&id, None).unwrap();
     engine
-        .attach_media(&failed.id, &media_fixture("corrupt.m4a"))
+        .attach_source(
+            &failed.id,
+            Arc::new(MemorySource::refusing(SourceError::undecodable_media(
+                "corrupt",
+            ))),
+        )
         .expect_err("corrupt");
     let t = engine.take(&failed.id).unwrap();
     assert!(t.last_media_error.is_some());
     check("Take", &t);
-    let video = engine.create_take(&id, None).unwrap();
-    let with_video = engine
-        .attach_media(&video.id, &media_fixture("video_audio.mp4"))
+    let memory = engine.create_take(&id, None).unwrap();
+    let from_memory = engine
+        .attach_source(&memory.id, Arc::new(MemorySource::tone(220.0, 2.0)))
         .unwrap();
-    assert!(with_video.media.as_ref().unwrap().has_video);
-    check("Take", &with_video);
+    let media = from_memory.media.as_ref().unwrap();
+    assert!(media.stored_path.is_none() && media.audio_track.is_none());
+    check("Take", &from_memory);
 
     let perf = presets::etude_marked(1).perform(&score);
     let take = take_with(&engine, &id, &perf, "to analyse");
@@ -365,17 +373,27 @@ fn system_info_settings_and_every_kind_of_error_validate() {
     fails(&mut errors, engine.take_report(&receiving.id));
     fails(
         &mut errors,
-        engine.attach_media(&receiving.id, &media_fixture("corrupt.m4a")),
+        engine.attach_source(
+            &receiving.id,
+            Arc::new(MemorySource::refusing(SourceError::undecodable_media(
+                "corrupt",
+            ))),
+        ),
     );
     fails(
         &mut errors,
-        engine.attach_media(&receiving.id, &media_fixture("video_only.mp4")),
+        engine.attach_source(
+            &receiving.id,
+            Arc::new(MemorySource::refusing(SourceError::no_audio_track(
+                "no audio",
+            ))),
+        ),
     );
     let perf = presets::etude_marked(1).perform(&score);
     let done = take_with(&engine, &id, &perf, "done");
     fails(
         &mut errors,
-        engine.attach_media(&done, &media_fixture("tone.flac")),
+        engine.attach_source(&done, Arc::new(MemorySource::tone(220.0, 2.0))),
     );
     fails(&mut errors, engine.take_report(&done)); // analysis_not_ready
     let bad = import_hand(&engine, "bad_measure.musicxml");
@@ -393,17 +411,16 @@ fn system_info_settings_and_every_kind_of_error_validate() {
     engine.set_rating(&done, "poor").unwrap();
     report_of(&engine, &done);
     fails(&mut errors, engine.set_rating(&done, "average")); // rating_locked
-    // Limits, in engines of their own.
-    let small = Engine::new(EngineConfig {
-        max_media_bytes: 10_000,
-        ..EngineConfig::default()
-    })
-    .unwrap();
+    // Limits: a source enforces the size limit itself; the engine enforces the duration limit.
+    let small = test_engine();
     let (small_id, _) = import(&small, ETUDE);
     let t = small.create_take(&small_id, None).unwrap();
     fails(
         &mut errors,
-        small.attach_media(&t.id, &media_fixture("tone.flac")),
+        small.attach_source(
+            &t.id,
+            Arc::new(MemorySource::refusing(SourceError::too_large("too large"))),
+        ),
     );
     let short = Engine::new(EngineConfig {
         max_media_seconds: 1,
@@ -414,7 +431,7 @@ fn system_info_settings_and_every_kind_of_error_validate() {
     let t = short.create_take(&short_id, None).unwrap();
     fails(
         &mut errors,
-        short.attach_media(&t.id, &media_fixture("tone.flac")),
+        short.attach_source(&t.id, Arc::new(MemorySource::tone(220.0, 2.0))),
     );
     // After shutdown every call is `internal`.
     let gone = test_engine();

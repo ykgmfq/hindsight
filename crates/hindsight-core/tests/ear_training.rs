@@ -10,6 +10,7 @@ mod support;
 use analysis_common::*;
 use hindsight_core::*;
 use report_common::*;
+use std::sync::Arc;
 use support::performance::presets;
 use support::*;
 
@@ -303,8 +304,8 @@ fn a_rating_is_allowed_in_any_take_state() {
 
     // Complete: the media is attached, not analysed. The rating can still change.
     let perf = presets::etude_marked(1).perform(&score);
-    let wav = perf.to_temp_wav("rated-in-every-state");
-    let done = engine.attach_media(&take.id, &wav.path).unwrap();
+    let source = perf.to_source("rated-in-every-state");
+    let done = engine.attach_source(&take.id, Arc::new(source)).unwrap();
     assert_eq!(done.state, TakeState::Complete);
     assert_eq!(done.rating, Some(r), "attaching media keeps the rating");
     let r = engine

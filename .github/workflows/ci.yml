@@ -42,3 +42,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - run: cargo test --workspace
+
+  # The crates that must build and test without FFmpeg and libclang; no setup action runs here.
+  core-without-ffmpeg:
+    name: core without FFmpeg
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Require a machine without FFmpeg
+        run: "! pkg-config --exists libavformat libavcodec"
+      - run: cargo test -p hindsight-audio -p hindsight-core -p hindsight-notation

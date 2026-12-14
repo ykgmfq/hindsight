@@ -92,6 +92,27 @@
         },
         "reference": {
           "$ref": "#/$defs/Reference"
+        }
+      },
+      "required": [
+        "api_version",
+        "analysis_version",
+        "reference"
+      ]
+    },
+    "CliSystemInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "api_version": {
+          "type": "string",
+          "description": "hindsight_core::API_VERSION"
+        },
+        "analysis_version": {
+          "type": "string"
+        },
+        "reference": {
+          "$ref": "#/$defs/Reference"
         },
         "decoder": {
           "type": "object",
@@ -119,7 +140,8 @@
         "analysis_version",
         "reference",
         "decoder"
-      ]
+      ],
+      "description": "The CLI's `system` document: SystemInfo plus the decoder versions, added by the CLI from hindsight_io::decoder_versions()."
     },
     "Settings": {
       "type": "object",
@@ -1019,14 +1041,35 @@
           "type": "string"
         },
         "stored_path": {
-          "type": "string"
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "size_bytes": {
-          "type": "integer"
+          "oneOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "sha256": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "container": {
           "type": "string"
@@ -1041,7 +1084,14 @@
           "type": "integer"
         },
         "audio_track": {
-          "$ref": "#/$defs/AudioTrack"
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AudioTrack"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -3018,13 +3068,14 @@
             "too_long",
             "interrupted",
             "source_changed",
+            "source_not_finished",
             "analysis_not_ready",
             "rating_required",
             "invalid_rating",
             "rating_locked",
             "internal"
           ],
-          "description": "invalid_argument: An argument is malformed (e.g. unknown id format); detail says which.; not_found: Unknown score, take, analysis or report id.; invalid_path: Path is not absolute, does not exist, is not a regular file, or is not readable.; invalid_score: File is not valid MusicXML / MXL.; invalid_sidecar: Sidecar does not match omr-sidecar.schema.json.; ambiguous_part: Several parts and none identifiable as cello; pass part_id.; duplicate_score: Identical score already imported; data.existing_score_id names it.; score_inconsistent: Score failed the time-signature check; it cannot be analysed.; take_not_complete: Take is still receiving its media; no analysis or report is available.; media_already_complete: Take already has its media; it cannot be replaced.; media_in_progress: A media copy for this take is already running.; undecodable_media: No decoder could read the file.; no_audio_track: The file has no audio track to analyse.; too_large: File exceeds the configured size limit.; too_long: Audio exceeds the configured duration limit.; interrupted: Reading the file failed part-way; the partial copy was discarded.; source_changed: The file changed while being copied (still being written?).; analysis_not_ready: No successful analysis yet; data.latest_analysis gives state and progress.; rating_required: Ear training is on: submit a rating (poor, average, above_average) first.; invalid_rating: Rating must be one of poor, average, above_average.; rating_locked: The report was already shown; the rating can no longer change.; internal: Unexpected engine failure; the take and score are unchanged."
+          "description": "invalid_argument: An argument is malformed (e.g. unknown id format); detail says which.; not_found: Unknown score, take, analysis or report id.; invalid_path: Path is not absolute, does not exist, is not a regular file, or is not readable.; invalid_score: File is not valid MusicXML / MXL.; invalid_sidecar: Sidecar does not match omr-sidecar.schema.json.; ambiguous_part: Several parts and none identifiable as cello; pass part_id.; duplicate_score: Identical score already imported; data.existing_score_id names it.; score_inconsistent: Score failed the time-signature check; it cannot be analysed.; take_not_complete: Take is still receiving its media; no analysis or report is available.; media_already_complete: Take already has its media; it cannot be replaced.; media_in_progress: A media copy for this take is already running.; undecodable_media: No decoder could read the file.; no_audio_track: The file has no audio track to analyse.; too_large: File exceeds the configured size limit.; too_long: Audio exceeds the configured duration limit.; interrupted: Reading the file failed part-way; the partial copy was discarded.; source_changed: The file changed while being copied (still being written?).; source_not_finished: The source is still being captured; it can be attached after it ends.; analysis_not_ready: No successful analysis yet; data.latest_analysis gives state and progress.; rating_required: Ear training is on: submit a rating (poor, average, above_average) first.; invalid_rating: Rating must be one of poor, average, above_average.; rating_locked: The report was already shown; the rating can no longer change.; internal: Unexpected engine failure; the take and score are unchanged."
         },
         "message": {
           "type": "string"
@@ -3058,7 +3109,7 @@
           "type": "string"
         },
         "system": {
-          "$ref": "#/$defs/SystemInfo"
+          "$ref": "#/$defs/CliSystemInfo"
         },
         "score": {
           "oneOf": [

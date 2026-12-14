@@ -1,0 +1,36 @@
+[package]
+name = "hindsight-io"
+description = "Audio sources for the Hindsight engine: media files through FFmpeg, and the capture interface"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# Test-only hooks (a throttled media copy). Never enabled outside this crate's own tests.
+test-hooks = []
+
+[dependencies]
+hindsight-audio = { path = "../hindsight-audio" }
+# No `device`, `filter` or `software-scaling`: only libavformat, libavcodec and libswresample are used, so no device library is linked.
+ffmpeg-next = { version = "9.1", default-features = false, features = ["codec", "format", "software-resampling"] }
+sha2 = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+# Turns on `test-hooks` for this crate's own tests only.
+hindsight-io = { path = ".", features = ["test-hooks"] }
+hindsight-core = { path = "../hindsight-core" }
+hound = "3"
+jsonschema = { version = "0.30", default-features = false }
+tempfile = "3"
+serde_json = "1"
+# The synthetic performance generator of the engine tests, included by path in `tests/perf.rs`.
+rand = "0.9"
+rand_chacha = "0.9"

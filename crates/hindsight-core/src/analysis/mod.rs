@@ -13,7 +13,7 @@ pub(crate) mod refine;
 pub(crate) mod segment;
 pub(crate) mod tuning;
 
-pub(crate) use crate::media::decode::SAMPLE_RATE;
+pub(crate) use hindsight_audio::SAMPLE_RATE;
 
 /// The sample rate as a float.
 pub(crate) const SR: f64 = SAMPLE_RATE as f64;

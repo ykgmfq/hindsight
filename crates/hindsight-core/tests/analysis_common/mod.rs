@@ -11,6 +11,7 @@ use crate::support::performance::{Performance, Truth};
 use crate::support::*;
 use hindsight_core::*;
 use std::collections::HashSet;
+use std::sync::Arc;
 
 /// A4 in absolute cents (MIDI 69 x 100).
 pub const A4_ABSOLUTE_CENTS: f64 = 6900.0;
@@ -25,15 +26,14 @@ pub const MIN_MATCHED: f64 = 0.95;
 /// A match this close in time to a played note, with its note id, is "the" match of that note.
 const IDENTIFY_WINDOW_S: f64 = 0.10;
 
-/// Create a take for `score` and attach the performance as a WAV file.
+/// Create a take for `score` and attach the performance as an in-memory source.
 pub fn take_with(engine: &Engine, score: &ScoreId, perf: &Performance, name: &str) -> TakeId {
     let take = engine
         .create_take(score, Some(name.to_string()))
         .expect("create_take");
-    let wav = perf.to_temp_wav(name);
     let done = engine
-        .attach_media(&take.id, &wav.path)
-        .unwrap_or_else(|e| panic!("attach_media({name}): {e}"));
+        .attach_source(&take.id, Arc::new(perf.to_source(name)))
+        .unwrap_or_else(|e| panic!("attach_source({name}): {e}"));
     assert_eq!(done.state, TakeState::Complete, "{name}");
     take.id
 }

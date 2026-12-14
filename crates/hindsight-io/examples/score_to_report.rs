@@ -1,27 +1,31 @@
-//! From a score and recordings to reports, through the public API only, the way a GUI would
-//! (SC-001): import, create a take, attach its finished media, analyse, report.
+//! From a score and recordings to reports, through the public API only, the way a GUI would:
+//! import, create a take, attach its finished recording as a file source, analyse, report.
 //!
 //! ```sh
-//! cargo run -p hindsight-core --example score_to_report -- SCORE.musicxml TAKE.m4a [TAKE2.webm]
+//! cargo run -p hindsight-io --example score_to_report -- SCORE.musicxml TAKE.m4a [TAKE2.webm]
 //! ```
 //!
 //! Without arguments it uses the committed fixtures. A real GUI would call `import_score` and
-//! `attach_media` on a worker thread, because they block while a file is read; here the main
+//! `attach_source` on a worker thread, because they block while a file is read; here the main
 //! thread is all there is.
 
 use hindsight_core::{
     AnalysisState, DeclaredProvenance, Engine, EngineConfig, ImportScore, Include, Outcome,
 };
+use hindsight_io::FileSource;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 /// Run the workflow on the given score and takes, or on the committed fixtures.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let scores =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../hindsight-core/tests/fixtures/scores");
     let mut args = std::env::args_os().skip(1).map(PathBuf::from);
     let score_path = args
         .next()
-        .unwrap_or_else(|| fixtures.join("scores/scale_g_major.musicxml"));
+        .unwrap_or_else(|| scores.join("scale_g_major.musicxml"));
     let mut takes: Vec<PathBuf> = args.collect();
     if takes.is_empty() {
         takes.push(fixtures.join("media/scale_g_major.m4a"));
@@ -43,13 +47,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     for path in &takes {
-        // 2. Create the take, then hand over the finished recording. Until `attach_media`
+        // 2. Create the take, then hand over the finished recording. Until `attach_source`
         //    succeeds, the take is `receiving` and nothing derived from it is available.
         let take = engine.create_take(
             &summary.id,
             path.file_name().and_then(|n| n.to_str()).map(String::from),
         )?;
-        engine.attach_media(&take.id, &std::path::absolute(path)?)?;
+        engine.attach_source(
+            &take.id,
+            Arc::new(FileSource::new(std::path::absolute(path)?)),
+        )?;
 
         // 3. Queue the analysis and poll it. It runs on the engine's own thread.
         let queued = engine.start_analysis(&take.id)?;

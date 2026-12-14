@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerates the small committed media fixtures for the take tests.
 # Needs an `ffmpeg` with FLAC, MP3 (libmp3lame), AAC, Opus (libopus), MPEG-4 video and the
-# flac/mp3/mp4/webm/matroska muxers. Run from any directory; files are written next to this script.
+# flac/mp3/mp4/webm/matroska muxers.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -35,13 +35,24 @@ head -c 2048 tone.m4a > corrupt.m4a
 echo "this is not audio" > not_audio.flac
 
 # The walkthrough takes: a clean take of scale_g_major.musicxml, and one with a restart
-# in bar 9. The WAV sources are synthesised by an ignored test, which writes them into
-# $HINDSIGHT_FIXTURE_OUT (they are not committed; the transcoded files are):
+# in bar 9. The raw mono f32le sources at the seam rate (22 050 Hz) are synthesised by an
+# ignored test of the engine, which writes them into $HINDSIGHT_FIXTURE_OUT (they are not
+# committed; the transcoded files are):
 #   HINDSIGHT_FIXTURE_OUT=/some/dir cargo test -p hindsight-core --test gen_media_sources -- --ignored
 # Without that variable this step is skipped, so the rest of the script still works.
 if [ -n "${HINDSIGHT_FIXTURE_OUT:-}" ]; then
-  "${FF[@]}" -i "$HINDSIGHT_FIXTURE_OUT/scale_g_major.wav" -ac 1 -c:a aac -b:a 32k scale_g_major.m4a
-  "${FF[@]}" -i "$HINDSIGHT_FIXTURE_OUT/scale_g_major_restart.wav" -ac 1 -c:a libopus -b:a 24k scale_g_major_restart.webm
+  RAW=(-f f32le -ar 22050 -ac 1)
+  "${FF[@]}" "${RAW[@]}" -i "$HINDSIGHT_FIXTURE_OUT/scale_g_major.f32" -c:a aac -b:a 32k scale_g_major.m4a
+  "${FF[@]}" "${RAW[@]}" -i "$HINDSIGHT_FIXTURE_OUT/scale_g_major_restart.f32" -c:a libopus -b:a 24k scale_g_major_restart.webm
 fi
+
+# A file whose sample rate changes in the middle (../seam/rate_change.mp3): 220 Hz at 44.1 kHz,
+# then 330 Hz at 24 kHz, as two MP3 streams glued together. It lives outside this directory
+# (see the README).
+"${FF[@]}" -f lavfi -i "sine=frequency=220:duration=1:sample_rate=44100" -c:a libmp3lame -b:a 64k -write_xing 0 -id3v2_version 0 part_a.mp3
+"${FF[@]}" -f lavfi -i "sine=frequency=330:duration=1:sample_rate=24000" -c:a libmp3lame -b:a 32k -write_xing 0 -id3v2_version 0 part_b.mp3
+mkdir -p ../seam
+cat part_a.mp3 part_b.mp3 > ../seam/rate_change.mp3
+rm part_a.mp3 part_b.mp3
 
 ls -l

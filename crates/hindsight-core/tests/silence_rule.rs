@@ -4,7 +4,9 @@
 //! and report requests are refused with `take_not_complete`, and the take shows no media.
 mod support;
 
+use hindsight_audio::MemorySource;
 use hindsight_core::*;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use support::*;
 
@@ -63,13 +65,13 @@ fn assert_silent(engine: &Engine, take: &TakeId, expect_in_progress: bool) {
     assert_eq!(json["state"], "receiving");
 }
 
-/// Wait until the copy of a take's media has started.
+/// Wait until the preparation of a take's source has started.
 fn wait_in_progress(engine: &Engine, id: &TakeId) {
     let start = Instant::now();
     while !engine.take(id).unwrap().media_in_progress {
         assert!(
             start.elapsed() < Duration::from_secs(10),
-            "copy never started"
+            "the attach never started"
         );
         std::thread::sleep(Duration::from_millis(2));
     }
@@ -82,11 +84,11 @@ fn scenario_2_5_nothing_is_available_during_a_slow_attach() {
     let take = engine.create_take(&score.id, None).unwrap();
     assert_silent(&engine, &take.id, false);
 
-    // A throttled copy on one thread (about 0.4 s)...
-    engine.__set_copy_throttle(Duration::from_millis(40));
+    // A slow `prepare` on one thread (0.4 s)...
+    let source = MemorySource::tone(220.0, 2.0).with_prepare_delay(Duration::from_millis(400));
     let attach = {
         let (engine, id) = (engine.clone(), take.id.clone());
-        std::thread::spawn(move || engine.attach_media(&id, &media_fixture("tone.flac")))
+        std::thread::spawn(move || engine.attach_source(&id, Arc::new(source)))
     };
     wait_in_progress(&engine, &take.id);
 
@@ -107,7 +109,7 @@ fn scenario_2_5_nothing_is_available_during_a_slow_attach() {
     let rounds = asker.join().unwrap();
     assert!(
         rounds >= 1,
-        "the copy finished before anything could be asked"
+        "the attach finished before anything could be asked"
     );
 
     // Only now does the take show media.
@@ -122,8 +124,9 @@ fn the_take_stays_silent_after_a_failed_attach() {
     let score = import_hand(&engine, "scale_g_major.musicxml");
     let take = engine.create_take(&score.id, None).unwrap();
 
+    let refused = MemorySource::refusing(SourceError::no_audio_track("no audio track"));
     let e = engine
-        .attach_media(&take.id, &media_fixture("video_only.mp4"))
+        .attach_source(&take.id, Arc::new(refused))
         .unwrap_err();
     assert_eq!(e.kind, ErrorKind::NoAudioTrack, "{e}");
     assert_silent(&engine, &take.id, false);
@@ -132,8 +135,9 @@ fn the_take_stays_silent_after_a_failed_attach() {
         Some(MediaError::NoAudioTrack)
     );
 
+    let refused = MemorySource::refusing(SourceError::undecodable_media("cannot be read"));
     let e = engine
-        .attach_media(&take.id, &media_fixture("corrupt.m4a"))
+        .attach_source(&take.id, Arc::new(refused))
         .unwrap_err();
     assert_eq!(e.kind, ErrorKind::UndecodableMedia, "{e}");
     assert_silent(&engine, &take.id, false);
@@ -146,7 +150,7 @@ fn a_complete_take_is_no_longer_refused_by_the_gate() {
     let score = import_hand(&engine, "scale_g_major.musicxml");
     let take = engine.create_take(&score.id, None).unwrap();
     engine
-        .attach_media(&take.id, &media_fixture("tone.flac"))
+        .attach_source(&take.id, Arc::new(MemorySource::tone(220.0, 2.0)))
         .unwrap();
     if let Err(e) = engine.start_analysis(&take.id) {
         assert_ne!(e.kind, ErrorKind::TakeNotComplete, "{e}");

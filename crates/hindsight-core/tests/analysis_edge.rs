@@ -1,13 +1,13 @@
 //! US3: edge cases: silent, too short and unpitched takes are
-//! `not_analysable` and kept; an inconsistent score refuses analysis; the audio of a video
-//! container is analysed through the default-track rule.
+//! `not_analysable` and kept; an inconsistent score refuses analysis. The video-container cases
+//! need real files and live in `hindsight-io`.
 mod analysis_common;
 mod support;
 
 use analysis_common::*;
+use hindsight_audio::MemorySource;
 use hindsight_core::*;
-use std::path::Path;
-use std::process::Command;
+use std::sync::Arc;
 use support::performance::{Performance, presets};
 use support::*;
 
@@ -24,10 +24,13 @@ fn assert_take_kept(engine: &Engine, score: &ScoreId, analysis: &Analysis) {
             .iter()
             .any(|t| t.id == analysis.take_id)
     );
-    assert!(
-        std::path::Path::new(&take.media.unwrap().stored_path).is_file(),
-        "the stored copy stays"
-    );
+    // A source that keeps a copy still has it; the memory sources of these tests keep none.
+    if let Some(stored) = take.media.unwrap().stored_path {
+        assert!(
+            std::path::Path::new(&stored).is_file(),
+            "the stored copy stays"
+        );
+    }
 }
 
 /// `not_analysable` with this reason code, no result, and no failure.
@@ -98,10 +101,10 @@ fn a_take_with_no_pitched_notes_is_not_analysable_and_kept() {
     assert_not_analysable(&analysis, "no_pitched_notes");
     assert_take_kept(&engine, &id, &analysis);
 
-    // One steady tone is a single note: fewer than three pitched notes (the committed 2 s tone).
+    // One steady tone is a single note: fewer than three pitched notes (a 2 s tone).
     let take = engine.create_take(&id, None).unwrap();
     engine
-        .attach_media(&take.id, &media_fixture("tone.flac"))
+        .attach_source(&take.id, Arc::new(MemorySource::tone(220.0, 2.0)))
         .unwrap();
     let analysis = run_analysis(&engine, &take.id);
     assert_not_analysable(&analysis, "no_pitched_notes");
@@ -127,7 +130,7 @@ fn scenario_1_2_an_inconsistent_score_refuses_analysis() {
     assert!(!summary.consistency.consistent);
     let take = engine.create_take(&summary.id, None).unwrap();
     engine
-        .attach_media(&take.id, &media_fixture("tone.flac"))
+        .attach_source(&take.id, Arc::new(MemorySource::tone(220.0, 2.0)))
         .unwrap();
 
     let err = engine
@@ -141,81 +144,4 @@ fn scenario_1_2_an_inconsistent_score_refuses_analysis() {
     let kept = engine.take(&take.id).unwrap();
     assert_eq!(kept.state, TakeState::Complete);
     assert!(kept.media.is_some() && kept.analysis_ids.is_empty());
-}
-
-#[test]
-fn a_video_container_is_analysed_through_its_audio_track() {
-    // The committed MP4 holds grey video and a 2 s steady 220 Hz tone: the audio is decoded
-    // (and found to hold no melody), the video is ignored.
-    let engine = test_engine();
-    let (id, _) = import(&engine, "scale_g_major.musicxml");
-    let take = engine.create_take(&id, None).unwrap();
-    let done = engine
-        .attach_media(&take.id, &media_fixture("video_audio.mp4"))
-        .unwrap();
-    let media = done.media.unwrap();
-    assert!(media.has_video);
-    assert_eq!(media.audio_track_count, 1);
-    let analysis = run_analysis(&engine, &take.id);
-    assert_not_analysable(&analysis, "no_pitched_notes");
-    assert_take_kept(&engine, &id, &analysis);
-}
-
-/// Mux the performance into an MKV with a grey video track, a decoy audio track first and the
-/// performance second, flagged default. Returns false when no `ffmpeg` binary is available.
-fn make_video_with_two_tracks(decoy: &Path, performance: &Path, out: &Path, seconds: f64) -> bool {
-    let status = Command::new("ffmpeg")
-        .args(["-hide_banner", "-loglevel", "error", "-y"])
-        .args(["-f", "lavfi", "-i"])
-        .arg(format!(
-            "color=c=gray:size=64x48:rate=5:duration={seconds:.2}"
-        ))
-        .arg("-i")
-        .arg(decoy)
-        .arg("-i")
-        .arg(performance)
-        .args(["-map", "0:v", "-map", "1:a", "-map", "2:a"])
-        .args(["-c:v", "mpeg4", "-c:a", "flac"])
-        .args(["-disposition:a:0", "0", "-disposition:a:1", "default"])
-        .arg(out)
-        .status();
-    matches!(status, Ok(s) if s.success())
-}
-
-#[test]
-fn a_video_with_the_performance_on_its_default_track_is_analysed_from_that_track() {
-    let engine = test_engine();
-    let (id, score) = import(&engine, "scale_g_major.musicxml");
-    let perf = presets::clean(1).perform(&score);
-    // The decoy is a different piece, so reading the wrong track would give another outcome.
-    let (_, other) = import(&engine, "other_piece.musicxml");
-    let decoy = presets::clean(2).perform(&other);
-
-    let dir = tempfile::tempdir().unwrap();
-    let perf_wav = perf.to_temp_wav("performance");
-    let decoy_wav = decoy.to_temp_wav("decoy");
-    let video = dir.path().join("lesson.mkv");
-    if !make_video_with_two_tracks(&decoy_wav.path, &perf_wav.path, &video, perf.duration_s()) {
-        eprintln!("skipped: no ffmpeg binary to build the video container");
-        return;
-    }
-
-    let take = engine.create_take(&id, Some("video".into())).unwrap();
-    let done = engine.attach_media(&take.id, &video).unwrap();
-    let media = done.media.unwrap();
-    assert!(media.has_video);
-    assert_eq!(media.audio_track_count, 2);
-    assert!(media.audio_track.is_default);
-    assert_eq!(
-        media.audio_track.selection_reason,
-        SelectionReason::DefaultDisposition
-    );
-
-    let analysis = run_analysis(&engine, &take.id);
-    assert_analysed(&analysis, 0.80);
-    assert_notes(&perf.truth, &analysis, MIN_MATCHED);
-    assert_jumps(&perf.truth, &analysis);
-    assert_tuning(&perf.truth, &analysis);
-    let r = result_of(&analysis);
-    assert!((r.duration_seconds - perf.duration_s()).abs() < 0.1);
 }

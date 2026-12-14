@@ -9,13 +9,8 @@ publish.workspace = true
 [lints]
 workspace = true
 
-[features]
-default = []
-# Test-only hooks (a throttled media copy). Never enabled outside this crate's own tests.
-test-hooks = []
-
 [dependencies]
-ffmpeg-next = "9.1"
+hindsight-audio = { path = "../hindsight-audio" }
 roxmltree = "0.20"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 num-rational = "0.4"
@@ -30,7 +25,5 @@ time = { version = "0.3", features = ["formatting", "parsing"] }
 
 [dev-dependencies]
 jsonschema = { version = "0.30", default-features = false }
-hound = "3"
 rand_chacha = "0.9"
 rand = "0.9"
-hindsight-core = { path = ".", features = ["test-hooks"] }

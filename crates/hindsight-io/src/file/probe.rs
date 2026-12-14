@@ -1,15 +1,17 @@
-//! Probing a stored take file with FFmpeg (ADR 0003, FR-023).
+//! Probing a stored take file with FFmpeg.
 //!
 //! The decoder is opened to prove the file can be decoded, but no packet is decoded, because
-//! nothing derived from the performance may exist before the take is complete (FR-010).
+//! nothing derived from the performance may exist before the take is complete.
 
-use crate::error::{Error, ErrorKind, Result};
-use crate::types::{AudioTrack, SelectionReason};
 use ffmpeg_next::format::stream::Disposition;
 use ffmpeg_next::media::Type;
 use ffmpeg_next::{Dictionary, codec, format};
+use hindsight_audio::{AudioTrack, SelectionReason, SourceError, SourceErrorKind};
 use serde_json::json;
 use std::path::Path;
+
+/// The result type of probing.
+type Result<T> = std::result::Result<T, SourceError>;
 
 /// Container facts from a probe.
 #[derive(Debug, Clone, PartialEq)]
@@ -21,15 +23,18 @@ pub(crate) struct Probed {
     pub audio_track: AudioTrack,
 }
 
-/// Probe `stored`. `shown` is the client's path, used in messages.
+/// Probe `stored`.
 ///
-/// Errors: `UndecodableMedia`, `NoAudioTrack` ("contains video but no audio track to analyse"),
-/// `TooLong`.
+/// `shown` is the client's path, used in messages.
+///
+/// # Errors
+///
+/// `UndecodableMedia`, `NoAudioTrack` and `TooLong`.
 pub(crate) fn probe(stored: &Path, shown: &Path, max_seconds: u32) -> Result<Probed> {
-    super::init();
+    super::ffmpeg::init();
     let undecodable = |why: String| {
-        Error::with_detail(
-            ErrorKind::UndecodableMedia,
+        SourceError::with_detail(
+            SourceErrorKind::UndecodableMedia,
             format!(
                 "{} cannot be read as audio or video: {why}",
                 shown.display()
@@ -59,14 +64,14 @@ pub(crate) fn probe(stored: &Path, shown: &Path, max_seconds: u32) -> Result<Pro
         } else {
             "contains no audio track"
         };
-        return Err(Error::with_detail(
-            ErrorKind::NoAudioTrack,
+        return Err(SourceError::with_detail(
+            SourceErrorKind::NoAudioTrack,
             format!("{} {what} to analyse", shown.display()),
             json!({ "path": shown.display().to_string(), "has_video": has_video }),
         ));
     }
 
-    // The default-flagged audio stream, else the first audio stream (US2, scenario 5).
+    // The default-flagged audio stream, else the first audio stream.
     let default = audio.iter().copied().find(|&i| {
         input
             .stream(i)
@@ -99,8 +104,8 @@ pub(crate) fn probe(stored: &Path, shown: &Path, max_seconds: u32) -> Result<Pro
 
     let duration_seconds = duration_of(&input);
     if duration_seconds > f64::from(max_seconds) {
-        return Err(Error::with_detail(
-            ErrorKind::TooLong,
+        return Err(SourceError::with_detail(
+            SourceErrorKind::TooLong,
             format!(
                 "{} lasts {duration_seconds:.1} s, over the limit of {max_seconds} s",
                 shown.display()
@@ -194,7 +199,7 @@ mod tests {
     fn refusals_name_the_file() {
         let p = fixture("video_only.mp4");
         let e = probe(&p, &p, 1800).unwrap_err();
-        assert_eq!(e.kind, ErrorKind::NoAudioTrack);
+        assert_eq!(e.kind, SourceErrorKind::NoAudioTrack);
         assert!(
             e.message
                 .ends_with("contains video but no audio track to analyse"),
@@ -204,11 +209,11 @@ mod tests {
         for name in ["corrupt.m4a", "not_audio.flac"] {
             let p = fixture(name);
             let e = probe(&p, &p, 1800).unwrap_err();
-            assert_eq!(e.kind, ErrorKind::UndecodableMedia, "{name}");
+            assert_eq!(e.kind, SourceErrorKind::UndecodableMedia, "{name}");
             assert!(e.message.contains(name));
         }
         let p = fixture("tone.flac");
-        assert_eq!(probe(&p, &p, 1).unwrap_err().kind, ErrorKind::TooLong);
+        assert_eq!(probe(&p, &p, 1).unwrap_err().kind, SourceErrorKind::TooLong);
         assert!(probe(&p, &p, 2).is_ok(), "2.0 s is within a 2 s limit");
     }
 }

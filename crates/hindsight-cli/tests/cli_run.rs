@@ -1,5 +1,4 @@
-//! End-to-end tests of the `hindsight` binary (SC-001). Output is one JSON document on stdout,
-//! and it validates against the schema.
+//! End-to-end tests of the `hindsight` binary. Output is one JSON document on stdout, and it validates against the schema.
 mod common;
 
 use common::*;
@@ -14,9 +13,9 @@ fn info_prints_system_info() {
         String::from_utf8_lossy(&out.stderr)
     );
     let v = stdout_json(&out);
-    assert_valid("SystemInfo", &v);
+    assert_valid("CliSystemInfo", &v);
     assert_eq!(v["reference"]["id"], "melodic-pythagorean-a");
-    assert_eq!(v["api_version"], "1.1.0");
+    assert_eq!(v["api_version"], "2.0.0");
     assert!(
         String::from_utf8_lossy(&out.stdout).contains("\n  "),
         "--pretty indents"
@@ -193,7 +192,7 @@ fn usage_errors_exit_2() {
     assert_eq!(out.status.code(), Some(2));
 }
 
-// ----- `hindsight run` end to end (SC-001) -------------------------------------------------------
+// ----- `hindsight run` end to end ----------------------------------------------------------------
 
 use std::process::Output;
 
@@ -255,7 +254,7 @@ fn run_analyses_every_take_and_builds_the_aggregate() {
     let v = stdout_json(&out);
     assert_valid("RunOutput", &v);
 
-    assert_eq!(v["api_version"], "1.1.0");
+    assert_eq!(v["api_version"], "2.0.0");
     assert!(v["error"].is_null());
     assert_eq!(v["score"]["title"], "G Major Scale");
     assert_eq!(v["score"]["take_count"], 2);
@@ -389,7 +388,7 @@ fn a_bad_take_path_is_that_takes_error_and_the_rest_completes() {
     assert_eq!(v["aggregate"]["included"].as_array().unwrap().len(), 2);
     assert_eq!(v["aggregate"]["excluded"]["not_analysed"], 2);
 
-    // Principle I: no progress line for a take whose media never became complete.
+    // The silence rule: no progress line for a take whose media never became complete.
     assert_eq!(assert_progress_lines(&stderr_text(&out)), vec![1, 4]);
 }
 
@@ -455,7 +454,7 @@ fn run_usage_errors_exit_2() {
     assert!(out.stdout.is_empty());
 }
 
-// ----- ear training (US5) ------------------------------------------------------------------------
+// ----- ear training ------------------------------------------------------------------------------
 
 #[test]
 fn run_with_ear_training_returns_the_rating_in_the_report() {
