@@ -1,17 +1,36 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:best-practices", "schedule:weekly"],
-  "lockFileMaintenance": { "enabled": true },
+  "extends": [
+    "config:best-practices",
+    "schedule:weekly"
+  ],
+  "lockFileMaintenance": {
+    "enabled": true
+  },
   "packageRules": [
     {
       "description": "Group GitHub Actions bumps (workflows and local composite actions)",
-      "matchManagers": ["github-actions"],
+      "matchManagers": [
+        "github-actions"
+      ],
       "groupName": "github actions"
     },
     {
       "description": "Rust toolchain pin in rust-toolchain.toml",
-      "matchManagers": ["rust-toolchain"],
+      "matchManagers": [
+        "rust-toolchain"
+      ],
       "groupName": "rust toolchain"
+    },
+    {
+      "description": "Runner image stays on the FFmpeg 6.1 that ubuntu-24.04 ships until ffmpeg-next supports FFmpeg 8",
+      "matchDepNames": [
+        "ubuntu"
+      ],
+      "matchManagers": [
+        "github-actions"
+      ],
+      "enabled": false
     }
   ]
 }
