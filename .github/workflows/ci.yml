@@ -29,13 +29,15 @@ jobs:
         with:
           fetch-depth: 0
       - id: diff
-        name: Detect changes outside .devcontainer
+        name: Detect changes that affect the build
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          # Not read by the build or the tests. specs/ is excluded on purpose: tests read its contracts.
+          INERT: ^(\.devcontainer/|\.specify/|\.claude/|docs/|[^/]+\.md$|renovate\.json$|hindsight\.code-workspace$)
         run: |
           # A new branch has no usable base; build everything then.
           if ! git cat-file -e "$BASE^{commit}" 2>/dev/null \
-            || git diff --name-only "$BASE" HEAD | grep -qv '^\.devcontainer/'; then
+            || git diff --name-only "$BASE" HEAD | grep -qvE "$INERT"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
             echo "code=false" >> "$GITHUB_OUTPUT"
