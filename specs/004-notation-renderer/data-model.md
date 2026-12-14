@@ -198,6 +198,7 @@ The expected drawing of each is reviewed in its golden, and the properties of [r
 | `endings.musicxml` | first and second endings, open and closed, a bracket over a system break |
 | `markings.musicxml` | string numerals I–IV and fingerings 0–4 and thumb, alone and together, on chords |
 | `ignored.musicxml` | dynamics, slurs, articulations, ornaments, lyrics and text, which must not be drawn |
+| `ignored_plain.musicxml` | `ignored` without those elements; both must give the same layout (FR-005) |
 | `rests_empty.musicxml` | whole-measure rests in 3/4, 4/4 and 6/8, an empty measure, a rest-only passage |
 | `inconsistent.musicxml` | under- and overfull measures |
 | `wide_measure.musicxml` | a measure wider than 360 px |
