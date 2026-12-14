@@ -21,16 +21,6 @@
         "rust-toolchain"
       ],
       "groupName": "rust toolchain"
-    },
-    {
-      "description": "Runner image stays on the FFmpeg 6.1 that ubuntu-24.04 ships until ffmpeg-next supports FFmpeg 8",
-      "matchDepNames": [
-        "ubuntu"
-      ],
-      "matchManagers": [
-        "github-actions"
-      ],
-      "enabled": false
     }
   ]
 }

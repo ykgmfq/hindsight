@@ -5,6 +5,7 @@ runs:
   using: composite
   steps:
     - name: Install system libraries
+      id: libs
       shell: bash
       run: |
         # The runner image ships a Microsoft apt source whose signature is intermittently
@@ -16,7 +17,12 @@ runs:
           libavcodec-dev libavformat-dev libavutil-dev libavfilter-dev \
           libavdevice-dev libswresample-dev libswscale-dev
         pkg-config --modversion libavformat libavcodec libswresample
+        echo "ffmpeg=$(pkg-config --modversion libavcodec)" >> "$GITHUB_OUTPUT"
     - name: Install the pinned toolchain (rust-toolchain.toml)
       shell: bash
       run: rustup show active-toolchain || rustup toolchain install
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        # ffmpeg-sys-next detects the FFmpeg version once at build time; a cache restored from a
+        # different FFmpeg keeps the stale detection and fails to link.
+        key: libavcodec-${{ steps.libs.outputs.ffmpeg }}

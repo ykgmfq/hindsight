@@ -19,19 +19,17 @@ permissions:
 jobs:
   fmt:
     name: cargo fmt
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the pinned toolchain (rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
       - run: cargo fmt --all --check
 
-  # ubuntu-24.04 stays until ffmpeg-next supports the FFmpeg 8 that 26.04 ships (undefined
-  # av_get_default_channel_layout etc. at link time). Renovate is told not to bump the label.
   # The jobs that compile the workspace share the setup action.
   clippy:
     name: cargo clippy
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
@@ -39,7 +37,7 @@ jobs:
 
   test:
     name: cargo test
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
