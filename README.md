@@ -9,6 +9,7 @@ Record a take, then get a report.
 
 Early development.
 The headless backend ([spec](specs/001-headless-backend/spec.md)) is a Rust engine library (`hindsight-core`) and a CLI (`hindsight-cli`).
+The notation renderer ([spec](specs/004-notation-renderer/spec.md), [ADR 0013](docs/adr/0013-native-notation-renderer.md)) is a GTK-free library (`hindsight-notation`) that lays out the written score and the deviation marks for the GUI to paint.
 The GUI comes later and will embed the same library in the same process.
 Everything stays on your machine.
 
@@ -30,6 +31,19 @@ cargo test -p hindsight-core --release -- --ignored perf       # timing checks (
 cargo fmt --all --check
 cargo clippy --workspace -- -D warnings
 ```
+
+### Notation renderer
+
+```sh
+cargo test -p hindsight-notation                                  # goldens, property tests over every fixture
+cargo test -p hindsight-notation --release -- --ignored perf      # layout and mark timing
+HINDSIGHT_BLESS=1 cargo test -p hindsight-notation                # rewrite goldens after an intended drawing change
+git diff --stat crates/hindsight-notation/tests/golden            # review: only the intended goldens differ
+```
+
+Open changed `.svg` goldens in a browser before committing.
+Re-blessing needs a cellist review: see `crates/hindsight-notation/tests/manual/cellist-review.md`.
+Fixtures and the glyph table are regenerated only when they change; see `crates/hindsight-notation/tests/fixtures/scores/README.md` and the header of `crates/hindsight-notation/tools/extract_glyphs.py`.
 
 ## CLI usage
 

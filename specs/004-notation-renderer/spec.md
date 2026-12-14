@@ -1,22 +1,14 @@
-# Feature Specification: Notation Renderer
+# Notation Renderer
 
-**Feature Branch**: `004-notation-renderer`
-
-**Created**: 2026-12-14
-
-**Status**: Draft
-
-**Input**: User description: "notation renderer."
+**Status**: Living spec (delivered 2026-12-14)
+**Origin**: 004-notation-renderer
 
 ## Overview
 
 The notation renderer turns a score's written notation into a drawing the player can read, and draws the report's deviation marks on top of it.
-It is the piece the [desktop app](../002-desktop-app/spec.md) needs for FR-004 (the score as notation) and FR-016 (per-note marks on the notation).
-That feature split the renderer out into a feature of its own ([002 research R19](../002-desktop-app/research.md#r19-the-score-renderer-as-its-own-feature-and-crate)).
-The requirements it handed over are in [contracts/notation-renderer.md](../002-desktop-app/contracts/notation-renderer.md).
-This spec takes over from that contract, which becomes history once this feature is planned.
+It serves the [desktop app](../002-desktop-app/spec.md) for FR-004 (the score as notation) and FR-016 (per-note marks on the notation).
 
-The renderer's input is the written notation the engine provides (engine FR-027, delivered by the `003-engine-notation-api` run).
+Its input is the written notation the engine provides ([engine FR-027](../001-headless-backend/spec.md)).
 Its output is a description of what to draw: shapes, symbols, lines and text, each with a colour role and a position.
 For every note, it also gives where that note is on the page.
 The desktop app paints this description on screen, maps colour roles to the current style's colours, and handles selection.
@@ -24,33 +16,21 @@ The desktop app paints this description on screen, maps colour roles to the curr
 The renderer knows nothing about takes, reports or deviations.
 The app decides what each mark means (direction, size tier, colour role), and the renderer decides where the mark goes and how it looks.
 
-It is delivered as a library (`hindsight-notation`) in the project's workspace.
+It is a library (`hindsight-notation`) in the project's workspace, linked into the app's process.
 
-## Clarifications
-
-### Session 2026-12-14
-
-- Q: The renderer only estimates text width, so a wider real font could overlap other marks. How is text size guaranteed? → A: Every text item carries a box the renderer reserved for it, and the painter fits the text inside that box, shrinking it if needed.
-- Q: Report jumps always have from/to measures but only sometimes from/to notes. What is a jump mark anchored to? → A: Each end names a note when known, otherwise a measure; a measure end stands for the start of that measure.
-- Q: Which measure number is printed at system starts, and on which systems? → A: The score's own measure number (as the report names measures), at the start of every system except the first.
-- Q: Noteheads are small at the default zoom. What does a click map to? → A: Each note entry also gives a larger hit area (its column in the system, split between neighbouring notes, voices and double-stop heads); a click anywhere in it picks that note.
-- Q: The engine's notation does not say which heads are diamonds (artificial harmonics). How are diamond noteheads handled? → A: Known limitation, out of scope: every head is drawn as an ordinary notehead; diamond heads need a later engine and renderer change.
-
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing
 
 The direct user of the renderer is the desktop app (and its developers).
 The person who benefits is the cellist who reads the score and the marks on it.
 
-### User Story 1 - Show a score as readable cello notation (Priority: P1)
+### User Story 1 - Show a score as readable cello notation (P1)
 
 The app passes the written notation of a score and the width it has available.
 The renderer lays it out as one cello staff in systems that fill that width, with every element the desktop app spec lists: clefs, key and time signatures, notes, rests, ties, accidentals, barlines, repeats, endings, and string and fingering marks.
 A cellist reading the result recognises the piece as it is printed.
+Every score view and report view in the app needs this.
 
-**Why this priority**: Every score view and report view in the app needs the score on screen.
-Without it the app cannot show a score at all.
-
-**Independent Test**: Lay out each engine score fixture and each focused fixture at a fixed width, export the images, and have a cellist compare them with the source scores.
+**Verified by**: laying out each engine score fixture and each focused fixture at a fixed width, exporting the images, and having a cellist compare them with the source scores.
 Every element of the notation set appears as written, and nothing outside the set is drawn.
 
 **Acceptance Scenarios**:
@@ -66,14 +46,13 @@ Every element of the notation set appears as written, and nothing outside the se
 
 ---
 
-### User Story 2 - Find every note on the drawn score (Priority: P1)
+### User Story 2 - Find every note on the drawn score (P1)
 
 For every note of the score, the renderer reports where its notehead is drawn, a larger area around it that counts as a click on it, which measure it is in, and its place in reading order.
 The app uses this to select a note with a click, to move the selection with the keyboard, and to show the note's exact values.
+Selecting a note to see its exact cents and milliseconds is how the player reads a report (desktop FR-016), and keyboard access depends on a reading order (desktop FR-030).
 
-**Why this priority**: Selecting a note to see its exact cents and milliseconds is how the player reads a report (desktop FR-016), and keyboard access depends on a reading order (desktop FR-030).
-
-**Independent Test**: For each fixture, check that every engine note is found exactly once, at a notehead, in strictly increasing reading order, that hit areas contain their noteheads and never overlap, and that nothing is reported for a note the engine does not know.
+**Verified by**: checking on each fixture that every engine note is found exactly once, at a notehead, in strictly increasing reading order, that hit areas contain their noteheads and never overlap, and that nothing is reported for a note the engine does not know.
 
 **Acceptance Scenarios**:
 
@@ -86,16 +65,14 @@ The app uses this to select a note with a click, to move the selection with the 
 
 ---
 
-### User Story 3 - Draw deviation marks without moving the notation (Priority: P1)
+### User Story 3 - Draw deviation marks without moving the notation (P1)
 
 The app passes a list of marks for a laid-out score: for each note, which mark to draw, its size tier and its colour role.
 The renderer draws each mark in its own place around the note, clear of the notation and of other marks.
 In report views, the layout leaves room for the largest marks above and below every note, so adding, removing or changing marks never moves the notation.
+The marks are how the report shows intonation and rhythm on the score (desktop FR-016); if the notation shifted when the player switches passes or attempts, or if marks covered fingerings, the report would be hard to read.
 
-**Why this priority**: The marks are how the report shows intonation and rhythm on the score (desktop FR-016).
-If the notation shifted when the player switches passes or attempts, or if marks covered fingerings, the report would be hard to read.
-
-**Independent Test**: Lay out dense fixture passages (ledger lines, beams, fingerings, string marks) with room reserved, add every kind of mark at every size tier, and check that no mark overlaps any notation item or any other mark, and that the notation is identical with and without marks.
+**Verified by**: laying out dense fixture passages (ledger lines, beams, fingerings, string marks) with room reserved, adding every kind of mark at every size tier, and checking that no mark overlaps any notation item or any other mark, and that the notation is identical with and without marks.
 
 **Acceptance Scenarios**:
 
@@ -113,15 +90,13 @@ If the notation shifted when the player switches passes or attempts, or if marks
 
 ---
 
-### User Story 4 - Keep up with window resizing and zoom (Priority: P2)
+### User Story 4 - Keep up with window resizing and zoom (P2)
 
 When the player resizes the window or zooms, the app lays the score out again for the new width and staff size.
 The renderer is fast enough that this feels immediate, even for long pieces and at a narrow phone-like width.
+The desktop app must adapt from 360 px to full screen (desktop FR-029, SC-012) and respond in under 100 ms (desktop SC-004).
 
-**Why this priority**: The desktop app must adapt from 360 px to full screen (desktop FR-029, SC-012) and respond in under 100 ms (desktop SC-004).
-The score is usable without it, but resizing would feel broken.
-
-**Independent Test**: Time a layout of a 3,000-note score and a full set of 3,000 marks, and lay out fixtures at 360 px with the default staff size.
+**Verified by**: timing a layout of a 3,000-note score and a full set of 3,000 marks, and laying out fixtures at 360 px with the default staff size.
 
 **Acceptance Scenarios**:
 
@@ -133,15 +108,13 @@ The score is usable without it, but resizing would feel broken.
 
 ---
 
-### User Story 5 - Review a layout as an image (Priority: P2)
+### User Story 5 - Review a layout as an image (P2)
 
 A developer exports a layout, with or without marks, as a vector image.
 The same notation and settings always give a byte-identical image, so images can be stored as reference results and every change in the drawing shows up as a difference.
+Notation layout is the hardest part of the app to get right; reference images make it reviewable by a cellist and protect it from regressions, but the player never sees them.
 
-**Why this priority**: Notation layout is the hardest part of the app to get right.
-Reference images make it reviewable by a cellist and protect it from regressions, but the player never sees them.
-
-**Independent Test**: Export every fixture twice, with and without marks, and compare the files byte for byte.
+**Verified by**: exporting every fixture twice, with and without marks, and comparing the files byte for byte.
 
 **Acceptance Scenarios**:
 
@@ -173,8 +146,10 @@ Reference images make it reviewable by a cellist and protect it from regressions
 - **Marks on a layout made without reserved room**: they are still drawn clear of the notation in their own system, but may reach into the space of a neighbouring system.
   Only a layout with reserved room guarantees that marks fit.
 - **Several above, below or head marks for one note**: the last one given in each place is drawn, and the others are skipped (several "+" marks are all drawn, as above).
+- **A mark that does not fit its reserved room**: it is still drawn, at the nearest clear place outward, and counted as overflowing.
+  With reserved room this does not happen on any fixture.
 
-## Requirements *(mandatory)*
+## Requirements
 
 ### Functional Requirements
 
@@ -192,7 +167,7 @@ Reference images make it reviewable by a cellist and protect it from regressions
 - **FR-004**: The renderer MUST draw exactly the notation set of desktop FR-004, as one five-line staff:
   - clefs (bass, tenor, treble, and treble an octave down as written), at the start of measures and inside them;
   - key signatures and their changes, with cancelling naturals where a change removes accidentals;
-  - time signatures and their changes;
+  - time signatures and their changes, as numerals (common-time and cut-time symbols only if the engine's notation says the score uses them);
   - notes with heads by note type, stems, flags, beams, augmentation dots, tuplet numbers, and ledger lines; double stops on one stem; grace notes smaller, with a slash where marked;
   - rests by type, with whole-measure rests centred;
   - ties, drawn across a barline or system break as two halves;
@@ -201,6 +176,7 @@ Reference images make it reviewable by a cellist and protect it from regressions
   - string marks as Roman numerals I to IV and fingerings as 0 to 4 or the thumb sign, above their notes, between the staff and the room reserved for marks;
   - the score's own measure number (as written, for example "0" for a pickup or "12a"), at the start of every system except the first.
 - **FR-005**: Elements outside that set (dynamics, slurs, articulations, ornaments, lyrics, text and anything else) MUST NOT be drawn, and their presence MUST NOT cause the layout to fail.
+  Cautionary clefs, keys and time signatures at the end of a system, and courtesy accidentals, are not drawn.
 - **FR-006**: Accidentals MUST be drawn as the score writes them where it writes them explicitly, and otherwise derived from the key signature and the earlier accidentals in the same measure.
 - **FR-007**: Stem directions MUST follow the score where it gives them, and otherwise point down for notes on or above the middle line and up for notes below it, with the upper and lower voice pointing up and down when two voices share the staff.
   Beams MUST follow the score's beaming, with a slope of at most one staff space.
@@ -241,14 +217,17 @@ Reference images make it reviewable by a cellist and protect it from regressions
   - "+" marks at the top staff line, halfway to the next note, each extra "+" for the same note spaced evenly in that gap;
   - jump arrows above the measure where the jump starts (at its note, or at the measure's start), pointing back for an earlier target and forward for a later one, clear of ending brackets.
 - **FR-019**: With room reserved, marks MUST NOT overlap any notation item (including fingerings, string marks, ledger lines, beams and ties) or one another.
+  The one exception is a ring and its own note's items, which it encloses.
 - **FR-020**: Drawing marks MUST NOT change the layout: the notation items and note entries are the same with and without marks, so switching between sets of marks is a redraw only.
 - **FR-021**: A mark naming a note or measure that is not in the layout MUST be skipped without failing, and the number of skipped marks MUST be available so tests can detect it.
+  The numbers of marks superseded by a later one in the same place, and of marks that overflowed their reserved room, MUST be available the same way.
 - **FR-022**: Each mark's direction MUST be given by its shape and position alone, so it can be read without colour (desktop FR-030).
 - **FR-023**: Items MUST carry a colour role, never a colour.
   The roles are ink (all notation), sharp, flat, early, late and attention.
   The renderer MUST NOT know what a role means beyond its name.
 - **FR-023a**: Every text item MUST carry the box the renderer reserved for it, and the painter MUST fit the text inside that box, shrinking it if needed.
   Overlap checks (FR-008, FR-019) use these boxes.
+  Text covers measure numbers, ending numbers, tuplet numbers, string numerals and jump labels; fingerings are symbols.
 - **FR-024**: The renderer MUST NOT accept or depend on takes, reports, analyses, deviation values (cents, milliseconds), ratings or tier cut-offs.
 
 **Determinism and images**
@@ -256,20 +235,57 @@ Reference images make it reviewable by a cellist and protect it from regressions
 - **FR-025**: The same notation, layout request and marks MUST always give the same layout and the same marks, on every run and machine.
 - **FR-026**: The renderer MUST export a layout, with or without marks, as a self-contained vector image (SVG) that is byte-identical for identical input.
   The image is for reference tests and debugging, not for the player.
+  It can render every colour role in greyscale (for SC-010) and outline the text boxes.
 
 **Verification**
 
 - **FR-027**: The feature MUST include reference images for every engine score fixture, plus focused fixtures for each element of FR-004, and reference images with every kind of mark at every size tier on dense passages (ledger lines, beams, fingerings, string marks).
 - **FR-028**: The feature MUST include tests over all fixtures that check the note-entry rules (FR-014, FR-014a, FR-015) and the absence of overlaps (FR-019), and benchmarks for layout and mark drawing (SC-003, SC-004).
 
-### Key Entities *(include if feature involves data)*
+### Client-facing contract
+
+The Rust API is the crate's public surface (`crates/hindsight-notation/src/lib.rs`); the app links it in process.
+It has no schema file.
+Every function is pure, never fails and never panics for any notation the engine returns and any request, and keeps no global state.
+
+| Operation | Input | Output |
+|---|---|---|
+| Lay out | the engine's notation; a layout request: available width, staff size in logical px per staff space, and whether to reserve mark room | A layout: systems in order, each with its measure range, bounds, drawing items (all role ink) and note entries; the overall width and height; the staff size and room flag actually used |
+| Look up notes | a layout, and a note id or a point | all note entries in reading order; the entry of one engine note; the note whose hit area holds the point |
+| Draw marks | a layout and a list of marks | one item list per system, in the layout's order, with the marks' roles; counts of skipped, superseded and overflowed marks |
+| Export SVG | a layout, optionally its marks, and options (greyscale, show text boxes) | a self-contained SVG document |
+
+- **Request limits**: the default staff size is 8 px, so a staff is 32 px tall.
+  The staff size is clamped to 4–32 px and the width to at least 100 px; zero, negative or non-finite values become the minimum.
+  The layout reports the values it used.
+  The app chooses its zoom range inside these limits.
+- **Coordinates**: logical pixels, origin top-left, y pointing down.
+  A glyph item carries its pixel origin and the staff size in pixels; the painter scales the glyph's outline, which the renderer provides in staff spaces.
+- **Item kinds**: glyph (a musical symbol), line, filled shape, outlined shape (with optional dash) and text.
+  A text item carries its text, the box it must fit, its font size and its alignment in the box.
+- **Note entry**: engine note id, reading order (0, 1, 2, …), notehead bounds, hit area, measure index and system index.
+- **Marks**: above (shape triangle-up or triangle-down, tier, role), below (chevron-left or chevron-right, tier, role), head (ring or dashed ring, role), after (note id, or none for before the first note; role) and jump (from, to, translated label, role).
+  A jump end is a note id or a measure index (measure numbers can repeat; the app maps the report's measure number to an index through the notation it already holds).
+  A jump points back when its target is the same place as its start or earlier in the score, comparing measure index and then position, a measure end counting as the measure's start; it points forward when the target is later.
+  A tier is built only from 1 to 4.
+- **Note order key**: measure index; position in the measure; grace before main note; voice, in order of first appearance in the measure; among several graces before one note, document order; written pitch from low to high.
+- **Painting**: the app paints the notation items, then the mark items; maps each role to the current style's colour; and fits each text into its box.
+  It uses the point lookup for clicks, the reading order for the keyboard, and the id lookup to scroll to a note.
+
+The request is made on resize and zoom, with room reserved in report views.
+The app turns a report into marks, mapping report measure numbers to measure indices, and redraws marks when the pass, attempt or report changes.
+
+### Key Entities
 
 - **Written notation**: The engine's description of the cello part as written (engine FR-027): measures with clef, key and time changes, notes and rests, ties, accidentals, barlines, endings, and string and fingering marks.
   Each written notehead is linked to its engine note.
   Read-only input.
 - **Layout request**: Available width, staff size (zoom), and whether to reserve room for marks.
 - **Layout**: The drawn score: an ordered list of systems, with the overall width and height.
+  Every measure is in exactly one system, and the systems' measure ranges are consecutive.
 - **System**: One line of music: the measures it holds, its bounds, its drawing items, and the note entries in it.
+  Every system starts with clef and key signature, the first also with the time signature.
+  Every system but the last is as wide as the layout, unless it is a single over-wide measure.
 - **Drawing item**: One thing to draw (musical symbol, line, filled shape, outlined shape, or text), with its position, size and colour role; text also carries the box it must fit in.
 - **Note entry**: Where one engine note is drawn: note identifier, notehead bounds, hit area, measure, and place in reading order.
 - **Mark**: A request to draw a deviation sign for a note: kind and shape (above, below, head, after, jump), size tier where it has one, colour role, and label for jumps.
@@ -277,43 +293,38 @@ Reference images make it reviewable by a cellist and protect it from regressions
   It carries no measured value.
 - **Colour role**: A name the painter maps to a colour for the current style: ink, sharp, flat, early, late, attention.
 
-## Success Criteria *(mandatory)*
-
-### Measurable Outcomes
+## Success Criteria
 
 - **SC-001**: 100% of engine score fixtures and focused fixtures lay out without failure, including the inconsistent ones.
 - **SC-002**: In 100% of fixtures, every engine note has exactly one note entry, no entry names an unknown note, reading order is strictly increasing, and no two hit areas overlap.
 - **SC-003**: Laying out a 3,000-note score takes under 50 ms on a typical laptop (a recent consumer machine without a dedicated GPU).
 - **SC-004**: Drawing 3,000 marks on a finished layout takes under 5 ms on the same machine.
-- **SC-005**: At a width of 360 px and the default staff size, every measure of up to eight eighth notes in the fixtures fits in one system without exceeding the width.
+- **SC-005**: At a width of 360 px and the default staff size, every measure of up to eight eighth notes in the fixtures fits in one system without exceeding the width, with or without reserved room.
 - **SC-006**: With room reserved, 0 overlaps occur between marks and notation items, or between marks, across every reference image with marks.
 - **SC-007**: In 100% of fixtures, the notation is identical with and without marks.
 - **SC-008**: Exporting the same input twice gives byte-identical images in 100% of runs.
 - **SC-009**: A cellist reviewing the reference images against the source scores finds every element of FR-004 drawn as written (pitch, rhythm, clef, key, time, barlines, repeats, endings, string and fingering marks) and reports no misreading in any fixture.
 - **SC-010**: In a greyscale export, a reviewer identifies the direction of 100% of marks (up or down, left or right, back or forward) from shape and position alone.
 
-## Assumptions
+## Assumptions and limits
 
-- The engine's written notation (engine FR-027, API 1.1.0) lands before this feature's implementation starts, on the `003-engine-notation-api` run.
-  This feature does not change the engine.
 - The desktop app is the only client.
   It decides the meaning of marks, the tier cut-offs, the colours per style, the zoom range and the default staff size, and it paints the output.
-- The default staff size is chosen in the plan so that the notation is comfortable to read at a normal screen distance, and it is the size used for SC-005.
-- Musical symbols are taken from Bravura, an openly licensed music font (SIL Open Font License 1.1), and ship with the renderer together with the licence.
-  The script that extracts them is build tooling and is not shipped.
-- Time signatures are drawn as numerals.
-  Common-time and cut-time symbols are drawn only if the engine's notation says the score uses them.
-- Cautionary clefs, keys and time signatures at the end of a system, and courtesy accidentals, are not drawn.
-- Text (measure numbers, ending numbers, tuplet numbers, string numerals, jump labels) is passed to the painter as text with a size.
-  The renderer estimates its extent and reserves a box for it, and the painter draws it in the system font, shrunk if needed to fit the box (FR-023a).
-- Optimal line breaking across the whole piece, multiple staves, parts other than the cello, and drawing on screen are out of scope.
-- Notehead shapes other than the ordinary ones (such as the diamond heads of artificial harmonics) are out of scope, because the engine's notation does not carry them: every head is drawn as an ordinary notehead, so an artificial harmonic reads as a double stop.
+- Notehead shapes other than the ordinary ones (such as the diamond heads of artificial harmonics) are not drawn, because the engine's notation does not carry them: every head is drawn as an ordinary notehead, so an artificial harmonic reads as a double stop.
   Supporting them needs a later change to the engine and the renderer.
+- Optimal line breaking across the whole piece, multiple staves, parts other than the cello, and drawing on screen are out of scope.
 - Design scale is as in the desktop app: pieces of up to about 3,000 notes.
 
-## Constitution Check (Principle I)
+## Constitution constraints
 
-The renderer draws static notation.
+The renderer draws static notation (Principle I).
 It has no clock and no notion of a playing position or of time passing, and it takes no input that changes while the player plays, so it cannot follow, highlight or animate anything in time.
 Marks are drawn only when the app passes them, and the app derives them only from a complete take's report, behind the ear-training gate (desktop FR-021, FR-023).
 The renderer does no I/O and has no network access (Principle V), and it draws inconsistent scores as written, leaving the flag to the app (Principle VI).
+
+## Related decisions
+
+- [ADR 0013: A native, GTK-free notation renderer with Bravura outlines and generic marks](../../docs/adr/0013-native-notation-renderer.md)
+- [ADR 0014: Text is drawn by the painter inside frames the renderer reserves](../../docs/adr/0014-text-in-renderer-reserved-frames.md)
+- [ADR 0002: In-process library API, no IPC](../../docs/adr/0002-in-process-library-api-no-ipc.md)
+- [ADR 0010](../../docs/adr/0010-notation-built-in-the-import-parse.md) and [ADR 0011](../../docs/adr/0011-notation-json-shape.md): the written notation this renderer takes as input

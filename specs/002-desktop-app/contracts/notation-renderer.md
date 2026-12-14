@@ -1,7 +1,7 @@
 # Contract: notation renderer the desktop app needs (`hindsight-notation`)
 
 **Status**: History.
-The renderer feature's [spec](../../004-notation-renderer/spec.md) and [API contract](../../004-notation-renderer/contracts/hindsight-notation-api.md) have taken over from this file, and the changes are listed in its [research R3](../../004-notation-renderer/research.md#r3-public-api-refined-from-the-handed-over-contract).
+The renderer feature's [living spec](../../004-notation-renderer/spec.md) has taken over from this file, and its client-facing contract describes the delivered API.
 The text below is kept as it was handed over.
 
 ## Scope

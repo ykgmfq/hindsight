@@ -15,14 +15,17 @@ The score is drawn by a library crate, `hindsight-notation`, that turns the engi
 The app paints the list.
 The crate has no runtime dependency but `hindsight-core` (for the `Notation` types) and does no I/O, font loading or drawing.
 
-- **Glyphs** are SMuFL outlines from Bravura (SIL OFL 1.1), extracted once by a build-time script into a checked-in table, with the licence text shipped alongside.
+- **Glyphs** are SMuFL outlines from Bravura (SIL OFL 1.1), extracted once by a build-time `uv` script into a checked-in table, with the licence text shipped alongside.
+  The script reads a local copy of a pinned Bravura release and checks its SHA-256, so the same release always gives the same table.
+  The font itself is not checked in.
 - **Marks** are generic: shape, size tier, colour role and an optional label.
   The renderer places and draws them but never sees a report, cents or milliseconds (the app owns their meaning).
 - **API** names follow the spec's terms (`LayoutRequest`, `NoteEntry`, `Mark`, `draw_marks`).
 - **Marks avoid the notation by skyline.**
   Layout records the top and bottom outline of every system, built from the same shapes that are drawn.
   Marks sit a gap beyond it, and room for the largest marks is reserved from the notation alone, so drawing marks never moves a note.
-- **Output is deterministic**, byte for byte, across platforms: no hash-map iteration in output, no `libm` functions, fixed number formatting in the SVG writer.
+- **Output is deterministic**, byte for byte, across platforms: no hash-map iteration in output, no `libm` functions (the one logarithm the spacing needs is computed from exactly rounded operations), fixed number formatting in the SVG writer.
+- **Text** is drawn by the app inside frames the renderer reserves (ADR 0014).
 
 ## Alternatives considered
 - **OpenSheetMusicDisplay in WebKitGTK**: it re-parses the MusicXML, its notes carry no MusicXML `id`, so marks would need a guessed mapping that breaks on tied and grace notes.
@@ -36,6 +39,10 @@ The crate has no runtime dependency but `hindsight-core` (for the `Notation` typ
 - **A fixed band above and below each system, or bounding boxes, for marks**: marks would float far from low notes, and a sloped beam's box would push them out.
 - **A types-only feature in `hindsight-core`**: avoids linking FFmpeg, but changes the engine, which this feature does not.
   It can be added later without touching this crate's API.
+- **Parsing the font at runtime (`ttf-parser`), or another font such as Leland or Petaluma**: a dependency and an asset to ship; Bravura is the SMuFL reference font with the fullest metadata.
+- **Checking the font in**: about 500 KB of binary the build never reads.
+- **Rounding output to a coarse grid, or fixed-point arithmetic, for determinism**: rounding hides differences but a value near a boundary can still flip; fixed point is heavy.
+- **PNG goldens**: they depend on the rasteriser version.
 - **`kurbo`, `lyon` or `tiny-skia` at runtime**: the crate needs only cubic Béziers, flattening and bounds, a few dozen lines.
   `tiny-skia` is used only by the tests' overlap check, behind a feature.
 
