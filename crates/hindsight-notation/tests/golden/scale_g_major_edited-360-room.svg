@@ -1,0 +1,288 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360.00" height="1003.17" viewBox="0 0 360.00 1003.17">
+<defs>
+<path id="g-fClef" d="M 1.01 -1.05 C 0.31 -1.05 0.00 -0.54 0.00 -0.16 C 0.00 0.16 0.17 0.44 0.49 0.44 C 0.74 0.44 0.92 0.26 0.92 0.02 C 0.92 -0.24 0.73 -0.40 0.53 -0.40 C 0.42 -0.40 0.38 -0.37 0.33 -0.37 C 0.28 -0.37 0.27 -0.40 0.27 -0.44 C 0.27 -0.60 0.51 -0.90 0.92 -0.90 C 1.34 -0.90 1.52 -0.48 1.52 0.15 C 1.52 0.56 1.44 1.04 1.19 1.42 C 0.95 1.80 0.54 2.14 0.04 2.42 C 0.00 2.44 -0.02 2.46 -0.02 2.49 C -0.02 2.52 0.00 2.54 0.03 2.54 C 0.05 2.54 0.08 2.53 0.10 2.52 C 0.63 2.26 1.14 1.96 1.57 1.50 C 1.92 1.12 2.12 0.64 2.12 0.11 C 2.12 -0.58 1.70 -1.05 1.01 -1.05 Z M 2.52 -0.72 C 2.39 -0.72 2.30 -0.62 2.30 -0.50 C 2.30 -0.38 2.39 -0.28 2.52 -0.28 C 2.64 -0.28 2.74 -0.38 2.74 -0.50 C 2.74 -0.62 2.64 -0.72 2.52 -0.72 Z M 2.52 0.28 C 2.40 0.28 2.30 0.38 2.30 0.50 C 2.30 0.62 2.40 0.72 2.52 0.72 C 2.64 0.72 2.74 0.62 2.74 0.50 C 2.74 0.38 2.64 0.28 2.52 0.28 Z"/>
+<path id="g-accidentalSharp" d="M 0.95 -0.47 C 0.98 -0.48 1.00 -0.52 1.00 -0.54 L 1.00 -0.82 C 1.00 -0.84 0.98 -0.86 0.97 -0.86 C 0.96 -0.86 0.96 -0.86 0.95 -0.85 C 0.95 -0.85 0.87 -0.82 0.85 -0.82 C 0.82 -0.82 0.79 -0.84 0.79 -0.87 L 0.79 -1.36 C 0.79 -1.38 0.77 -1.40 0.74 -1.40 C 0.70 -1.40 0.67 -1.38 0.67 -1.36 L 0.67 -0.84 C 0.67 -0.80 0.66 -0.74 0.62 -0.72 C 0.57 -0.69 0.44 -0.64 0.37 -0.62 C 0.33 -0.62 0.32 -0.67 0.32 -0.70 L 0.32 -1.18 C 0.32 -1.20 0.29 -1.22 0.26 -1.22 C 0.22 -1.22 0.20 -1.20 0.20 -1.18 L 0.20 -0.64 C 0.20 -0.58 0.18 -0.54 0.15 -0.53 C 0.13 -0.52 0.05 -0.49 0.05 -0.49 C 0.02 -0.48 0.00 -0.45 0.00 -0.42 L 0.00 -0.14 C 0.00 -0.12 0.01 -0.10 0.03 -0.10 C 0.04 -0.10 0.04 -0.11 0.05 -0.11 C 0.05 -0.11 0.11 -0.13 0.14 -0.15 C 0.14 -0.15 0.14 -0.15 0.15 -0.15 C 0.18 -0.15 0.20 -0.11 0.20 -0.08 L 0.20 0.32 C 0.20 0.36 0.18 0.40 0.16 0.41 C 0.13 0.42 0.05 0.45 0.05 0.45 C 0.02 0.46 0.00 0.49 0.00 0.52 L 0.00 0.80 C 0.00 0.82 0.01 0.84 0.03 0.84 C 0.04 0.84 0.04 0.83 0.05 0.83 C 0.05 0.83 0.10 0.81 0.14 0.80 C 0.14 0.79 0.15 0.79 0.15 0.79 C 0.18 0.79 0.20 0.84 0.20 0.86 L 0.20 1.35 C 0.20 1.37 0.22 1.39 0.25 1.39 C 0.29 1.39 0.32 1.37 0.32 1.35 L 0.32 0.79 C 0.32 0.74 0.34 0.71 0.36 0.70 L 0.60 0.60 C 0.61 0.60 0.62 0.60 0.62 0.60 C 0.65 0.60 0.67 0.65 0.67 0.67 L 0.67 1.17 C 0.67 1.20 0.70 1.22 0.72 1.22 C 0.77 1.22 0.79 1.20 0.79 1.17 L 0.79 0.60 C 0.79 0.57 0.81 0.52 0.84 0.51 C 0.86 0.50 0.95 0.47 0.95 0.47 C 0.98 0.46 1.00 0.42 1.00 0.40 L 1.00 0.12 C 1.00 0.10 0.98 0.08 0.97 0.08 C 0.96 0.08 0.96 0.08 0.95 0.09 L 0.84 0.13 C 0.82 0.13 0.79 0.10 0.79 0.06 L 0.79 -0.32 C 0.79 -0.34 0.81 -0.42 0.84 -0.43 Z M 0.67 0.18 C 0.65 0.26 0.46 0.34 0.37 0.34 C 0.34 0.34 0.32 0.33 0.32 0.32 C 0.31 0.30 0.31 0.22 0.31 0.12 C 0.31 0.00 0.31 -0.14 0.32 -0.18 C 0.33 -0.24 0.51 -0.33 0.61 -0.33 C 0.64 -0.33 0.66 -0.32 0.67 -0.30 C 0.68 -0.28 0.69 -0.18 0.69 -0.08 C 0.69 0.03 0.68 0.14 0.67 0.18 Z"/>
+<path id="g-timeSig4" d="M 1.45 0.30 L 1.45 -0.56 C 1.45 -0.59 1.44 -0.63 1.40 -0.63 C 1.36 -0.63 1.34 -0.62 1.32 -0.59 L 0.94 -0.13 C 0.92 -0.11 0.90 -0.09 0.90 -0.04 L 0.90 0.30 L 0.36 0.30 C 0.68 0.02 1.32 -0.88 1.34 -0.93 C 1.34 -0.94 1.34 -0.94 1.34 -0.95 C 1.34 -0.98 1.31 -1.00 1.28 -1.00 C 1.24 -1.00 1.08 -1.00 1.01 -1.00 C 0.94 -1.00 0.76 -1.00 0.72 -1.00 C 0.69 -1.00 0.63 -0.99 0.63 -0.93 C 0.63 -0.43 0.24 0.12 0.12 0.29 L 0.10 0.32 C 0.10 0.33 0.09 0.33 0.09 0.34 C 0.08 0.35 0.08 0.37 0.08 0.38 C 0.08 0.42 0.11 0.45 0.16 0.45 L 0.90 0.45 L 0.90 0.70 C 0.90 0.81 0.82 0.84 0.74 0.84 C 0.68 0.84 0.65 0.88 0.65 0.92 C 0.65 0.96 0.67 1.00 0.73 1.00 L 1.58 1.00 C 1.62 1.00 1.66 0.97 1.66 0.92 C 1.66 0.86 1.61 0.84 1.57 0.84 C 1.53 0.84 1.45 0.81 1.45 0.68 L 1.45 0.45 L 1.74 0.45 C 1.78 0.45 1.80 0.42 1.80 0.37 C 1.80 0.32 1.78 0.30 1.74 0.30 Z"/>
+<path id="g-noteheadBlack" d="M 0.39 0.50 C 0.74 0.50 1.18 0.17 1.18 -0.17 C 1.18 -0.37 1.02 -0.50 0.79 -0.50 C 0.35 -0.50 0.00 -0.18 0.00 0.17 C 0.00 0.38 0.17 0.50 0.39 0.50 Z"/>
+<path id="g-fingering0" d="M 0.94 -0.50 C 0.94 -0.78 0.75 -1.00 0.51 -1.00 C 0.27 -1.00 0.08 -0.78 0.08 -0.50 C 0.08 -0.22 0.27 0.00 0.51 0.00 C 0.75 0.00 0.94 -0.22 0.94 -0.50 Z M 0.51 -0.94 C 0.59 -0.94 0.70 -0.75 0.70 -0.52 C 0.70 -0.28 0.59 -0.09 0.51 -0.09 C 0.42 -0.09 0.32 -0.28 0.32 -0.52 C 0.32 -0.75 0.42 -0.94 0.51 -0.94 Z"/>
+<path id="g-fingering1" d="M 0.08 -0.55 C 0.08 -0.55 0.08 -0.53 0.08 -0.52 C 0.08 -0.51 0.08 -0.50 0.09 -0.50 C 0.10 -0.49 0.11 -0.49 0.11 -0.49 C 0.12 -0.49 0.13 -0.50 0.14 -0.50 C 0.14 -0.52 0.19 -0.68 0.21 -0.72 C 0.22 -0.74 0.23 -0.74 0.23 -0.74 C 0.24 -0.74 0.24 -0.72 0.24 -0.71 L 0.24 -0.14 C 0.24 -0.09 0.20 -0.06 0.16 -0.06 C 0.15 -0.06 0.13 -0.06 0.13 -0.03 C 0.13 -0.01 0.15 0.00 0.18 0.00 L 0.52 0.00 C 0.55 0.00 0.55 -0.03 0.55 -0.03 C 0.55 -0.03 0.55 -0.06 0.52 -0.06 C 0.49 -0.06 0.45 -0.10 0.45 -0.14 L 0.45 -0.97 C 0.45 -1.00 0.44 -1.02 0.41 -1.02 C 0.38 -1.02 0.36 -1.01 0.34 -1.01 C 0.30 -1.01 0.29 -1.01 0.26 -1.02 C 0.24 -1.02 0.22 -0.99 0.21 -0.98 Z"/>
+<path id="g-fingering2" d="M 0.88 -0.32 C 0.88 -0.35 0.87 -0.35 0.86 -0.35 C 0.84 -0.35 0.83 -0.34 0.83 -0.33 C 0.81 -0.27 0.76 -0.20 0.70 -0.20 C 0.70 -0.20 0.69 -0.20 0.68 -0.20 L 0.62 -0.22 C 0.58 -0.24 0.48 -0.27 0.40 -0.27 C 0.38 -0.27 0.35 -0.27 0.33 -0.26 C 0.37 -0.34 0.58 -0.44 0.62 -0.45 C 0.65 -0.45 0.74 -0.47 0.80 -0.52 C 0.85 -0.56 0.89 -0.62 0.89 -0.71 C 0.89 -0.80 0.85 -0.87 0.80 -0.92 C 0.69 -1.00 0.54 -1.01 0.50 -1.01 C 0.44 -1.01 0.37 -1.01 0.32 -1.00 C 0.25 -0.98 0.18 -0.94 0.13 -0.88 C 0.10 -0.85 0.09 -0.82 0.09 -0.79 C 0.09 -0.76 0.10 -0.73 0.12 -0.69 C 0.14 -0.64 0.19 -0.61 0.25 -0.61 C 0.35 -0.61 0.36 -0.70 0.36 -0.75 C 0.36 -0.84 0.26 -0.85 0.26 -0.89 C 0.26 -0.92 0.30 -0.96 0.42 -0.96 C 0.61 -0.96 0.67 -0.81 0.67 -0.76 C 0.67 -0.69 0.65 -0.62 0.61 -0.56 C 0.54 -0.47 0.40 -0.44 0.30 -0.38 C 0.19 -0.31 0.12 -0.19 0.08 -0.06 C 0.08 -0.04 0.09 0.00 0.12 0.01 C 0.12 0.01 0.13 0.01 0.13 0.01 C 0.18 0.01 0.20 -0.11 0.32 -0.11 C 0.40 -0.11 0.43 0.00 0.61 0.00 C 0.69 0.00 0.85 -0.01 0.88 -0.32 Z"/>
+<path id="g-fingering3" d="M 0.41 -1.01 C 0.19 -1.01 0.09 -0.86 0.09 -0.78 C 0.09 -0.72 0.12 -0.65 0.22 -0.65 C 0.30 -0.65 0.34 -0.70 0.34 -0.75 L 0.34 -0.76 C 0.33 -0.82 0.29 -0.83 0.28 -0.83 C 0.28 -0.84 0.26 -0.85 0.26 -0.88 C 0.27 -0.92 0.33 -0.94 0.34 -0.94 C 0.55 -0.94 0.61 -0.83 0.61 -0.76 C 0.61 -0.58 0.42 -0.56 0.36 -0.56 C 0.33 -0.56 0.30 -0.54 0.30 -0.52 C 0.30 -0.50 0.34 -0.50 0.35 -0.50 C 0.58 -0.50 0.62 -0.38 0.62 -0.32 C 0.62 -0.08 0.43 -0.08 0.38 -0.08 C 0.36 -0.08 0.32 -0.09 0.31 -0.11 L 0.31 -0.13 C 0.31 -0.18 0.32 -0.22 0.33 -0.26 C 0.33 -0.28 0.32 -0.30 0.32 -0.31 C 0.30 -0.36 0.26 -0.38 0.21 -0.38 L 0.19 -0.38 C 0.16 -0.37 0.14 -0.36 0.12 -0.34 C 0.09 -0.31 0.08 -0.28 0.08 -0.24 C 0.08 -0.11 0.20 0.00 0.40 0.00 L 0.42 0.00 C 0.62 0.00 0.82 -0.10 0.82 -0.28 C 0.82 -0.32 0.81 -0.35 0.80 -0.38 C 0.79 -0.40 0.78 -0.42 0.76 -0.44 C 0.75 -0.45 0.73 -0.46 0.72 -0.48 L 0.67 -0.50 L 0.65 -0.51 C 0.64 -0.51 0.64 -0.51 0.63 -0.51 L 0.60 -0.52 C 0.59 -0.52 0.59 -0.52 0.58 -0.53 C 0.58 -0.53 0.58 -0.54 0.58 -0.54 C 0.58 -0.55 0.58 -0.56 0.59 -0.56 L 0.66 -0.58 C 0.68 -0.59 0.71 -0.60 0.73 -0.63 C 0.76 -0.66 0.78 -0.72 0.78 -0.76 C 0.78 -0.95 0.53 -1.00 0.44 -1.01 Z"/>
+<path id="g-fingering4" d="M 0.68 -0.36 L 0.68 -0.79 C 0.68 -0.81 0.68 -0.82 0.66 -0.82 C 0.64 -0.82 0.63 -0.82 0.62 -0.80 L 0.50 -0.57 C 0.49 -0.56 0.48 -0.55 0.48 -0.52 L 0.48 -0.36 L 0.22 -0.36 C 0.38 -0.50 0.64 -0.95 0.64 -0.97 C 0.64 -0.98 0.65 -0.98 0.65 -0.98 C 0.65 -1.00 0.63 -1.01 0.62 -1.01 C 0.60 -1.01 0.52 -1.00 0.48 -1.00 C 0.44 -1.00 0.42 -1.01 0.40 -1.01 C 0.38 -1.01 0.36 -1.00 0.36 -0.97 C 0.36 -0.72 0.15 -0.42 0.10 -0.35 C 0.09 -0.34 0.08 -0.33 0.08 -0.32 C 0.08 -0.30 0.10 -0.28 0.12 -0.28 L 0.48 -0.28 L 0.48 -0.16 C 0.48 -0.10 0.45 -0.08 0.42 -0.08 C 0.38 -0.08 0.36 -0.07 0.36 -0.05 C 0.36 -0.03 0.37 0.00 0.41 0.00 L 0.75 0.00 C 0.77 0.00 0.79 -0.02 0.79 -0.05 C 0.79 -0.08 0.77 -0.09 0.75 -0.09 C 0.73 -0.09 0.68 -0.10 0.68 -0.16 L 0.68 -0.28 L 0.83 -0.28 C 0.85 -0.28 0.86 -0.30 0.86 -0.32 C 0.86 -0.34 0.86 -0.36 0.83 -0.36 Z"/>
+</defs>
+<rect x="0.00" y="0.00" width="360.00" height="1003.17" fill="#ffffff"/>
+<g id="system-0">
+<line x1="0.00" y1="72.46" x2="360.00" y2="72.46" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="80.46" x2="360.00" y2="80.46" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="88.46" x2="360.00" y2="88.46" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="96.46" x2="360.00" y2="96.46" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="104.46" x2="360.00" y2="104.46" stroke="#000000" stroke-width="1.04"/>
+<use href="#g-fClef" transform="translate(4.16 80.46) scale(8.00)" fill="#000000"/>
+<use href="#g-accidentalSharp" transform="translate(34.05 80.46) scale(8.00)" fill="#000000"/>
+<use href="#g-timeSig4" transform="translate(50.02 80.06) scale(8.00)" fill="#000000"/>
+<use href="#g-timeSig4" transform="translate(50.02 96.86) scale(8.00)" fill="#000000"/>
+<line x1="225.73" y1="72.46" x2="225.73" y2="104.46" stroke="#000000" stroke-width="1.28"/>
+<line x1="359.36" y1="72.46" x2="359.36" y2="104.46" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(83.54 104.46) scale(8.00)" fill="#000000"/>
+<line x1="92.50" y1="103.12" x2="92.50" y2="76.46" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(119.94 100.46) scale(8.00)" fill="#000000"/>
+<line x1="128.90" y1="99.12" x2="128.90" y2="72.46" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(156.35 96.46) scale(8.00)" fill="#000000"/>
+<line x1="165.31" y1="95.12" x2="165.31" y2="68.46" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(192.76 92.46) scale(8.00)" fill="#000000"/>
+<line x1="201.72" y1="91.12" x2="201.72" y2="64.46" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(234.21 88.46) scale(8.00)" fill="#000000"/>
+<line x1="234.69" y1="89.81" x2="234.69" y2="116.46" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(265.70 84.46) scale(8.00)" fill="#000000"/>
+<line x1="266.18" y1="85.81" x2="266.18" y2="112.46" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(297.18 80.46) scale(8.00)" fill="#000000"/>
+<line x1="297.66" y1="81.81" x2="297.66" y2="108.46" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(328.67 76.46) scale(8.00)" fill="#000000"/>
+<line x1="329.15" y1="77.81" x2="329.15" y2="104.46" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-fingering0" transform="translate(84.18 69.51) scale(8.00)" fill="#000000"/>
+<text x="88.26" y="53.36" font-family="sans-serif" font-size="8.80" text-anchor="middle" dominant-baseline="central" fill="#000000">III</text>
+<use href="#g-fingering1" transform="translate(122.15 69.54) scale(8.00)" fill="#000000"/>
+<text x="124.66" y="53.30" font-family="sans-serif" font-size="8.80" text-anchor="middle" dominant-baseline="central" fill="#000000">III</text>
+<use href="#g-fingering2" transform="translate(157.20 69.45) scale(8.00)" fill="#000000"/>
+<text x="161.07" y="53.23" font-family="sans-serif" font-size="8.80" text-anchor="middle" dominant-baseline="central" fill="#000000">III</text>
+<use href="#g-fingering3" transform="translate(193.88 62.06) scale(8.00)" fill="#000000"/>
+<text x="197.48" y="45.88" font-family="sans-serif" font-size="8.80" text-anchor="middle" dominant-baseline="central" fill="#000000">III</text>
+<use href="#g-fingering0" transform="translate(234.85 69.51) scale(8.00)" fill="#000000"/>
+<text x="238.93" y="53.36" font-family="sans-serif" font-size="8.80" text-anchor="middle" dominant-baseline="central" fill="#000000">II</text>
+<use href="#g-fingering1" transform="translate(267.90 69.54) scale(8.00)" fill="#000000"/>
+<text x="270.42" y="53.30" font-family="sans-serif" font-size="8.80" text-anchor="middle" dominant-baseline="central" fill="#000000">II</text>
+<use href="#g-fingering3" transform="translate(298.30 69.54) scale(8.00)" fill="#000000"/>
+<text x="301.90" y="53.36" font-family="sans-serif" font-size="8.80" text-anchor="middle" dominant-baseline="central" fill="#000000">II</text>
+<use href="#g-fingering4" transform="translate(329.62 69.58) scale(8.00)" fill="#000000"/>
+<text x="333.39" y="53.36" font-family="sans-serif" font-size="8.80" text-anchor="middle" dominant-baseline="central" fill="#000000">II</text>
+</g>
+<g id="system-1">
+<line x1="0.00" y1="212.93" x2="360.00" y2="212.93" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="220.93" x2="360.00" y2="220.93" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="228.93" x2="360.00" y2="228.93" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="236.93" x2="360.00" y2="236.93" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="244.93" x2="360.00" y2="244.93" stroke="#000000" stroke-width="1.04"/>
+<use href="#g-fClef" transform="translate(4.16 220.93) scale(8.00)" fill="#000000"/>
+<use href="#g-accidentalSharp" transform="translate(34.05 220.93) scale(8.00)" fill="#000000"/>
+<line x1="201.34" y1="212.93" x2="201.34" y2="244.93" stroke="#000000" stroke-width="1.28"/>
+<line x1="359.36" y1="212.93" x2="359.36" y2="244.93" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(56.42 212.93) scale(8.00)" fill="#000000"/>
+<line x1="56.90" y1="214.27" x2="56.90" y2="240.93" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(90.98 208.93) scale(8.00)" fill="#000000"/>
+<line x1="91.46" y1="210.27" x2="91.46" y2="236.93" stroke="#000000" stroke-width="0.96"/>
+<line x1="125.54" y1="204.93" x2="141.38" y2="204.93" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(128.74 200.93) scale(8.00)" fill="#000000"/>
+<line x1="129.22" y1="202.27" x2="129.22" y2="228.93" stroke="#000000" stroke-width="0.96"/>
+<line x1="163.12" y1="204.93" x2="178.96" y2="204.93" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(166.32 200.93) scale(8.00)" fill="#000000"/>
+<line x1="166.80" y1="202.27" x2="166.80" y2="228.93" stroke="#000000" stroke-width="0.96"/>
+<line x1="208.38" y1="204.93" x2="224.22" y2="204.93" stroke="#000000" stroke-width="1.28"/>
+<line x1="208.38" y1="196.93" x2="224.22" y2="196.93" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(211.58 196.93) scale(8.00)" fill="#000000"/>
+<line x1="212.06" y1="198.27" x2="212.06" y2="228.93" stroke="#000000" stroke-width="0.96"/>
+<line x1="245.97" y1="204.93" x2="261.81" y2="204.93" stroke="#000000" stroke-width="1.28"/>
+<line x1="245.97" y1="196.93" x2="261.81" y2="196.93" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(249.17 192.93) scale(8.00)" fill="#000000"/>
+<line x1="249.65" y1="194.27" x2="249.65" y2="228.93" stroke="#000000" stroke-width="0.96"/>
+<line x1="283.55" y1="204.93" x2="299.39" y2="204.93" stroke="#000000" stroke-width="1.28"/>
+<line x1="283.55" y1="196.93" x2="299.39" y2="196.93" stroke="#000000" stroke-width="1.28"/>
+<line x1="283.55" y1="188.93" x2="299.39" y2="188.93" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(286.75 188.93) scale(8.00)" fill="#000000"/>
+<line x1="287.23" y1="190.27" x2="287.23" y2="228.93" stroke="#000000" stroke-width="0.96"/>
+<line x1="321.14" y1="204.93" x2="336.98" y2="204.93" stroke="#000000" stroke-width="1.28"/>
+<line x1="321.14" y1="196.93" x2="336.98" y2="196.93" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(324.34 192.93) scale(8.00)" fill="#000000"/>
+<line x1="324.82" y1="194.27" x2="324.82" y2="228.93" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-fingering0" transform="translate(57.06 206.50) scale(8.00)" fill="#000000"/>
+<text x="61.14" y="190.34" font-family="sans-serif" font-size="8.80" text-anchor="middle" dominant-baseline="central" fill="#000000">I</text>
+<text x="4.00" y="203.77" font-family="sans-serif" font-size="9.60" text-anchor="start" dominant-baseline="central" fill="#000000">3</text>
+</g>
+<g id="system-2">
+<line x1="0.00" y1="333.69" x2="360.00" y2="333.69" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="341.69" x2="360.00" y2="341.69" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="349.69" x2="360.00" y2="349.69" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="357.69" x2="360.00" y2="357.69" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="365.69" x2="360.00" y2="365.69" stroke="#000000" stroke-width="1.04"/>
+<use href="#g-fClef" transform="translate(4.16 341.69) scale(8.00)" fill="#000000"/>
+<use href="#g-accidentalSharp" transform="translate(34.05 341.69) scale(8.00)" fill="#000000"/>
+<line x1="209.05" y1="333.69" x2="209.05" y2="365.69" stroke="#000000" stroke-width="1.28"/>
+<line x1="359.36" y1="333.69" x2="359.36" y2="365.69" stroke="#000000" stroke-width="1.28"/>
+<line x1="56.42" y1="325.69" x2="72.26" y2="325.69" stroke="#000000" stroke-width="1.28"/>
+<line x1="56.42" y1="317.69" x2="72.26" y2="317.69" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(59.62 317.69) scale(8.00)" fill="#000000"/>
+<line x1="60.10" y1="319.03" x2="60.10" y2="349.69" stroke="#000000" stroke-width="0.96"/>
+<line x1="95.19" y1="325.69" x2="111.03" y2="325.69" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(98.39 321.69) scale(8.00)" fill="#000000"/>
+<line x1="98.87" y1="323.03" x2="98.87" y2="349.69" stroke="#000000" stroke-width="0.96"/>
+<line x1="133.97" y1="325.69" x2="149.81" y2="325.69" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(137.17 325.69) scale(8.00)" fill="#000000"/>
+<line x1="137.65" y1="327.03" x2="137.65" y2="353.69" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(172.75 329.69) scale(8.00)" fill="#000000"/>
+<line x1="173.23" y1="331.03" x2="173.23" y2="357.69" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(216.09 333.69) scale(8.00)" fill="#000000"/>
+<line x1="216.57" y1="335.03" x2="216.57" y2="361.69" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(251.75 337.69) scale(8.00)" fill="#000000"/>
+<line x1="252.23" y1="339.03" x2="252.23" y2="365.69" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(287.40 341.69) scale(8.00)" fill="#000000"/>
+<line x1="287.88" y1="343.03" x2="287.88" y2="369.69" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(323.06 345.69) scale(8.00)" fill="#000000"/>
+<line x1="323.54" y1="347.03" x2="323.54" y2="373.69" stroke="#000000" stroke-width="0.96"/>
+<text x="4.00" y="324.53" font-family="sans-serif" font-size="9.60" text-anchor="start" dominant-baseline="central" fill="#000000">5</text>
+</g>
+<g id="system-3">
+<line x1="0.00" y1="449.85" x2="360.00" y2="449.85" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="457.85" x2="360.00" y2="457.85" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="465.85" x2="360.00" y2="465.85" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="473.85" x2="360.00" y2="473.85" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="481.85" x2="360.00" y2="481.85" stroke="#000000" stroke-width="1.04"/>
+<use href="#g-fClef" transform="translate(4.16 457.85) scale(8.00)" fill="#000000"/>
+<use href="#g-accidentalSharp" transform="translate(34.05 457.85) scale(8.00)" fill="#000000"/>
+<line x1="204.37" y1="449.85" x2="204.37" y2="481.85" stroke="#000000" stroke-width="1.28"/>
+<line x1="359.36" y1="449.85" x2="359.36" y2="481.85" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(56.42 465.85) scale(8.00)" fill="#000000"/>
+<line x1="56.90" y1="467.19" x2="56.90" y2="493.85" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(93.24 469.85) scale(8.00)" fill="#000000"/>
+<line x1="102.20" y1="468.50" x2="102.20" y2="441.85" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(130.07 473.85) scale(8.00)" fill="#000000"/>
+<line x1="139.03" y1="472.50" x2="139.03" y2="445.85" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(166.90 477.85) scale(8.00)" fill="#000000"/>
+<line x1="175.86" y1="476.50" x2="175.86" y2="449.85" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(211.41 481.85) scale(8.00)" fill="#000000"/>
+<line x1="220.37" y1="480.50" x2="220.37" y2="453.85" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(248.24 477.85) scale(8.00)" fill="#000000"/>
+<line x1="257.20" y1="476.50" x2="257.20" y2="449.85" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(285.06 473.85) scale(8.00)" fill="#000000"/>
+<line x1="294.02" y1="472.50" x2="294.02" y2="445.85" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(321.89 469.85) scale(8.00)" fill="#000000"/>
+<line x1="330.85" y1="468.50" x2="330.85" y2="441.85" stroke="#000000" stroke-width="0.96"/>
+<text x="4.00" y="440.69" font-family="sans-serif" font-size="9.60" text-anchor="start" dominant-baseline="central" fill="#000000">7</text>
+</g>
+<g id="system-4">
+<line x1="0.00" y1="578.09" x2="360.00" y2="578.09" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="586.09" x2="360.00" y2="586.09" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="594.09" x2="360.00" y2="594.09" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="602.09" x2="360.00" y2="602.09" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="610.09" x2="360.00" y2="610.09" stroke="#000000" stroke-width="1.04"/>
+<use href="#g-fClef" transform="translate(4.16 586.09) scale(8.00)" fill="#000000"/>
+<use href="#g-accidentalSharp" transform="translate(34.05 586.09) scale(8.00)" fill="#000000"/>
+<line x1="201.21" y1="578.09" x2="201.21" y2="610.09" stroke="#000000" stroke-width="1.28"/>
+<line x1="359.36" y1="578.09" x2="359.36" y2="610.09" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(56.42 594.09) scale(8.00)" fill="#000000"/>
+<line x1="56.90" y1="595.43" x2="56.90" y2="622.09" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(92.46 590.09) scale(8.00)" fill="#000000"/>
+<line x1="92.94" y1="591.43" x2="92.94" y2="618.09" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(128.50 586.09) scale(8.00)" fill="#000000"/>
+<line x1="128.98" y1="587.43" x2="128.98" y2="614.09" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(164.53 582.09) scale(8.00)" fill="#000000"/>
+<line x1="165.01" y1="583.43" x2="165.01" y2="610.09" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(208.25 578.09) scale(8.00)" fill="#000000"/>
+<line x1="208.73" y1="579.43" x2="208.73" y2="606.09" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(244.29 574.09) scale(8.00)" fill="#000000"/>
+<line x1="244.77" y1="575.43" x2="244.77" y2="602.09" stroke="#000000" stroke-width="0.96"/>
+<line x1="280.33" y1="570.09" x2="296.17" y2="570.09" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(283.53 570.09) scale(8.00)" fill="#000000"/>
+<line x1="284.01" y1="571.43" x2="284.01" y2="598.09" stroke="#000000" stroke-width="0.96"/>
+<line x1="319.53" y1="570.09" x2="335.37" y2="570.09" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(322.73 566.09) scale(8.00)" fill="#000000"/>
+<line x1="323.21" y1="567.43" x2="323.21" y2="594.09" stroke="#000000" stroke-width="0.96"/>
+<text x="4.00" y="568.93" font-family="sans-serif" font-size="9.60" text-anchor="start" dominant-baseline="central" fill="#000000">9</text>
+</g>
+<g id="system-5">
+<line x1="0.00" y1="718.33" x2="360.00" y2="718.33" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="726.33" x2="360.00" y2="726.33" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="734.33" x2="360.00" y2="734.33" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="742.33" x2="360.00" y2="742.33" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="750.33" x2="360.00" y2="750.33" stroke="#000000" stroke-width="1.04"/>
+<use href="#g-fClef" transform="translate(4.16 726.33) scale(8.00)" fill="#000000"/>
+<use href="#g-accidentalSharp" transform="translate(34.05 726.33) scale(8.00)" fill="#000000"/>
+<line x1="205.86" y1="718.33" x2="205.86" y2="750.33" stroke="#000000" stroke-width="1.28"/>
+<line x1="359.36" y1="718.33" x2="359.36" y2="750.33" stroke="#000000" stroke-width="1.28"/>
+<line x1="56.42" y1="710.33" x2="72.26" y2="710.33" stroke="#000000" stroke-width="1.28"/>
+<line x1="56.42" y1="702.33" x2="72.26" y2="702.33" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(59.62 702.33) scale(8.00)" fill="#000000"/>
+<line x1="60.10" y1="703.67" x2="60.10" y2="734.33" stroke="#000000" stroke-width="0.96"/>
+<line x1="93.62" y1="710.33" x2="109.46" y2="710.33" stroke="#000000" stroke-width="1.28"/>
+<line x1="93.62" y1="702.33" x2="109.46" y2="702.33" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(96.82 698.33) scale(8.00)" fill="#000000"/>
+<line x1="97.30" y1="699.67" x2="97.30" y2="734.33" stroke="#000000" stroke-width="0.96"/>
+<line x1="130.82" y1="710.33" x2="146.66" y2="710.33" stroke="#000000" stroke-width="1.28"/>
+<line x1="130.82" y1="702.33" x2="146.66" y2="702.33" stroke="#000000" stroke-width="1.28"/>
+<line x1="130.82" y1="694.33" x2="146.66" y2="694.33" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(134.02 694.33) scale(8.00)" fill="#000000"/>
+<line x1="134.50" y1="695.67" x2="134.50" y2="734.33" stroke="#000000" stroke-width="0.96"/>
+<line x1="168.02" y1="710.33" x2="183.86" y2="710.33" stroke="#000000" stroke-width="1.28"/>
+<line x1="168.02" y1="702.33" x2="183.86" y2="702.33" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(171.22 698.33) scale(8.00)" fill="#000000"/>
+<line x1="171.70" y1="699.67" x2="171.70" y2="734.33" stroke="#000000" stroke-width="0.96"/>
+<line x1="212.90" y1="710.33" x2="228.74" y2="710.33" stroke="#000000" stroke-width="1.28"/>
+<line x1="212.90" y1="702.33" x2="228.74" y2="702.33" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(216.10 702.33) scale(8.00)" fill="#000000"/>
+<line x1="216.58" y1="703.67" x2="216.58" y2="734.33" stroke="#000000" stroke-width="0.96"/>
+<line x1="250.11" y1="710.33" x2="265.95" y2="710.33" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(253.31 706.33) scale(8.00)" fill="#000000"/>
+<line x1="253.79" y1="707.67" x2="253.79" y2="734.33" stroke="#000000" stroke-width="0.96"/>
+<line x1="287.31" y1="710.33" x2="303.15" y2="710.33" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(290.51 710.33) scale(8.00)" fill="#000000"/>
+<line x1="290.99" y1="711.67" x2="290.99" y2="738.33" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(324.51 714.33) scale(8.00)" fill="#000000"/>
+<line x1="324.99" y1="715.67" x2="324.99" y2="742.33" stroke="#000000" stroke-width="0.96"/>
+<text x="4.00" y="709.17" font-family="sans-serif" font-size="9.60" text-anchor="start" dominant-baseline="central" fill="#000000">11</text>
+</g>
+<g id="system-6">
+<line x1="0.00" y1="827.01" x2="360.00" y2="827.01" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="835.01" x2="360.00" y2="835.01" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="843.01" x2="360.00" y2="843.01" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="851.01" x2="360.00" y2="851.01" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="859.01" x2="360.00" y2="859.01" stroke="#000000" stroke-width="1.04"/>
+<use href="#g-fClef" transform="translate(4.16 835.01) scale(8.00)" fill="#000000"/>
+<use href="#g-accidentalSharp" transform="translate(34.05 835.01) scale(8.00)" fill="#000000"/>
+<line x1="204.37" y1="827.01" x2="204.37" y2="859.01" stroke="#000000" stroke-width="1.28"/>
+<line x1="359.36" y1="827.01" x2="359.36" y2="859.01" stroke="#000000" stroke-width="1.28"/>
+<use href="#g-noteheadBlack" transform="translate(56.42 827.01) scale(8.00)" fill="#000000"/>
+<line x1="56.90" y1="828.35" x2="56.90" y2="855.01" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(93.24 831.01) scale(8.00)" fill="#000000"/>
+<line x1="93.72" y1="832.35" x2="93.72" y2="859.01" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(130.07 835.01) scale(8.00)" fill="#000000"/>
+<line x1="130.55" y1="836.35" x2="130.55" y2="863.01" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(166.90 839.01) scale(8.00)" fill="#000000"/>
+<line x1="167.38" y1="840.35" x2="167.38" y2="867.01" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(211.41 843.01) scale(8.00)" fill="#000000"/>
+<line x1="211.89" y1="844.35" x2="211.89" y2="871.01" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(248.24 847.01) scale(8.00)" fill="#000000"/>
+<line x1="257.20" y1="845.66" x2="257.20" y2="819.01" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(285.06 851.01) scale(8.00)" fill="#000000"/>
+<line x1="294.02" y1="849.66" x2="294.02" y2="823.01" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(321.89 855.01) scale(8.00)" fill="#000000"/>
+<line x1="330.85" y1="853.66" x2="330.85" y2="827.01" stroke="#000000" stroke-width="0.96"/>
+<text x="4.00" y="817.85" font-family="sans-serif" font-size="9.60" text-anchor="start" dominant-baseline="central" fill="#000000">13</text>
+</g>
+<g id="system-7">
+<line x1="0.00" y1="947.17" x2="277.38" y2="947.17" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="955.17" x2="277.38" y2="955.17" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="963.17" x2="277.38" y2="963.17" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="971.17" x2="277.38" y2="971.17" stroke="#000000" stroke-width="1.04"/>
+<line x1="0.00" y1="979.17" x2="277.38" y2="979.17" stroke="#000000" stroke-width="1.04"/>
+<use href="#g-fClef" transform="translate(4.16 955.17) scale(8.00)" fill="#000000"/>
+<use href="#g-accidentalSharp" transform="translate(34.05 955.17) scale(8.00)" fill="#000000"/>
+<line x1="159.46" y1="947.17" x2="159.46" y2="979.17" stroke="#000000" stroke-width="1.28"/>
+<line x1="269.54" y1="947.17" x2="269.54" y2="979.17" stroke="#000000" stroke-width="1.28"/>
+<line x1="275.38" y1="947.17" x2="275.38" y2="979.17" stroke="#000000" stroke-width="4.00"/>
+<use href="#g-noteheadBlack" transform="translate(56.42 979.17) scale(8.00)" fill="#000000"/>
+<line x1="65.38" y1="977.82" x2="65.38" y2="951.17" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(82.02 979.17) scale(8.00)" fill="#000000"/>
+<line x1="90.98" y1="977.82" x2="90.98" y2="951.17" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(107.62 975.17) scale(8.00)" fill="#000000"/>
+<line x1="116.58" y1="973.82" x2="116.58" y2="947.17" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(133.22 971.17) scale(8.00)" fill="#000000"/>
+<line x1="142.18" y1="969.82" x2="142.18" y2="943.17" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(166.50 967.17) scale(8.00)" fill="#000000"/>
+<line x1="175.46" y1="965.82" x2="175.46" y2="939.17" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(192.10 963.17) scale(8.00)" fill="#000000"/>
+<line x1="192.58" y1="964.51" x2="192.58" y2="991.17" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(217.70 959.17) scale(8.00)" fill="#000000"/>
+<line x1="218.18" y1="960.51" x2="218.18" y2="987.17" stroke="#000000" stroke-width="0.96"/>
+<use href="#g-noteheadBlack" transform="translate(243.30 955.17) scale(8.00)" fill="#000000"/>
+<line x1="243.78" y1="956.51" x2="243.78" y2="983.17" stroke="#000000" stroke-width="0.96"/>
+<text x="4.00" y="938.01" font-family="sans-serif" font-size="9.60" text-anchor="start" dominant-baseline="central" fill="#000000">15</text>
+</g>
+</svg>
