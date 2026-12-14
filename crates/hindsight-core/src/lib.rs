@@ -3,7 +3,7 @@
 //! The Hindsight engine: score import, take storage, offline analysis and reports. It is a plain
 //! Rust library with no user interface, no sockets and no async runtime. A GUI embeds it in the
 //! same process, and `hindsight-cli` is a thin command-line layer over it. The signatures in
-//! this crate are the contract in `specs/001-headless-backend/contracts/engine-api.md`.
+//! this crate are the contract, written down in `engine-api.md`.
 //!
 //! ## Workflow
 //!

@@ -11,17 +11,18 @@ Takes contain restarts and skips, so a single fit across the whole take would be
 ## Decision
 - Tempo unit is quarter notes per minute, unambiguous in every metre.
 - Matched notes, correct or wrong pitch, are split into runs (contiguous alignment between jumps) and intersected with section passes.
-- Per run, fit onset seconds = a + b*beat + c*beat^2 by least squares (linear with exactly 3 notes.
-  With fewer notes, they count as `rhythm_unfitted`).
+- Per run, fit onset seconds = a + b*beat + c*beat^2 by least squares (linear with exactly 3 notes).
+  With fewer notes, they count as `rhythm_unfitted`.
   A note's rhythm deviation is the residual in milliseconds, so smooth drift is absorbed by the fit and short-scale rushing and dragging remains visible.
 - Overall tempo is a pooled linear fit with a separate intercept per run.
   Drift per section pass comes from the fit's derivative: start and end tempo, `drift_percent` = (end / start - 1) x 100, and the pass's mean tempo relative to the overall tempo.
 - Sections come only from the score's own markings: a rehearsal mark, a measure after a double or final barline, or a bold `<words>` direction at offset 0 that is not a known tempo or expression term.
   A score with none is one section, "Whole piece".
   Repeat barlines are not section boundaries.
-- Findings use fixed templates and thresholds: n at least 8, |mean| at least 8 cents (15 ms for rhythm), and
-  |mean| over twice the standard error. Aggregates need samples from at least 2 takes. Below these no finding is
-  made and `low_sample` is set. "Mostly on the A string" and "after a shift" qualifiers need at least 60 % of samples.
+- Findings use fixed templates and thresholds: n at least 8, |mean| at least 8 cents (15 ms for rhythm), and |mean| over twice the standard error.
+  Aggregates need samples from at least 2 takes.
+  Below these no finding is made and `low_sample` is set.
+  "Mostly on the A string" and "after a shift" qualifiers need at least 60 % of samples.
 
 ## Alternatives considered
 No alternative tempo models were evaluated in depth.

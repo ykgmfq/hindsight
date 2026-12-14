@@ -67,7 +67,7 @@ Their JSON `reason` is the snake_case name, for example `TakeNotComplete` become
 | `import_score(&self, req: ImportScore)` | `ScoreSummary` | `InvalidPath`, `InvalidScore`, `InvalidSidecar`, `AmbiguousPart`, `DuplicateScore` | Blocks. See below. |
 | `scores(&self)` | `Vec<ScoreSummary>` | – | In import order. |
 | `score(&self, id: &ScoreId, include: Include)` | `Score` | `NotFound` | `Include::ALL` by default: measures, notes, unfolded, sections. |
-| `notation(&self, id: &ScoreId)` | `Notation` | `NotFound` | Non-blocking. The cello part as written, for drawing. See below. Added in 1.1.0. |
+| `notation(&self, id: &ScoreId)` | `Notation` | `NotFound` | Non-blocking. The cello part as written, for drawing. See below. |
 | `set_review_status(&self, id: &ScoreId, status: ReviewStatus)` | `ScoreSummary` | `NotFound` | FR-005. Earlier reports keep their status. |
 | `create_take(&self, score: &ScoreId, label: Option<String>)` | `Take` (state `receiving`) | `NotFound` | |
 | `attach_media(&self, take: &TakeId, path: &Path)` | `Take` (state `complete`) | `NotFound`, `InvalidPath`, `MediaAlreadyComplete`, `MediaInProgress`, `UndecodableMedia`, `NoAudioTrack`, `TooLarge`, `TooLong`, `Interrupted`, `SourceChanged` | Blocks. See below. |
@@ -77,7 +77,7 @@ Their JSON `reason` is the snake_case name, for example `TakeNotComplete` become
 | `start_analysis(&self, take: &TakeId)` | `Analysis` (state `queued`) | `NotFound`, `TakeNotComplete`, `ScoreInconsistent` | Does not block. Every call creates a new analysis (FR-012). |
 | `analysis(&self, id: &AnalysisId)` | `Analysis` | `NotFound` | Includes `result` once succeeded. |
 | `analyses(&self, take: &TakeId)` | `Vec<Analysis>` | `NotFound` | Oldest first, `result` = `None`. |
-| `take_report(&self, take: &TakeId)` | `TakeReport` | `NotFound`, `TakeNotComplete`, `AnalysisNotReady`, `RatingRequired` | Uses the latest successful analysis. If neither the analysis nor the score's review status has changed, it returns the existing record. With ear training on, the first success locks the rating. Since 1.1.0 it also itemises missed notes, extra notes and jumps (see below). |
+| `take_report(&self, take: &TakeId)` | `TakeReport` | `NotFound`, `TakeNotComplete`, `AnalysisNotReady`, `RatingRequired` | Uses the latest successful analysis. If neither the analysis nor the score's review status has changed, it returns the existing record. With ear training on, the first success locks the rating. It also itemises missed notes, extra notes and jumps (see below). |
 | `aggregate_report(&self, score: &ScoreId)` | `AggregateReport` | `NotFound` | One score only. Lists left-out takes by reason. |
 | `report(&self, id: &ReportId)` | `Report` (`Take` or `Aggregate`) | `NotFound` | Any earlier report, unchanged. |
 
@@ -122,11 +122,8 @@ Identifiers (`ScoreId`, `TakeId`, `AnalysisId`, `ReportId`) are newtypes over st
 
 ### `notation` behaviour (FR-027)
 
-- The notation is built in the same pass over the file as the score's structure, at import, and stored with the score.
-  `notation` only reads it.
-  The file is not opened again.
+- `notation` returns what import stored with the score and never opens the file.
 - It covers the elements of FR-027 and nothing else.
-  Slurs, dynamics, articulations, ornaments, lyrics, directions and text are skipped, and their presence never causes an error.
   Cue notes are left out, as they are from the score's notes.
 - `measures` has the same length, order, `index` and `number` as `Score.measures`.
 - Pitches are as written in the file, before any `<transpose>`.
@@ -140,8 +137,7 @@ Identifiers (`ScoreId`, `TakeId`, `AnalysisId`, `ReportId`) are newtypes over st
 
 ### Take report itemisation (FR-028)
 
-`TakeReport` gains three lists, and `ReportNote` gains `attempt`.
-A client never needs to read an analysis's `result` to show a take on the score.
+`TakeReport` carries three lists, and `ReportNote` carries `attempt`.
 
 - `missed: Vec<ReportMissed>`: one entry per score event inside the aligned range that was not played, with its note id, measure number, unfolded beat, section and pass.
   `counts.missed == missed.len()`.
@@ -150,9 +146,7 @@ A client never needs to read an analysis's `result` to show a take on the score.
 - `jumps: Vec<ReportJump>`: one entry per jump, with its kind, time, the first score note of the events before and after it, and their measure numbers.
 - `ReportNote.attempt`: 1 for the first time a note's unfolded event is matched in the take (in time order), and one more for each earlier match of the same event, so notes played again after a restart carry 2 or higher.
 - The lists are empty for `low_confidence` and `not_analysable` takes, like `notes`.
-  They are built in the same report, so ear training withholds them with the rest (`RatingRequired`).
-- They are derived from the stored analysis when the report is built.
-  Analysis results, digests and `analysis_version` are unchanged.
+  Ear training withholds them with the rest of the report (`RatingRequired`).
 
 ## Guarantees for the silence rule (Principle I, FR-010, SC-007)
 

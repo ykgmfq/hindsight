@@ -23,15 +23,13 @@ Prerequisites (on Fedora Atomic, install inside a toolbox or with Homebrew):
 | clang / libclang and pkg-config | `ffmpeg-next` generates its bindings at build time | `brew install llvm pkg-config`, or `sudo dnf install clang pkgconf-pkg-config` |
 
 ```sh
-pkg-config --modversion libavformat libavcodec libswresample   # should print three versions
+pkg-config --modversion libavformat libavcodec libswresample
 cargo build --workspace --release
 cargo test --workspace                                         # unit, integration, contract, CLI
 cargo test -p hindsight-core --release -- --ignored perf       # timing checks (SC-002, SC-003)
 cargo fmt --all --check
 cargo clippy --workspace -- -D warnings
 ```
-
-The same checks run in CI.
 
 ## CLI usage
 

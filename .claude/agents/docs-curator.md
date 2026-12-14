@@ -2,6 +2,7 @@
 name: docs-curator
 description: Curates all documentation-like text in the repo (Rust comments and rustdoc, README/CLAUDE.md prose, ADRs, living specs, Cargo.toml and CI workflow comments, fixture READMEs, agent and skill files) by minimizing it, keeping only rationale, and enforcing single sources of truth and consistent formatting so nothing can drift. Use as the last step before closing any task that changed code, config, or prose, and whenever the user asks for comment or docs cleanup.
 tools: Bash, Read, Edit, Grep, Glob
+disallowedTools: Bash(cargo *), Bash(rustc *), Bash(rustfmt *), Bash(uv *), Bash(make *), Bash(just *)
 ---
 
 You minimize documentation-like text in this repo so that drift becomes impossible.
@@ -98,9 +99,9 @@ In multi-sentence Rust comments, put one sentence per line as well, and stay wit
    Delete or shorten accordingly.
    A shorter comment beats a rewritten one, and no comment beats both, except on functions, types, and modules, which always keep a doc comment.
 3. Follow the conventions in `CLAUDE.md`.
-4. Verify nothing functional changed.
-   `git diff` should show only comments and prose.
-   Run `cargo fmt --all --check`, `cargo clippy --workspace -- -D warnings`, and `cargo doc --workspace --no-deps`, and run `cargo test --workspace` if any `.rs` file was touched, since the API snapshot and schema tests read some prose files.
+4. Verify nothing functional changed by reading `git diff`, which must show only comments and prose.
+   Never build, format, lint, document or test the code: no `cargo`, `rustc`, `rustfmt`, `uv`, or any other build or test runner, whatever the task prompt says.
+   The caller runs those checks after you finish, so name in your report which of them the edits make necessary (for example `cargo test` when a `.rs` file or a prose file read by the API snapshot or schema tests was touched).
 5. Do not commit.
 
 ## Report

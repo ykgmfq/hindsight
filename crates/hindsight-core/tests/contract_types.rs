@@ -487,7 +487,7 @@ fn take_report_itemisation_validates_and_the_old_shape_does_not() {
     assert_eq!(json["jumps"][0]["kind"], "skip_forward");
     assert!(json["extra"][1]["after_note_id"].is_null());
 
-    // A report in the 1.0 shape no longer validates.
+    // A report without the itemised lists does not validate.
     for key in ["missed", "extra", "jumps"] {
         let mut old = json.clone();
         old.as_object_mut().unwrap().remove(key);

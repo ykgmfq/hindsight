@@ -1,6 +1,6 @@
 # Headless Backend
 
-**Status**: Living spec (delivered 2026-12-13)
+**Status**: Living spec (delivered 2026-12-14)
 **Origin**: 001-headless-backend
 
 This is the contract for Hindsight's engine.
@@ -16,15 +16,6 @@ A front end (score display, recording controls, report views) embeds it in the s
 The engine's public API is the contract any such client relies on.
 
 The engine is delivered as a library (`hindsight-core`) and a thin command-line tool (`hindsight`, crate `hindsight-cli`).
-
-## Clarifications
-
-### Session 2026-12-14
-
-- Q: While ear training is on and a take has no rating yet, should the engine withhold that take's analysis details from `Engine::analysis()` (and so from the CLI's output) as well as from its report? → A: No engine change: analyses stay readable in full; a client that honours ear training shows performance data only from reports, which is a documented client duty, and the CLI's `run` output keeps printing each take's analysis as is.
-- Q: When the engine gives clients the score as written, for drawing, which musical elements must it include? → A: The desktop set: clefs, key and time signatures, notes (type, dots, stems, beams, tuplets, grace notes, chords), rests, ties, written accidentals, barlines, repeats, voltas, string and fingering marks; each written notehead linked to its engine note, tied continuations to the note they continue.
-- Q: When a take report lists extra notes (notes played that aren't in the score), how should it say where each one happened? → A: Time in the recording, the nearest written pitch name, and the id of the last matched score note before it (none if it comes before the first).
-- Q: Should the command-line tool also be able to print a score's written notation, or should notation be available only through the library API? → A: Add `--notation` to `hindsight score`, which then also prints the notation as JSON.
 
 ## User Scenarios
 
@@ -121,13 +112,10 @@ This supports a later front-end feature.
 ## Edge cases
 
 - A take is empty, silent, or far too short to analyse (under 1 second, peaking below -60 dBFS, or with fewer than 3 pitched notes): the engine reports "not analysable" with a reason code (`too_short`, `silent`, `no_pitched_notes`, `decode_error`) and keeps the take.
-- A file is in a format the engine cannot decode: rejected, with a message saying so.
-- A video file has no audio track: rejected, with a message saying there is no audio to analyse.
-- A file has several audio tracks: the default-flagged track is used (else the first), and the take reports which track and why.
+- A file the engine cannot decode, a video file without an audio track, or a file with several audio tracks: see User Story 2, scenarios 5 and 6.
 - A score is imported twice, or one with the same name but changed content: see User Story 1, scenario 5.
 - The player plays a different piece from the one selected, or alignment otherwise falls below the fixed confidence threshold: the take is kept and marked low confidence, its report gives no per-note deviations, and it is left out of the score's aggregate report.
 - A take is far out of tune (offsets of up to ±250 cents are handled): the engine reports the overall tuning offset, still aligns, and measures per-note deviations after removing that offset.
-- A score's review status changes after reports were made: earlier reports keep the status they were made with, and new ones use the new status.
 - A score contains double stops or chords: the take is still analysed; those notes are skipped, the single notes around them stay aligned, and the report gives the count of skipped notes.
   Grace notes may be matched but are never measured.
   Notes with trills, tremolo or harmonics are aligned but excluded from intonation, and each exclusion is counted by reason.
@@ -264,13 +252,13 @@ Summary of what the contract guarantees:
 - **Ear training is the client's to honour**: the engine withholds reports and keeps unrated takes out of aggregates, but analysis records are not gated, so a client shows performance data only from reports (FR-018).
 - **Concurrency**: every method may be called from any thread at once.
 - **State lifetime**: all state lives in memory for the life of the engine (see [Out of scope](#out-of-scope)).
-- **Command line**: `hindsight run` runs a whole workflow, `hindsight score` imports only (with `--notation`, it also prints the written notation), and `hindsight info` prints versions and the reference.
+- **Command line**: `hindsight run` runs a whole workflow, `hindsight score` imports only, and `hindsight info` prints versions and the reference.
   Output and exit codes are in the engine API contract.
 
 ### Errors
 
 Every error has a stable snake_case reason, a specific message, and a detail object.
-Reasons: `invalid_argument`, `not_found`, `invalid_path`, `invalid_score`, `invalid_sidecar`, `ambiguous_part`, `duplicate_score`, `score_inconsistent`, `take_not_complete`, `media_already_complete`, `media_in_progress`, `undecodable_media`, `no_audio_track`, `too_large`, `too_long`, `interrupted`, `source_changed`, `analysis_not_ready`, `rating_required`, `invalid_rating`, `rating_locked`, `internal`.
+The reasons are listed in the engine API contract and in the types schema.
 The set can grow (it is non-exhaustive).
 
 ## Success criteria
@@ -307,7 +295,7 @@ The set can grow (it is non-exhaustive).
 
 - **Durable storage and deletion.** Data lives only while the engine runs, and requirements that say "stored" mean held for the engine's lifetime.
   No deletion operations exist.
-  A later persistence feature must also decide whether a sidecar's recorded review status carries over on import (today it is informational).
+  A later persistence feature must also decide whether a sidecar's recorded review status carries over on import (it is informational only).
 - **Aggregation across different scores.** An aggregate covers one score only.
 - **Streaming or live capture** of any kind.
 - **Selecting the intonation reference.** A harmonic (just-intonation) context is a possible later reference version.
@@ -325,3 +313,6 @@ The set can grow (it is non-exhaustive).
 - [0007 Analysis is a deterministic, versioned pure function](../../docs/adr/0007-deterministic-versioned-analysis.md)
 - [0008 In-memory state, private media directory, one analysis worker](../../docs/adr/0008-in-memory-state-with-single-worker.md)
 - [0009 Rhythm: per-run quadratic tempo fit, sections from score markings](../../docs/adr/0009-rhythm-tempo-model-per-run-fit.md)
+- [0010 Written notation is built in the import parse and linked to notes through tie continuations](../../docs/adr/0010-notation-built-in-the-import-parse.md)
+- [0011 Notation JSON is flat, reuses the structure's types, and leaves out what has no score note](../../docs/adr/0011-notation-json-shape.md)
+- [0012 Report itemisation is derived at report time and never stored in the analysis](../../docs/adr/0012-report-itemisation-derived-at-report-time.md)
