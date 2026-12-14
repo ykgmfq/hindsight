@@ -173,6 +173,27 @@ fn digest(entry: &Value) -> &Value {
     &entry["analysis"]["result_digest"]
 }
 
+/// The decoder version that produced an outcome, if audio was decoded.
+fn decoder(entry: &Value) -> &Value {
+    &entry["analysis"]["versions"]["decoder"]
+}
+
+/// An outcome without what depends on the decoder build: the digest, the version and the report.
+///
+/// Another build of the decoder may round samples differently, so numbers derived from them
+/// are comparable only against a golden recorded with the same decoder version (SC-008).
+fn without_decoder_numerics(entry: &Value) -> Value {
+    let mut entry = entry.clone();
+    entry["report"] = Value::Null;
+    if let Some(analysis) = entry["analysis"].as_object_mut() {
+        analysis.remove("result_digest");
+        if let Some(versions) = analysis["versions"].as_object_mut() {
+            versions.remove("decoder");
+        }
+    }
+    entry
+}
+
 #[test]
 fn every_media_fixture_gives_the_pre_split_outcome() {
     let golden_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -213,8 +234,26 @@ fn every_media_fixture_gives_the_pre_split_outcome() {
         let path = media_fixture(name);
         let first = run_take(&engine, &score, &path, &scrub);
         let repeat = run_take(&engine, &score, &path, &scrub);
-        assert_eq!(first, expected["first"], "{name}: first take differs");
-        assert_eq!(repeat, expected["repeat"], "{name}: repeated take differs");
+        if decoder(&first) == decoder(&expected["first"]) {
+            assert_eq!(first, expected["first"], "{name}: first take differs");
+            assert_eq!(repeat, expected["repeat"], "{name}: repeated take differs");
+        } else {
+            eprintln!(
+                "{name}: decoder {} differs from the golden's {}; comparing without decoder numerics",
+                decoder(&first),
+                decoder(&expected["first"])
+            );
+            assert_eq!(
+                without_decoder_numerics(&first),
+                without_decoder_numerics(&expected["first"]),
+                "{name}: first take differs"
+            );
+            assert_eq!(
+                without_decoder_numerics(&repeat),
+                without_decoder_numerics(&expected["repeat"]),
+                "{name}: repeated take differs"
+            );
+        }
         assert_eq!(
             digest(&first) == digest(&repeat),
             expected["repeat_same_digest"].as_bool().unwrap(),
