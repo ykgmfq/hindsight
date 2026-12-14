@@ -17,8 +17,36 @@ permissions:
   contents: read
 
 jobs:
+  # Not a path filter on the trigger: a workflow that never starts leaves required checks pending,
+  # while a skipped job counts as passing.
+  changes:
+    name: changes
+    runs-on: ubuntu-26.04
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: diff
+        name: Detect changes that affect the build
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          # Not read by the build or the tests. specs/ is excluded on purpose: tests read its contracts.
+          INERT: ^(\.devcontainer/|\.specify/|\.claude/|docs/|[^/]+\.md$|renovate\.json$|hindsight\.code-workspace$)
+        run: |
+          # A new branch has no usable base; build everything then.
+          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null \
+            || git diff --name-only "$BASE" HEAD | grep -qvE "$INERT"; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
   fmt:
     name: cargo fmt
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -29,6 +57,8 @@ jobs:
   # The jobs that compile the workspace share the setup action.
   clippy:
     name: cargo clippy
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,6 +67,8 @@ jobs:
 
   test:
     name: cargo test
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -46,6 +78,8 @@ jobs:
   # The crates that must build and test without FFmpeg and libclang; no setup action runs here.
   core-without-ffmpeg:
     name: core without FFmpeg
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

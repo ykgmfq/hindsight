@@ -1,0 +1,13 @@
+{
+  "name": "hindsight",
+  "build": { "dockerfile": "Dockerfile" },
+  "postCreateCommand": "rustup show active-toolchain || rustup toolchain install",
+  "customizations": {
+    "vscode": {
+      "extensions": ["rust-lang.rust-analyzer", "tamasfe.even-better-toml"],
+      "settings": {
+        "rust-analyzer.check.command": "clippy"
+      }
+    }
+  }
+}
