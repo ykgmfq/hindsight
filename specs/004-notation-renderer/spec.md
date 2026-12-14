@@ -26,6 +26,16 @@ The app decides what each mark means (direction, size tier, colour role), and th
 
 It is delivered as a library (`hindsight-notation`) in the project's workspace.
 
+## Clarifications
+
+### Session 2026-12-14
+
+- Q: The renderer only estimates text width, so a wider real font could overlap other marks. How is text size guaranteed? → A: Every text item carries a box the renderer reserved for it, and the painter fits the text inside that box, shrinking it if needed.
+- Q: Report jumps always have from/to measures but only sometimes from/to notes. What is a jump mark anchored to? → A: Each end names a note when known, otherwise a measure; a measure end stands for the start of that measure.
+- Q: Which measure number is printed at system starts, and on which systems? → A: The score's own measure number (as the report names measures), at the start of every system except the first.
+- Q: Noteheads are small at the default zoom. What does a click map to? → A: Each note entry also gives a larger hit area (its column in the system, split between neighbouring notes, voices and double-stop heads); a click anywhere in it picks that note.
+- Q: The engine's notation does not say which heads are diamonds (artificial harmonics). How are diamond noteheads handled? → A: Known limitation, out of scope: every head is drawn as an ordinary notehead; diamond heads need a later engine and renderer change.
+
 ## User Scenarios & Testing *(mandatory)*
 
 The direct user of the renderer is the desktop app (and its developers).
@@ -58,12 +68,12 @@ Every element of the notation set appears as written, and nothing outside the se
 
 ### User Story 2 - Find every note on the drawn score (Priority: P1)
 
-For every note of the score, the renderer reports where its notehead is drawn, which measure it is in, and its place in reading order.
+For every note of the score, the renderer reports where its notehead is drawn, a larger area around it that counts as a click on it, which measure it is in, and its place in reading order.
 The app uses this to select a note with a click, to move the selection with the keyboard, and to show the note's exact values.
 
 **Why this priority**: Selecting a note to see its exact cents and milliseconds is how the player reads a report (desktop FR-016), and keyboard access depends on a reading order (desktop FR-030).
 
-**Independent Test**: For each fixture, check that every engine note is found exactly once, at a notehead, in strictly increasing reading order, and that nothing is reported for a note the engine does not know.
+**Independent Test**: For each fixture, check that every engine note is found exactly once, at a notehead, in strictly increasing reading order, that hit areas contain their noteheads and never overlap, and that nothing is reported for a note the engine does not know.
 
 **Acceptance Scenarios**:
 
@@ -72,6 +82,7 @@ The app uses this to select a note with a click, to move the selection with the 
 3. **Given** a double stop, **When** it is laid out, **Then** each of its notes has its own entry, at its own head, in order from the lowest pitch to the highest.
 4. **Given** any two notes, **When** one comes earlier in the written score (by measure, then by position in the measure), **Then** it comes earlier in reading order, with a grace note before the note it precedes.
 5. **Given** a point on the drawing, **When** it lies within a note's notehead bounds, **Then** that note can be identified from the entries.
+6. **Given** a point in a system near but not on a notehead, **When** it lies within a note's hit area, **Then** that note is identified, and no point lies in the hit areas of two notes.
 
 ---
 
@@ -94,9 +105,10 @@ If the notation shifted when the player switches passes or attempts, or if marks
 4. **Given** a note with a ring or dashed-ring mark, **When** it is drawn, **Then** the ring encloses the notehead and its accidental.
 5. **Given** an extra-note mark after a note, **When** it is drawn, **Then** a small "+" sits at the top staff line, halfway between that note and the next.
    **Given** an extra-note mark with no note, **Then** the "+" sits before the first note of the score.
-6. **Given** a jump mark from one note to another with a label, **When** it is drawn, **Then** a labelled arrow sits above the measure of the first note, pointing back when the second note comes earlier in the score (a restart) and forward when it comes later (a skip), and it does not overlap an ending bracket.
+6. **Given** a jump mark from one note or measure to another with a label, **When** it is drawn, **Then** a labelled arrow sits above the measure where the jump starts, pointing back when its target comes earlier in the score (a restart) and forward when it comes later (a skip), and it does not overlap an ending bracket.
+   **Given** a jump whose start is a measure rather than a note, **Then** the arrow starts at the beginning of that measure.
 7. **Given** a layout made with room reserved, **When** marks are added, changed or removed, **Then** the notation (every item and every note entry) is unchanged.
-8. **Given** a mark that names a note the layout does not contain, **When** marks are drawn, **Then** that mark is skipped, the others are drawn, and nothing fails.
+8. **Given** a mark that names a note or measure the layout does not contain, **When** marks are drawn, **Then** that mark is skipped, the others are drawn, and nothing fails.
 9. **Given** any mark, **When** it is drawn in greyscale, **Then** its direction can still be told from its shape and position alone.
 
 ---
@@ -157,6 +169,7 @@ Reference images make it reviewable by a cellist and protect it from regressions
 - **Several marks above or below one double stop**: they are stacked outward from the staff, the mark for the lower note closer to the staff, and none overlap.
 - **Several jumps from the same or neighbouring measures**: their arrows and labels are stacked so that none overlap.
 - **A long jump label** (for example after translation): it is kept clear of other marks and of ending brackets, even if it extends beyond its measure.
+- **Text wider in the painter's font than estimated**: the painter shrinks it to fit its text box, so it never reaches outside the box.
 - **Marks on a layout made without reserved room**: they are still drawn clear of the notation in their own system, but may reach into the space of a neighbouring system.
   Only a layout with reserved room guarantees that marks fit.
 - **Several above, below or head marks for one note**: the last one given in each place is drawn, and the others are skipped (several "+" marks are all drawn, as above).
@@ -186,7 +199,7 @@ Reference images make it reviewable by a cellist and protect it from regressions
   - accidentals;
   - barlines (regular, double, final), repeat barlines with dots, and numbered ending brackets, open or closed;
   - string marks as Roman numerals I to IV and fingerings as 0 to 4 or the thumb sign, above their notes, between the staff and the room reserved for marks;
-  - the measure number at the start of each system.
+  - the score's own measure number (as written, for example "0" for a pickup or "12a"), at the start of every system except the first.
 - **FR-005**: Elements outside that set (dynamics, slurs, articulations, ornaments, lyrics, text and anything else) MUST NOT be drawn, and their presence MUST NOT cause the layout to fail.
 - **FR-006**: Accidentals MUST be drawn as the score writes them where it writes them explicitly, and otherwise derived from the key signature and the earlier accidentals in the same measure.
 - **FR-007**: Stem directions MUST follow the score where it gives them, and otherwise point down for notes on or above the middle line and up for notes below it, with the upper and lower voice pointing up and down when two voices share the staff.
@@ -205,8 +218,10 @@ Reference images make it reviewable by a cellist and protect it from regressions
 
 **Note positions**
 
-- **FR-014**: Every engine note MUST have exactly one entry, at its first written notehead (never at a tied continuation), giving the notehead's bounds, the measure and the note's place in reading order.
+- **FR-014**: Every engine note MUST have exactly one entry, at its first written notehead (never at a tied continuation), giving the notehead's bounds, its hit area, the measure and the note's place in reading order.
   No entry may name a note that is not in the notation.
+- **FR-014a**: Each note's hit area MUST contain its notehead and extend over the note's column in its system, from the top to the bottom of the system, split between neighbouring notes, between voices and between the heads of a double stop.
+  Hit areas MUST NOT overlap one another.
 - **FR-015**: Reading order MUST be strictly increasing across the whole layout, ordered by measure, then by position in the measure, with grace notes before the note they precede, then voice, and the notes of a double stop from the lowest to the highest.
 
 **Marks**
@@ -216,7 +231,7 @@ Reference images make it reviewable by a cellist and protect it from regressions
   - below the note: a chevron pointing left or right, in one of four size tiers;
   - on the notehead: a solid ring or a dashed ring;
   - after a note, or before the first note: a small "+";
-  - from one note to another: an arrow with a label the app provides, already translated.
+  - from one place to another: an arrow with a label the app provides, already translated; each end names a note, or a measure when the app has no note for it (a measure end stands for the start of that measure).
 - **FR-017**: Size tiers 1 to 4 MUST be 0.4, 0.6, 0.8 and 1.0 of the tier-4 size.
   Which tier a mark gets is the app's choice.
 - **FR-018**: Marks MUST be placed as follows:
@@ -224,14 +239,16 @@ Reference images make it reviewable by a cellist and protect it from regressions
   - below-note marks beyond its stem and beam;
   - rings enclosing the notehead and its accidental;
   - "+" marks at the top staff line, halfway to the next note, each extra "+" for the same note spaced evenly in that gap;
-  - jump arrows above the first note's measure, pointing back for an earlier target and forward for a later one, clear of ending brackets.
+  - jump arrows above the measure where the jump starts (at its note, or at the measure's start), pointing back for an earlier target and forward for a later one, clear of ending brackets.
 - **FR-019**: With room reserved, marks MUST NOT overlap any notation item (including fingerings, string marks, ledger lines, beams and ties) or one another.
 - **FR-020**: Drawing marks MUST NOT change the layout: the notation items and note entries are the same with and without marks, so switching between sets of marks is a redraw only.
-- **FR-021**: A mark naming a note that is not in the layout MUST be skipped without failing, and the number of skipped marks MUST be available so tests can detect it.
+- **FR-021**: A mark naming a note or measure that is not in the layout MUST be skipped without failing, and the number of skipped marks MUST be available so tests can detect it.
 - **FR-022**: Each mark's direction MUST be given by its shape and position alone, so it can be read without colour (desktop FR-030).
 - **FR-023**: Items MUST carry a colour role, never a colour.
   The roles are ink (all notation), sharp, flat, early, late and attention.
   The renderer MUST NOT know what a role means beyond its name.
+- **FR-023a**: Every text item MUST carry the box the renderer reserved for it, and the painter MUST fit the text inside that box, shrinking it if needed.
+  Overlap checks (FR-008, FR-019) use these boxes.
 - **FR-024**: The renderer MUST NOT accept or depend on takes, reports, analyses, deviation values (cents, milliseconds), ratings or tier cut-offs.
 
 **Determinism and images**
@@ -243,7 +260,7 @@ Reference images make it reviewable by a cellist and protect it from regressions
 **Verification**
 
 - **FR-027**: The feature MUST include reference images for every engine score fixture, plus focused fixtures for each element of FR-004, and reference images with every kind of mark at every size tier on dense passages (ledger lines, beams, fingerings, string marks).
-- **FR-028**: The feature MUST include tests over all fixtures that check the note-entry rules (FR-014, FR-015) and the absence of overlaps (FR-019), and benchmarks for layout and mark drawing (SC-003, SC-004).
+- **FR-028**: The feature MUST include tests over all fixtures that check the note-entry rules (FR-014, FR-014a, FR-015) and the absence of overlaps (FR-019), and benchmarks for layout and mark drawing (SC-003, SC-004).
 
 ### Key Entities *(include if feature involves data)*
 
@@ -253,9 +270,10 @@ Reference images make it reviewable by a cellist and protect it from regressions
 - **Layout request**: Available width, staff size (zoom), and whether to reserve room for marks.
 - **Layout**: The drawn score: an ordered list of systems, with the overall width and height.
 - **System**: One line of music: the measures it holds, its bounds, its drawing items, and the note entries in it.
-- **Drawing item**: One thing to draw (musical symbol, line, filled shape, outlined shape, or text), with its position, size and colour role.
-- **Note entry**: Where one engine note is drawn: note identifier, notehead bounds, measure, and place in reading order.
+- **Drawing item**: One thing to draw (musical symbol, line, filled shape, outlined shape, or text), with its position, size and colour role; text also carries the box it must fit in.
+- **Note entry**: Where one engine note is drawn: note identifier, notehead bounds, hit area, measure, and place in reading order.
 - **Mark**: A request to draw a deviation sign for a note: kind and shape (above, below, head, after, jump), size tier where it has one, colour role, and label for jumps.
+  A jump names its two ends, each a note or a measure.
   It carries no measured value.
 - **Colour role**: A name the painter maps to a colour for the current style: ink, sharp, flat, early, late, attention.
 
@@ -264,7 +282,7 @@ Reference images make it reviewable by a cellist and protect it from regressions
 ### Measurable Outcomes
 
 - **SC-001**: 100% of engine score fixtures and focused fixtures lay out without failure, including the inconsistent ones.
-- **SC-002**: In 100% of fixtures, every engine note has exactly one note entry, no entry names an unknown note, and reading order is strictly increasing.
+- **SC-002**: In 100% of fixtures, every engine note has exactly one note entry, no entry names an unknown note, reading order is strictly increasing, and no two hit areas overlap.
 - **SC-003**: Laying out a 3,000-note score takes under 50 ms on a typical laptop (a recent consumer machine without a dedicated GPU).
 - **SC-004**: Drawing 3,000 marks on a finished layout takes under 5 ms on the same machine.
 - **SC-005**: At a width of 360 px and the default staff size, every measure of up to eight eighth notes in the fixtures fits in one system without exceeding the width.
@@ -287,8 +305,10 @@ Reference images make it reviewable by a cellist and protect it from regressions
   Common-time and cut-time symbols are drawn only if the engine's notation says the score uses them.
 - Cautionary clefs, keys and time signatures at the end of a system, and courtesy accidentals, are not drawn.
 - Text (measure numbers, ending numbers, tuplet numbers, string numerals, jump labels) is passed to the painter as text with a size.
-  The renderer estimates its extent for placement, and the painter draws it in the system font.
+  The renderer estimates its extent and reserves a box for it, and the painter draws it in the system font, shrunk if needed to fit the box (FR-023a).
 - Optimal line breaking across the whole piece, multiple staves, parts other than the cello, and drawing on screen are out of scope.
+- Notehead shapes other than the ordinary ones (such as the diamond heads of artificial harmonics) are out of scope, because the engine's notation does not carry them: every head is drawn as an ordinary notehead, so an artificial harmonic reads as a double stop.
+  Supporting them needs a later change to the engine and the renderer.
 - Design scale is as in the desktop app: pieces of up to about 3,000 notes.
 
 ## Constitution Check (Principle I)
