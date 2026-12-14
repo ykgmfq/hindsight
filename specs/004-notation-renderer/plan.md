@@ -147,7 +147,7 @@ crates/
         ├── golden/                    # *.svg
         └── manual/cellist-review.md   # SC-009, SC-010 sign-off
 docs/adr/
-└── 0011-native-notation-renderer.md   # named by the 002 plan; written here
+└── 0013-native-notation-renderer.md   # named by the 002 plan; written here
 ```
 
 **Structure Decision**: One new library crate joins the workspace (`members = ["crates/*"]`), as 002 R19 decided.

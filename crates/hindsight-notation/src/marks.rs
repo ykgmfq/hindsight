@@ -33,6 +33,7 @@ const MIN_PLUS_SCALE: f32 = 0.5;
 const RING_PAD: f32 = 0.25;
 const RING_THICKNESS: f32 = 0.1;
 const DASH: f32 = 0.4;
+const RING_CLEAR: f32 = 0.01;
 /// Jump arrow.
 const ARROW_LEN: f32 = 3.0;
 const ARROW_HEAD_LEN: f32 = 0.8;
@@ -298,10 +299,11 @@ impl<'a> Ctx<'a> {
     /// Outermost ring edge over `[x0, x1]`: the smallest top (above) or largest bottom (below).
     fn ring_limit(&self, s: usize, x0: f32, x1: f32, above: bool) -> Option<f32> {
         let hits = self.rings[s].iter().filter(|r| r.x0 < x1 && x0 < r.x1);
+        // A hair of clearance, so that float rounding never makes a mark touch the stroke.
         if above {
-            hits.map(|r| r.y0).reduce(f32::min)
+            hits.map(|r| r.y0 - RING_CLEAR).reduce(f32::min)
         } else {
-            hits.map(|r| r.y1).reduce(f32::max)
+            hits.map(|r| r.y1 + RING_CLEAR).reduce(f32::max)
         }
     }
 
@@ -460,8 +462,11 @@ impl<'a> Ctx<'a> {
                 (s, (col.x1, col.next_x0))
             }
             None => {
-                let col = self.sys(0)?.columns.first()?;
-                (0, (0.0, col.x0))
+                let sp = self.sys(0)?;
+                let col = sp.columns.first()?;
+                // After the clef, key and time signature, not over them.
+                let start = sp.measures.first().map_or(0.0, |m| m.x0);
+                (0, (start, col.x0))
             }
         };
         (gap.0.is_finite() && gap.1.is_finite()).then_some((s, gap))
@@ -1169,9 +1174,9 @@ mod tests {
             panic!("fill")
         };
         assert_eq!(path.len(), 13);
-        // Before the first note: gap [0, 5.0].
+        // Before the first note: gap [2.0, 5.0], from the end of the system start.
         let m = draw_marks(&l, &[after(None)]);
-        near_rect(b(&m.systems[0][0]), 20.5, y0(-0.45), 29.5, y0(0.45));
+        near_rect(b(&m.systems[0][0]), 30.5, y0(-0.45), 39.5, y0(0.45));
         assert_eq!(m.overflowed, 0);
     }
 
@@ -1428,7 +1433,10 @@ mod tests {
             panic!("fill")
         };
         // The surviving triangle is the tier-2 down one.
-        assert_eq!(path[1], PathCmd::LineTo(pt(5.6 * SS + 3.6, y0(-0.3 - 0.6))));
+        assert_eq!(
+            path[1],
+            PathCmd::LineTo(pt(5.6 * SS + 3.6, y0(-0.3 - RING_CLEAR - 0.6)))
+        );
     }
 
     #[test]

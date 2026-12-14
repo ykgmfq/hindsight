@@ -188,7 +188,9 @@ fn note_at_returns_the_note_for_a_head_and_for_a_point_in_its_hit_area() {
             // halfway between neighbouring heads, where one hit area holds the point
             for pair in sys.notes.windows(2) {
                 let (a, b) = (center(&pair[0].head), center(&pair[1].head));
-                let mid = point((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
+                // A little towards the left head: evenly spaced notes put the exact midpoint on the edge
+                // shared by two hit areas.
+                let mid = point(a.x + (b.x - a.x) * 0.49, a.y + (b.y - a.y) * 0.49);
                 let holders: Vec<&NoteEntry> = sys
                     .notes
                     .iter()

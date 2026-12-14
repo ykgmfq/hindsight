@@ -237,7 +237,8 @@ fn a_below_chevron_sits_below_the_stem_and_beam_and_points_left_or_right() {
         } else {
             (at_right, at_left)
         };
-        assert_eq!((apex, base), (1, 2), "{shape:?}");
+        // the band's two arms each end in two corners at the open side
+        assert_eq!((apex, base), (1, 4), "{shape:?}");
     }
 
     // under a beam
@@ -453,8 +454,23 @@ fn a_plus_sits_at_the_top_staff_line_halfway_to_the_next_column() {
     );
     assert!((center(&signs[0]).y - layout.systems[first.system_index].staff_top).abs() < 0.35 * ss);
 
-    // three for one note: evenly spaced, between the two columns
+    // three for one note: evenly spaced, between the two columns. Reserved room is for one "+" at
+    // full size, so take the widest gap of a fixture with long notes, where three fit unshrunk.
+    let (_, layout) = room_layout("durations");
+    let notes: Vec<_> = layout.notes().collect();
+    let (a, b) = notes
+        .windows(2)
+        .filter(|w| w[0].system_index == w[1].system_index)
+        .map(|w| (w[0], w[1]))
+        .max_by(|(a, b), (c, d)| {
+            (b.head.x - a.head.x)
+                .partial_cmp(&(d.head.x - c.head.x))
+                .unwrap()
+        })
+        .unwrap();
+    assert!(b.head.x - a.head.x >= 6.0 * ss, "no wide gap in durations");
     let layer = draw_marks(&layout, &plus_after(Some(&a.note_id), 3));
+    assert_eq!(layer.overflowed, 0);
     let signs = clusters(&layer.systems[a.system_index]);
     assert_eq!(signs.len(), 3, "{signs:?}");
     let gaps: Vec<f32> = signs
@@ -499,11 +515,13 @@ fn arrow(items: &[Item]) -> (bool, f32) {
         .flatten()
         .collect();
     assert!(!xs.is_empty(), "an arrow has a shaft");
-    let tail = if points_left {
-        xs.iter().copied().fold(f32::NEG_INFINITY, f32::max)
-    } else {
-        xs.iter().copied().fold(f32::INFINITY, f32::min)
-    };
+    // The arrow occupies `[start, start + 3 ss]` whichever way it points, so its left end is
+    // where the jump starts.
+    let tail = vertices(head)
+        .iter()
+        .map(|p| p.x)
+        .chain(xs)
+        .fold(f32::INFINITY, f32::min);
     (points_left, tail)
 }
 
@@ -519,10 +537,12 @@ fn first_item_system(layer: &MarkLayer) -> usize {
 /// later one; a measure end starts at the measure's start, a note end at the note.
 #[test]
 fn a_jump_points_back_or_forward_and_starts_at_its_measure_or_note() {
-    let (loaded, layout) = room_layout("scale_g_major");
+    // Wide enough for every measure of the scale in one system.
+    let loaded = notation_of("scale_g_major");
+    let layout = loaded.layout(&request(3000.0, true));
     assert!(loaded.notation.measures.len() >= 4);
     let one_system = layout.systems.len() == 1;
-    assert!(one_system, "scale_g_major fits one system at 1000 px");
+    assert!(one_system, "scale_g_major fits one system at 3000 px");
     let m = |i| JumpEnd::Measure(i);
 
     for (from, to, back) in [(3, 1, true), (1, 3, false), (2, 2, true)] {
@@ -603,19 +623,20 @@ fn a_jump_keeps_clear_of_ending_brackets_on_endings() {
         .map(|m| m.index)
         .collect();
     assert!(starts.len() >= 2);
-    let mut marks = Vec::new();
-    for &s in &starts {
-        marks.push(jump(
-            JumpEnd::Measure(s),
+    // Two jumps fit the two reserved lanes wherever they sit; more over one stretch would overflow.
+    let last = *starts.last().unwrap();
+    let marks = vec![
+        jump(
+            JumpEnd::Measure(starts[0]),
             JumpEnd::Measure(0),
             "da capo al segno",
-        ));
-        marks.push(jump(
-            JumpEnd::Measure(s),
-            JumpEnd::Measure(starts[starts.len() - 1] + 1),
+        ),
+        jump(
+            JumpEnd::Measure(last),
+            JumpEnd::Measure((last + 1).min(loaded.notation.measures.len() - 1)),
             "salta",
-        ));
-    }
+        ),
+    ];
     let layer = draw_marks(&layout, &marks);
     assert_eq!((layer.skipped, layer.overflowed), (0, 0));
     for (si, items) in layer.systems.iter().enumerate() {

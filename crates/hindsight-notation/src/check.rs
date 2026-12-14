@@ -234,6 +234,8 @@ fn joined_one_way(a: &ItemTag, b: &ItemTag, b_is_notation: bool) -> bool {
     match (a.kind, b.kind) {
         (StaffLine, _) => true,
         (Stem, Head) | (Ledger, Head) | (Flag, Stem) | (GraceSlash, Stem) => same_element(a, b),
+        // A stem pointing towards the staff passes through its own ledger lines.
+        (Stem, Ledger) => same_element(a, b),
         (Beam, Stem) => same_group(a, b),
         (Ring, _) => b_is_notation && same_element(a, b),
         _ => false,
@@ -253,6 +255,8 @@ fn joined(a: &Raster, b: &Raster) -> bool {
         (Beam, Beam) => same_group(ta, tb),
         (Barline, Barline) => true,
         (Tuplet, Tuplet) => same_element(ta, tb),
+        // The rings of the heads of one chord (a second apart) cannot avoid each other.
+        (Ring, Ring) => same_element(ta, tb),
         // Ending brackets have no element: pieces of one bracket share the measure.
         (Ending, Ending) => ta.measure != usize::MAX && ta.measure == tb.measure,
         _ => false,

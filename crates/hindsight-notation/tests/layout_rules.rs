@@ -89,14 +89,15 @@ fn diatonic(step: Step, octave: i32) -> i32 {
 }
 
 /// The diatonic number of the bottom staff line: the clef's sign sits on its line (counted from
-/// the bottom); treble 8vb is drawn as written, so its octave change is ignored.
+/// the bottom). The octave change moves the reference, so a note reads as written under the
+/// clef: under treble 8vb a written G3 sits where G4 sits in a plain treble clef.
 fn bottom_line(clef: &Clef) -> i32 {
     let reference = match clef.sign {
         ClefSign::G => diatonic(Step::G, 4),
         ClefSign::F => diatonic(Step::F, 3),
         ClefSign::C => diatonic(Step::C, 4),
     };
-    reference - 2 * (clef.line - 1)
+    reference + 7 * clef.octave_change - 2 * (clef.line - 1)
 }
 
 // ---- items ---------------------------------------------------------------------------------

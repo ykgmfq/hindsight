@@ -144,9 +144,11 @@ fn map_path(path: &[PathCmd], k: f32, dx: f32, dy: f32) -> Vec<PathCmd> {
         .map(|c| match *c {
             PathCmd::MoveTo(p) => PathCmd::MoveTo(map_pt(p, k, dx, dy)),
             PathCmd::LineTo(p) => PathCmd::LineTo(map_pt(p, k, dx, dy)),
-            PathCmd::CubicTo(a, b, c) => {
-                PathCmd::CubicTo(map_pt(a, k, dx, dy), map_pt(b, k, dx, dy), map_pt(c, k, dx, dy))
-            }
+            PathCmd::CubicTo(a, b, c) => PathCmd::CubicTo(
+                map_pt(a, k, dx, dy),
+                map_pt(b, k, dx, dy),
+                map_pt(c, k, dx, dy),
+            ),
             PathCmd::Close => PathCmd::Close,
         })
         .collect()
@@ -296,18 +298,42 @@ pub fn item_outline(item: &Item) -> Vec<Vec<Point>> {
                 (0.0, h)
             };
             vec![vec![
-                Point { x: from.x + nx, y: from.y + ny },
-                Point { x: to.x + nx, y: to.y + ny },
-                Point { x: to.x - nx, y: to.y - ny },
-                Point { x: from.x - nx, y: from.y - ny },
+                Point {
+                    x: from.x + nx,
+                    y: from.y + ny,
+                },
+                Point {
+                    x: to.x + nx,
+                    y: to.y + ny,
+                },
+                Point {
+                    x: to.x - nx,
+                    y: to.y - ny,
+                },
+                Point {
+                    x: from.x - nx,
+                    y: from.y - ny,
+                },
             ]]
         }
         Item::Fill { path, .. } | Item::Stroke { path, .. } => flatten_path(path),
         Item::Text { frame, .. } => vec![vec![
-            Point { x: frame.x, y: frame.y },
-            Point { x: frame.x + frame.width, y: frame.y },
-            Point { x: frame.x + frame.width, y: frame.y + frame.height },
-            Point { x: frame.x, y: frame.y + frame.height },
+            Point {
+                x: frame.x,
+                y: frame.y,
+            },
+            Point {
+                x: frame.x + frame.width,
+                y: frame.y,
+            },
+            Point {
+                x: frame.x + frame.width,
+                y: frame.y + frame.height,
+            },
+            Point {
+                x: frame.x,
+                y: frame.y + frame.height,
+            },
         ]],
     }
 }

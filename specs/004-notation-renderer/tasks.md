@@ -217,10 +217,10 @@ Tasks T003 to T007 need no engine change and may start before that.
 ## Phase 8: Polish & Cross-Cutting Concerns
 
 - [ ] T049 [P] Write `crates/hindsight-notation/tests/manual/cellist-review.md`: which goldens to open (every fixture at 1000 and 360 px, and the greyscale mark goldens), what to check against the source score for each FR-004 element (SC-009), how to name each mark's direction from shape and position alone (SC-010), and a sign-off table (reviewer, date, fixture, result, notes).
-- [ ] T050 [P] Write `docs/adr/0011-native-notation-renderer.md` in the style of `docs/adr/0001-rust-as-implementation-language.md`: the decision for a native, GTK-free renderer crate with Bravura outlines and generic marks, the rejected OSMD in WebKitGTK, Verovio, LilyPond and runtime-font options (002 research R2 and R19), and this feature's refinements (research R1, R3, R12, R13).
+- [ ] T050 [P] Write `docs/adr/0013-native-notation-renderer.md` in the style of `docs/adr/0001-rust-as-implementation-language.md`: the decision for a native, GTK-free renderer crate with Bravura outlines and generic marks, the rejected OSMD in WebKitGTK, Verovio, LilyPond and runtime-font options (002 research R2 and R19), and this feature's refinements (research R1, R3, R12, R13).
 - [ ] T051 Run the checks of `quickstart.md` sections 1, 2 and 6, plus `cargo fmt --all --check` and `cargo clippy --workspace -- -D warnings`, and fix what fails.
 - [ ] T052 Carry out the cellist review of `crates/hindsight-notation/tests/manual/cellist-review.md`, fix any misreading (with re-blessed goldens), and record the sign-off (SC-009, SC-010) (depends on T049, T051).
-- [ ] T053 Run the `docs-curator` agent over the new crate's rustdoc and comments, `crates/hindsight-notation/tests/fixtures/scores/README.md`, `crates/hindsight-notation/tests/manual/cellist-review.md` and `docs/adr/0011-native-notation-renderer.md`, as the last step of the change.
+- [ ] T053 Run the `docs-curator` agent over the new crate's rustdoc and comments, `crates/hindsight-notation/tests/fixtures/scores/README.md`, `crates/hindsight-notation/tests/manual/cellist-review.md` and `docs/adr/0013-native-notation-renderer.md`, as the last step of the change.
 
 ---
 

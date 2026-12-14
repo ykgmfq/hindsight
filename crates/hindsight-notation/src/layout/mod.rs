@@ -4,12 +4,21 @@
 //! converted to logical px once, when a system is finished.
 
 pub mod barlines;
+mod beams;
+mod columns;
 pub mod context;
+mod entries;
+mod markings;
+mod notes;
 pub mod skyline;
 pub mod staff;
+mod systems;
 pub mod text;
+mod ties;
 
-use crate::{Layout, LayoutRequest};
+use crate::items::scale_item;
+use crate::{Item, Layout, LayoutRequest, Rect, System};
+use context::Context;
 use hindsight_core::{Notation, Rational};
 use std::collections::HashMap;
 
@@ -32,7 +41,9 @@ pub(crate) struct SysPrivate {
     pub origin_y: f32,
     /// System width in staff spaces.
     pub width: f32,
-    /// Skyline of every notation item of the system.
+    /// Skyline of the notation items of the system. With reserved room it leaves out the measure
+    /// number and the ending brackets, which sit above the reserved room (`room_top`); without
+    /// it, it holds every item.
     pub skyline: skyline::Skyline,
     /// Columns of the system in x order (grace columns included).
     pub columns: Vec<ColPrivate>,
@@ -102,6 +113,117 @@ pub(crate) struct MeasurePrivate {
 
 /// Lay out the notation. Never fails and never panics.
 pub fn layout(notation: &Notation, request: &LayoutRequest) -> Layout {
-    let _ = (notation, request.clamped());
-    todo!("layout core")
+    let req = request.clamped();
+    let ss = req.staff_space;
+    let reserve = req.reserve_mark_room;
+    let width_ss = req.width / ss;
+
+    let mut ctx = Context::new();
+    let mut plans: Vec<columns::MeasurePlan<'_>> = notation
+        .measures
+        .iter()
+        .map(|m| columns::plan_measure(m, &mut ctx, reserve))
+        .collect();
+    ties::pair(&mut plans);
+    for p in plans.iter_mut() {
+        columns::finalize(p, reserve);
+    }
+    let specs = systems::break_systems(&plans, width_ss);
+    let ends = systems::ending_info(&plans);
+
+    let mut group_base = 0;
+    let mut cursor = 0.0_f32;
+    let mut order = 0;
+    let mut out_systems: Vec<System> = Vec::with_capacity(specs.len());
+    let mut sys_private: Vec<SysPrivate> = Vec::with_capacity(specs.len());
+    let mut index: HashMap<String, (usize, usize)> = HashMap::new();
+    let mut max_width = 0.0_f32;
+    for (si, spec) in specs.iter().enumerate() {
+        let justified = si + 1 < specs.len() && spec.natural <= width_ss;
+        let built = systems::build(
+            &mut plans,
+            spec,
+            justified.then_some(width_ss),
+            &ends,
+            reserve,
+            &mut group_base,
+        );
+        let top_local = built.top;
+        let bottom_local = built.bottom;
+        if si > 0 {
+            cursor += 2.0 * ss;
+        }
+        let staff_top = cursor - top_local * ss;
+        let width_px = if justified {
+            req.width
+        } else {
+            built.width * ss
+        };
+        max_width = max_width.max(width_px);
+        let height_px = (bottom_local - top_local) * ss;
+        let bounds = Rect {
+            x: 0.0,
+            y: cursor,
+            width: width_px,
+            height: height_px,
+        };
+        cursor += height_px;
+        let (entries, privs) = entries::build(
+            built.draws,
+            &built.columns,
+            built.width,
+            top_local,
+            bottom_local,
+            ss,
+            staff_top,
+            si,
+            order,
+        );
+        order += entries.len();
+        for (k, e) in entries.iter().enumerate() {
+            index.insert(e.note_id.clone(), (si, k));
+        }
+        let items: Vec<Item> = built
+            .b
+            .items
+            .iter()
+            .map(|i| scale_item(i, ss, 0.0, staff_top))
+            .collect();
+        out_systems.push(System {
+            measures: spec.first..spec.last,
+            bounds,
+            staff_top,
+            items,
+            notes: entries,
+            #[cfg(feature = "test-hooks")]
+            tags: built.b.tags,
+        });
+        sys_private.push(SysPrivate {
+            staff_space: ss,
+            origin_y: staff_top,
+            width: built.width,
+            skyline: built.sky,
+            columns: built.columns,
+            notes: privs,
+            measures: built.measures,
+            reserved: reserve,
+            room_top: built.room_top,
+            lane_height: systems::LANE_HEIGHT,
+        });
+    }
+    Layout {
+        systems: out_systems,
+        width: if max_width > 0.0 {
+            max_width
+        } else {
+            req.width
+        },
+        height: cursor,
+        staff_space: ss,
+        reserve_mark_room: reserve,
+        private: Private {
+            index,
+            systems: sys_private,
+        },
+    }
 }

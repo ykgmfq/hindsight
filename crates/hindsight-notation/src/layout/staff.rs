@@ -245,7 +245,8 @@ pub fn time_items(time: &TimeSignature, x: f32, measure: usize, b: &mut SysBuild
     let tag = ItemTag::owned(TagKind::TimeSig, measure, usize::MAX);
     // The digits are centred vertically on their origin: numerator on line 4, denominator on
     // line 2 of the staff (y = 1 and 3).
-    for (n, y) in [(time.beats, 1.0), (time.beat_type, 3.0)] {
+    // Nudged apart: the tallest digit is a little over two staff spaces high.
+    for (n, y) in [(time.beats, 0.95), (time.beat_type, 3.05)] {
         let mut cx = x + (widest - number_width(n)) / 2.0;
         for g in digits(n) {
             b.glyph(g, cx, y, 1.0, tag);
@@ -504,8 +505,8 @@ mod tests {
         let adv4 = Glyph::TimeSig4.bounds().width + 0.16;
         assert!((w - (adv3.max(adv4) + 1.0)).abs() < 1e-5);
         let g = glyph_ys(&b);
-        assert_eq!((g[0].0, g[0].2), (Glyph::TimeSig3, 1.0));
-        assert_eq!((g[1].0, g[1].2), (Glyph::TimeSig4, 3.0));
+        assert_eq!((g[0].0, g[0].2), (Glyph::TimeSig3, 0.95));
+        assert_eq!((g[1].0, g[1].2), (Glyph::TimeSig4, 3.05));
         // The narrower numeral is centred on the wider one.
         assert!((g[0].1 - (2.0 + (adv4 - adv3) / 2.0)).abs() < 1e-5);
         assert_eq!(g[1].1, 2.0);

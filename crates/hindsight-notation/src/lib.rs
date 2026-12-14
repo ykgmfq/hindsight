@@ -111,15 +111,10 @@ impl Layout {
         if point.y < sys.bounds.y {
             return None;
         }
-        // Hit areas in a system are sorted by x, and may be split vertically within a column.
-        let k = sys
-            .notes
-            .partition_point(|n| n.hit.x + n.hit.width < point.x);
-        sys.notes[k.saturating_sub(1)..]
-            .iter()
-            .take(sys.notes.len() - k.saturating_sub(1))
-            .take_while(|n| n.hit.x <= point.x)
-            .find(|n| n.hit.contains(point))
+        // `notes` is in reading order, which is not sorted by hit x when the heads of a column
+        // are split sideways (displaced heads, two voices), so a binary search on x would be
+        // wrong. A system holds a few dozen entries, so scan them.
+        sys.notes.iter().find(|n| n.hit.contains(point))
     }
 }
 
