@@ -1,6 +1,6 @@
 # Quickstart: validating the Desktop App
 
-**Feature**: [spec.md](./spec.md) | **Plan**: [plan.md](./plan.md) | **Contracts**: [ui.md](./contracts/ui.md), [engine-api-1.1.md](./contracts/engine-api-1.1.md)
+**Feature**: [spec.md](./spec.md) | **Plan**: [plan.md](./plan.md) | **Contracts**: [ui.md](./contracts/ui.md), [engine API 2.0.0](../001-headless-backend/contracts/engine-api.md)
 
 This guide proves that the feature works end to end.
 Commands run from the repository root.
@@ -8,8 +8,7 @@ The fixture files are the engine's, in `crates/hindsight-core/tests/fixtures/`.
 
 ## Prerequisites
 
-- The engine run delivering API 1.1.0 is merged (`hindsight info` prints `"api_version": "1.1.0"`).
-- The renderer feature delivering `crates/hindsight-notation` is merged ([contract](./contracts/notation-renderer.md)); its own goldens pass (`cargo test -p hindsight-notation`).
+- The engine API is 2.0.0 (`hindsight info` prints `"api_version": "2.0.0"`), and the renderer's own goldens pass (`cargo test -p hindsight-notation`).
 - A development toolbox with the native libraries (the host is image-based):
 
   ```sh
@@ -59,12 +58,13 @@ cargo run --release -p hindsight-app
 | 15 | ⌨ In the Notation view, ← → to a note | details panel shows cents and ms; Orca announces them; the Notes view lists the same | FR-016, FR-030 |
 | 16 | Add `media/scale_g_major_restart.webm` | restart arrow; attempt switcher; the rest aligned | US3 #3, R7 |
 | 17 | Open `scores/other_piece.musicxml` and add `media/scale_g_major.m4a` to it | **Low confidence**, reason, tuning offset, no marks, “left out of the overview” | US3 #5, FR-018, edge case “different piece” |
-| 18 | ⌨ Ctrl+R on a take | new analysis; “Same result as before”; previous report reachable | US3 #9, FR-020 |
+| 18 | ⌨ Ctrl+R on a take | new analysis; both reports name analysis, reference and decoder versions; “Same result as before”; previous report reachable | US3 #9, FR-020 |
+| 18a | Automated (the `ui` test, with `EngineConfig.work_dir` set so the test can alter the stored copy): change the stored copy, then Ctrl+R | the take shows the stored-copy sentence and keeps the earlier report in view | US3 #9, FR-020 |
 | 19 | With ≥ 3 analysed takes, open **Overview** | groups with mean, sd and n; findings with n; left-out takes by reason | US4, FR-019 |
 | 20 | Preferences → ear training on; add a take | rating prompt only; no figure anywhere (row, Overview, tooltip); rate → report with rating, rating locked | US5 #1–#3, SC-006 |
 | 21 | Toggle ear training off | reports already shown unchanged; new takes show reports directly | US5 #4, #5 |
 | 22 | ⌨ Ctrl+Q with takes present (and one analysing) | Quit? dialog with counts and “analysis will stop”; Cancel keeps everything | FR-027, edge cases |
-| 23 | Resize to 360 px; switch to dark style, then high contrast | layout collapses, no function hidden, only the score scrolls sideways; the score and marks follow the style at once | FR-028/029, SC-012 |
+| 23 | Resize to 360 px; switch to dark style, then high contrast | layout collapses, no function hidden, only the score scrolls sideways; the score and marks follow the style at once; a larger system text scale enlarges the notation, and there is no zoom control | FR-004, FR-028/029, SC-012 |
 
 After each scenario that adds a file, check that the original file is unchanged (`sha256sum` before and after, and the same mtime) (FR-014).
 

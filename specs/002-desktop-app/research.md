@@ -1,6 +1,6 @@
 # Research: Desktop App
 
-**Feature**: [spec.md](./spec.md) | **Plan**: [plan.md](./plan.md) | **Date**: 2026-12-13
+**Feature**: [spec.md](./spec.md) | **Plan**: [plan.md](./plan.md) | **Date**: 2026-12-13, revised 2026-12-14 (001, 003, 004 and 005 have landed)
 
 Each entry records a decision, why it was made, and what else was considered.
 Every open point in the Technical Context is settled here.
@@ -25,7 +25,7 @@ Building widgets in code means there is one way to write a string (`gettext`) an
 **Decision**: A native renderer.
 A GTK-free library crate, `hindsight-notation`, lays out the engine's notation model (R3) as a display list, delivered by its own feature (R19).
 A custom GTK widget in the app paints that list through `GtkSnapshot` with `gsk::Path`.
-The renderer also places and draws the deviation marks (R6) from annotations the app derives from the report.
+The renderer also places and draws the deviation marks (R6) from marks the app derives from the report.
 The glyphs are SMuFL outlines from the Bravura font (SIL OFL 1.1), extracted once by a build-time script into a checked-in Rust table, together with Bravura's engraving defaults (line, stem and beam thickness).
 
 **Rationale**: The renderer works from the engine's own parse, so every notehead carries the engine's `ScoreNote.id` exactly, and per-note marks need no matching step.
@@ -43,34 +43,24 @@ The display list makes layout testable without a display (golden files in the re
 
 ## R3. Where the notation data comes from
 
-**Decision**: An additive engine change, API 1.1.0: `Engine::notation(&ScoreId) -> Result<Notation>`.
-The engine builds `Notation` in the same parse pass as `ScoreStructure`, from the selected cello part.
-Each written notehead links to the engine note it belongs to.
-A tied continuation links to the note it continues and is marked as a continuation.
-See [contracts/engine-api-1.1.md](./contracts/engine-api-1.1.md).
+**Decision**: `Engine::notation(&ScoreId) -> Result<Notation>`, delivered by 003 and part of API 2.0.0 ([contract](../001-headless-backend/contracts/engine-api.md#notation-behaviour-fr-027)).
+The engine builds `Notation` in the same parse pass as the score structure, from the selected cello part, and every written notehead links to the engine note it belongs to.
 
 **Rationale**: There is one MusicXML parser, so the drawn notes and the analysed notes cannot disagree.
 The score bytes are read once, at import, so a sandboxed app needs no second file access and is not exposed to the file changing between reads (FR-031).
-A new method keeps the change additive: `Include` and `Score` have public fields, so adding a field to either would break callers that build those structs.
 
 **Alternatives considered**:
 - **The app parses the MusicXML again**: a second parser that must stay in step with the engine, a second read of a file the sandbox may no longer grant, and the same note-mapping problem as R2.
 - **`Include.notation` and `Score.notation`**: breaking for struct-literal callers within 1.x.
 
-The spec says that whatever the app needs from the engine "is a separate engine change".
-A separate engine run delivers it first (agreed with the user on 2026-12-13): its own spec, plan and branch, an updated 001 contract and a new API snapshot.
-[contracts/engine-api-1.1.md](./contracts/engine-api-1.1.md) states what this feature needs from that run.
-The app's tasks that touch notation or the new report fields depend on that run being merged.
-
 ## R4. Report data the app may show
 
 **Decision**: The app shows performance data from `TakeReport` and `AggregateReport` only, and never reads `Analysis.result`.
-For FR-016, `TakeReport` gains three additive fields (API 1.1.0): `missed` (note id, measure, pass), `extra` (time, the nearest preceding matched note, measured pitch) and `jumps` (kind, time, from and to note and measure).
-From an `Analysis` the app reads only its id, state, progress, versions, `result_digest`, and, under the R13 rule, `outcome` and `outcome_reason`.
+For FR-016, `TakeReport` carries `missed`, `extra` and `jumps` (003), and each `ReportNote` its `pass` and `attempt`.
+From an `Analysis` the app reads only its id, state, progress, `versions` (analysis version, reference, decoder), `result_digest`, and, under the R13 rule, `outcome` and `outcome_reason`.
 
 **Rationale**: The engine enforces the ear-training gate in `take_report`, but `Engine::analysis` returns the full result to any caller.
 If every figure comes from a report, the gate holds by construction (FR-023, SC-006) and does not depend on UI discipline.
-The 001 stability rules allow new fields on response types within 1.x.
 
 **Alternatives considered**:
 - **Read `Analysis.result` in the app and gate it there**: a second implementation of the gate, which a later page can forget.
@@ -78,35 +68,16 @@ The 001 stability rules allow new fields on response types within 1.x.
 
 ## R5. Notation layout
 
-**Decision**: A deterministic, single-staff layout, built by the renderer feature (R19).
-The approach below was handed to that feature in [contracts/notation-renderer.md](./contracts/notation-renderer.md), whose spec takes over the detail:
+**Decision**: The layout is `hindsight-notation`'s ([004](../004-notation-renderer/spec.md)).
+The app's part is to ask for it and cache it:
 
-- **Horizontal**: each measure is laid out at its natural width.
-  Spacing grows with the logarithm of note duration, plus room for accidentals, clef, key and time changes, and barlines.
-- **Systems**: measures fill a system greedily up to the available width (from the widget width, at a zoom-dependent staff size).
-  Every system but the last is justified.
-  The first measure of each system repeats the clef and key.
-  A measure wider than the window gets a system of its own and scrolls horizontally, the only horizontal scrolling allowed (FR-029).
-- **Vertical**: staff positions follow from the written pitch and the clef (bass, tenor, treble, and treble-8vb as written).
-  Ledger lines are drawn.
-  Stems follow MusicXML `<stem>` when given, and otherwise the middle-line rule, with voice 1 up and voice 2 down when two voices share the staff.
-- **Beams**: from MusicXML `<beam>`, sloped by the end notes and clamped to one staff space.
-  Flags are used otherwise.
-  Tuplets show their number.
-- **Accidentals**: from MusicXML `<accidental>` when present, otherwise from the key signature and the measure's earlier accidentals.
-  Ties are drawn as curves, across systems as two halves.
-- **Barlines**: regular, double, final and repeat barlines (with dots).
-  Volta brackets carry their numbers, as open or closed endings.
-- **Marks**: fingering above (`0` to `4`, thumb), string numbers as Roman numerals `I`–`IV` (the cello convention), with room reserved above and below each note in report views for the deviation marks (R6).
+- It calls `layout` with the canvas width, the fixed staff size (R20) and `reserve_mark_room = true` in the take's Notation view.
+  The Score page asks without mark room, since it shows no marks.
+- It lays out again when the width or the system text scale changes, caches the result per system, and draws only the systems in the viewport.
+- A measure wider than the window gets a system of its own, and the canvas scrolls horizontally: the only horizontal scrolling allowed (FR-029).
 
-The app computes the layout once per width and staff size and caches it per system.
-Drawing culls systems outside the viewport.
-
-**Rationale**: This covers FR-004 for cello parts at the design scale (about 3,000 notes).
-Its output is plain data (display list and hit regions), so it is testable headlessly.
-Its cost is linear, so a re-layout on resize stays well under the 100 ms in SC-004.
-
-**Alternatives considered**: Knuth-Plass style optimal line breaking (better balance, more code, not needed at this scale), and fixed measures per system (does not adapt to width, so FR-029 and SC-012 fail).
+**Rationale**: One source for what is drawn.
+Layout cost is the renderer's (under 50 ms for 3,000 notes), so a re-layout on resize stays well under the 100 ms of SC-004.
 
 ## R6. Deviation marks on the notation
 
@@ -130,7 +101,7 @@ Its cost is linear, so a re-layout on resize stays well under the 100 ms in SC-0
 **Who does what**:
 - **The app** turns the report into marks: shape kind, tier and colour role, in `present::marks`, using the tier cut-offs.
   The rules are in [contracts/ui.md](./contracts/ui.md#deviation-marks).
-- **The renderer** owns their geometry and placement ([contracts/notation-renderer.md](./contracts/notation-renderer.md)), R19.
+- **The renderer** owns their geometry and placement ([004 FR-016 to FR-021](../004-notation-renderer/spec.md)), R19.
 
 **Rationale**: Direction is carried by shape and position, so it holds for colour-blind players, in high contrast and in greyscale (FR-030).
 Amount is carried by size, which matches the clarification of 2026-12-13.
@@ -141,6 +112,7 @@ Exact values appear on selection (R8).
 **Decision**: When a take has more than one match for a written note (a repeat pass, or a restarted passage), the report view shows an occurrence switcher ("Pass 1 / Pass 2", "Attempt 1 / 2").
 The latest pass, or the latest attempt after a restart, is shown by default.
 The note details (R8) always list every occurrence of the selected note.
+Occurrences are the report's `ReportNote` entries that share a `note_id`, told apart by `pass` and `attempt`.
 
 **Rationale**: Written notation has one notehead per written note.
 Showing one occurrence at a time keeps each mark unambiguous, and the details keep every value reachable.
@@ -169,12 +141,12 @@ It means thousands of objects and an unproven experience in Orca, so it is defer
 
 **Decision**:
 
-- The blocking engine calls (`import_score`, `attach_media`) run through `gio::spawn_blocking`, and their results are awaited on the GLib main context.
+- The blocking engine calls (`import_score`, `attach_source`) run through `gio::spawn_blocking`, and their results are awaited on the GLib main context.
 - All other engine calls are made on the UI thread, which the 001 contract allows: they return within milliseconds.
 - Progress is polled with `glib::timeout_add_local` every 200 ms, and only while some analysis is queued or running.
   The engine offers no events by design (silence rule), so polling is the contract.
 - Several chosen files become takes at once, labelled with their file names.
-  One sequential attach task copies them in order, and each take's analysis starts as soon as its media is complete.
+  One sequential attach task passes a `FileSource` for each file to `attach_source` in order, and each take's analysis starts as soon as its media is complete.
   The engine's FIFO worker then runs the analyses in turn, and waiting takes show **Queued** (US2 #4).
 
 **Rationale**: This keeps the UI responsive (SC-004, FR-015) without the app keeping a thread pool of its own.
@@ -250,7 +222,9 @@ Scores alone do not warn: they are the player's own files, and they reopen next 
 - **App id**: `io.github.ykgmfq.Hindsight.Devel`, taken from the repository's GitHub origin.
 - **Permissions**: `--socket=wayland`, `--socket=fallback-x11`, `--share=ipc` and `--device=dri` only.
   There is no filesystem permission, no network and no audio device.
-- **Codecs**: the manifest adds the Freedesktop codecs extension, so AAC and H.264 fixtures decode as they do on the host.
+- **FFmpeg**: `hindsight-io` links libavformat, libavcodec and libswresample (ADR 0003), so the sandbox build needs their headers and the codecs the fixtures use (AAC, H.264).
+  Whether the GNOME SDK and the Freedesktop codecs extension provide both is verified when the manifest is first built.
+  If they do not, the manifest builds FFmpeg as its own module in an LGPL configuration, with demuxers and decoders only.
 - **Not packaging**: there is no desktop entry, icon, metainfo or repository, and the manifest is never published.
 
 The manual sandbox check opens a score and media from outside the sandbox through the file chooser portal, and confirms that import, attach and analysis work.
@@ -265,7 +239,8 @@ A plain bubblewrap wrapper gets no portal access, so it cannot exercise FR-031 f
 **Decision**: Three layers:
 
 1. **Dependencies**: a test fails if `cargo tree -p hindsight-app` contains an audio or video capture crate (`cpal`, `gstreamer*`, `pipewire*`, `alsa*`, `pulse*`, `v4l*`) or a networking crate (`reqwest`, `hyper`, `tokio`, `ureq`).
-2. **Code**: the app uses no `GtkMediaStream`, `GtkVideo` or camera and device portals, and grep-based tests guard this.
+   `hindsight-io` is allowed: it holds the capture interface but no backend (005 FR-017).
+2. **Code**: the app uses no `GtkMediaStream`, `GtkVideo` or camera and device portals, and never names `CaptureSource` or the capture interface; grep-based tests guard this.
 3. **Runtime**: `tools/check-silence-and-network.sh` runs a scripted session (open score, add take, wait for the report) under `strace -f`.
    It fails on any `socket(AF_INET|AF_INET6|AF_PACKET…)`, any `open` of `/dev/snd/*` or `/dev/video*`, and any `connect` to a PipeWire or PulseAudio socket.
 
@@ -294,37 +269,48 @@ GTK's own D-Bus and Wayland sockets are `AF_UNIX` and allowed.
   These bring `AdwBreakpoint`, `AdwNavigationSplitView`, `AdwAlertDialog`, accent colours, `gsk::Path` and `Accessible::announce`.
 - **Tested on**: GNOME 50 and 51 (both installed as Flatpak runtimes on the development machine).
 - **Build environment**: the host is an image-based system without development headers.
-  Development builds therefore run in a toolbox with `gtk4-devel`, `libadwaita-devel` and `ffmpeg-devel` (the engine already needs FFmpeg headers), and sandbox builds use the GNOME SDK (R15).
+  Development builds therefore run in a toolbox with `gtk4-devel`, `libadwaita-devel` and `ffmpeg-devel` (`hindsight-io` needs FFmpeg headers and libclang), and sandbox builds use the GNOME SDK (R15).
+- **CI**: the setup action installs FFmpeg and libclang only.
+  It gains the GTK 4 and libadwaita development packages, since the app crate is a workspace member and the clippy and test jobs build it.
+  The `core-without-ffmpeg` job stays as it is, because it builds neither the app nor `hindsight-io`.
 - **Rust toolchain**: unchanged (1.100.1, pinned in `rust-toolchain.toml`).
 
 ## R19. The score renderer as its own feature and crate
 
-**Decision**: The score renderer is split out of this feature into a feature of its own (decided with the user on 2026-12-14).
-It is delivered as the library crate `crates/hindsight-notation`:
-- it depends on `hindsight-core` for types only, and on no GUI library;
-- it takes `Notation` and returns systems, display items and per-note anchors;
-- it places and draws generic annotations (shape, size tier, colour role, label) over a finished layout;
-- it includes an SVG writer for goldens.
+**Decision**: The renderer is the library crate `crates/hindsight-notation`, delivered by [004](../004-notation-renderer/spec.md) (ADRs [0013](../../docs/adr/0013-native-notation-renderer.md) and 0014, which also record the rejected OSMD/WebKitGTK, Verovio and subprocess options).
+It takes `Notation`, returns systems, drawing items and per-note entries (`NoteEntry`), and draws generic `Mark`s over a finished layout (`draw_marks`).
 
-The app keeps the GTK canvas, which paints items and maps colour roles to style colours, plus selection and keyboard navigation.
-It also keeps the meaning of the marks: `present::marks` turns a report into annotations, with the tier cut-offs and the gate in front of it.
+The app keeps the GTK canvas, which paints items and text, maps colour roles to style colours, and handles selection and keyboard navigation.
+It also keeps the meaning of the marks: `present::marks` turns a report into `Mark`s, with the tier cut-offs and the gate in front of it.
 The renderer never sees a report, cents or milliseconds.
-[contracts/notation-renderer.md](./contracts/notation-renderer.md) states what this feature needs from it.
 
-**Rationale**:
-- **Separable**: the layout engine is the largest and least certain part of the work, and it has a clean interface.
-  It can be specified, tested and reviewed on its own.
-- **Parallel work**: the app's other work (import, takes, states, gate, reports, the Notes table) does not depend on it.
-  Only the notation tasks wait.
-- **Why a crate rather than a module**: a crate builds and tests without GTK and libadwaita development files, which suits CI and the image-based host.
-  It also enforces the boundary: no GTK types and no report logic can leak into layout.
-  It adds a crate boundary, not a runtime dependency, process or layer of calls (Principle V).
+**Rationale**: The crate builds and tests without GTK, and the boundary keeps layout free of report logic.
+It adds a crate boundary, not a runtime dependency, process or layer of calls (Principle V).
 
-**Alternatives considered**:
-- **A module inside `hindsight-app`** (the first version of this plan): simpler, but its tests need the GUI libraries to link, and the boundary is a convention only.
-- **Putting layout in `hindsight-core`**: mixes presentation into the engine, against the engine's role in 001.
-- **The app draws the marks itself, at anchors from the renderer** (the first version of R19): this splits geometry that depends on the layout across two crates.
-  The app would have to reserve a guessed amount of room, collisions with fingerings and beams could not be prevented properly, and the goldens would not show what the player sees.
-  Rejected on 2026-12-14.
-- **The renderer takes report types**: this would tie the layout crate to report semantics and the gate.
-  Generic annotations keep the renderer report-agnostic.
+## R20. One fixed notation size
+
+**Decision**: The notation is laid out at the renderer's default staff space (`DEFAULT_STAFF_SPACE`, 8 logical px) multiplied by the system text scale, and has no zoom control (spec FR-004, clarification of 2026-12-14).
+The app lays out again when the text scale changes.
+
+**Rationale**: Zoom is a later feature.
+Following the text scale gives low-vision players the system's own remedy meanwhile, and the renderer already takes the staff space as a request field, so zoom adds a control later and changes no layout code.
+
+**Alternative considered**: zoom now, rejected by the user.
+
+## R21. Analyse Again and what changed
+
+**Decision**: A new analysis of a stored take gives a new report, and the app compares it with the previous one in `present::compare`:
+
+- Each report is shown with the versions that produced it, from `Analysis.versions`: analysis version, reference (name and version) and decoder.
+  The decoder version is the stream's, recorded per analysis by the engine (005 FR-005).
+- Equal `result_digest` values give "Same result as before".
+  Otherwise the comparison states the tuning offset of each report and how many notes' cents or milliseconds differ at the displayed precision (±0.1 cent, ±1 ms), counted over matching `(note_id, pass, attempt)` entries.
+- The previous report stays reachable through `Engine::report` by id, from the "Previous reports" list.
+- If the new analysis ends `failed` with `stored_copy_changed` (the engine's verified stored copy is missing or altered, 005 FR-024), the earlier report is still the take's latest successful one.
+  The take shows the failure and keeps the earlier report in view.
+
+**Rationale**: FR-020 asks the player to see whether the result changed.
+A digest says only that something did, so the per-figure statement needs both reports, which the engine keeps.
+The versions say why a result may differ.
+
+**Alternative considered**: showing digests or versions only, which leaves the comparison to the player.

@@ -29,6 +29,12 @@ Recording inside the app is a later feature.
 - Q: How are per-note deviations shown on the notation? → A: Each analysed note carries a mark whose shape and colour give the direction (sharp/flat, early/late) and whose size gives the amount; selecting the note by mouse or keyboard shows its exact cents and milliseconds.
 - Q: How must the app be delivered for this feature to be done? → A: As a native executable built from source; packaging (Flatpak, desktop entry, icon, app metadata, Flathub) is a later feature, and working sandboxed (FR-031) is still tested.
 
+### Session 2026-12-14
+
+- Q: When the player played a written note more than once in a take (a repeat pass, or a restarted passage), which playing does the notation's mark show? → A: The latest pass or attempt by default, with a switch to the others, and the selected note's details list every playing.
+- Q: When the player re-runs analysis on a stored take, what must the app show so they can tell whether the result changed? → A: The new report next to the previous one, each naming the analysis version, intonation reference and version, and decoder version that produced it, with a statement of whether the tuning offset and the per-note deviations differ (or that nothing differs).
+- Q: Should the player be able to change the size of the notation (zoom), beyond the window width and the system's text scale? → A: No, for now: the notation has one fixed size that follows the system's text scale; zoom is a later feature.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Open a score and trust it (Priority: P1)
@@ -97,12 +103,14 @@ The player can keep working while analysis runs.
 1. **Given** analysis is running, **When** the player looks at the take, **Then** the app shows the stage and a progress fraction only, and the rest of the app stays usable.
 2. **Given** a completed analysis, **When** the report opens, **Then** it shows the take's overall tuning offset from A4 = 440 Hz, a direction mark on each analysed note (exact intonation in cents and onset deviation in milliseconds when the note is selected), tempo drift by section, and the name and version of the intonation reference.
 3. **Given** the take has restarts or skipped passages, **When** the report opens, **Then** the jumps are shown and the rest of the take is shown aligned.
+   **Given** a written note was played more than once (a repeat pass or a restarted passage), **Then** the notation shows the latest playing by default, the player can switch to another pass or attempt, and the details of a selected note list every playing.
 4. **Given** notes the player got wrong, played extra, or missed, **When** the report opens, **Then** they are shown as such, apart from the correctly played notes.
 5. **Given** a take that the engine marks low confidence, **When** the report opens, **Then** the app shows the status, the reason and the tuning offset, shows no per-note deviations, and says the take is left out of the score's overall figures.
 6. **Given** a take the engine cannot analyse (too short, silent, no pitched notes, undecodable), **When** the player opens it, **Then** the app shows the reason in plain words and keeps the take.
 7. **Given** a take on an `unreviewed` score, **When** its report opens, **Then** it carries a visible notice that the score is unreviewed.
 8. **Given** the counts of notes left out (double stops, grace notes, trills, harmonics), **When** the report opens, **Then** each count is shown with its reason.
-9. **Given** a stored take, **When** the player asks for analysis to run again, **Then** the app starts a new analysis and shows the new result next to the old one's identity, so the player can see whether the result changed.
+9. **Given** a stored take, **When** the player asks for analysis to run again, **Then** the app starts a new analysis and shows the new report next to the previous one, each naming the analysis version, intonation reference and version, and decoder version that produced it, and states whether the tuning offset and the per-note deviations differ (or that nothing differs).
+   **Given** the stored copy of the take's file is missing or changed, **When** analysis is run again, **Then** the app shows the engine's reason and keeps the earlier report.
 
 ---
 
@@ -172,6 +180,7 @@ When ear training is switched on, the app asks the player to rate the take (poor
 - **FR-004**: The player MUST be able to open a MusicXML score (`.musicxml`, `.xml` or `.mxl`) and, where one exists next to it, its OMR sidecar, and to see it as notation.
   The notation is the cello part on one staff: clefs, key and time signatures, notes, rests, ties, accidentals, barlines, repeats, endings, and string and fingering marks, laid out in systems that wrap to the window width.
   Other MusicXML elements (dynamics, slurs, articulations, ornaments, text) are not drawn, and their absence MUST NOT prevent opening the score.
+  The notation is drawn at one fixed size that follows the system's text scale; it has no zoom control.
 - **FR-005**: The app MUST show every score's provenance and review status wherever the score appears (list, score view, reports), and MUST show unreviewed scores as unreviewed.
 - **FR-006**: The app MUST let the player change a score's review status.
   When a score without an OMR sidecar is opened, the app MUST ask in one dialog for its provenance (hand-authored, preselected, or publisher MusicXML) and its initial review status (`unreviewed`, preselected); confirming imports the score, and cancelling adds nothing.
@@ -192,10 +201,13 @@ When ear training is switched on, the app asks the player to rate the take (poor
 - **FR-015**: The app MUST start analysis when a take is complete, show only stage and progress while it runs, and stay usable meanwhile.
 - **FR-016**: The take report MUST show the overall tuning offset, per-note intonation and onset deviation on the notation, tempo drift by section, recorded jumps, wrong, extra and missed notes, and counts of left-out notes by reason.
   On the notation, each analysed note MUST carry a mark whose shape and colour give the direction (sharp or flat, early or late) and whose size gives the amount; selecting a note by mouse or keyboard MUST show its exact deviation in cents and milliseconds, and the same values MUST be available to screen readers.
+  Where a note was played more than once, the marks MUST show the latest pass or attempt unless the player switches, and the selected note's details MUST list every playing.
 - **FR-017**: Every report MUST show the name and version of the intonation reference, the sample counts behind each figure, and the score's review status, with a visible notice when the score was unreviewed.
 - **FR-018**: For a low-confidence take, the app MUST show no per-note deviations, only the status, reason and tuning offset.
 - **FR-019**: The overall report for a score MUST show groups by pitch, string, position, section and subdivision, each with n, show which takes were left out and why, mark low-sample reports, and show findings only where the engine gives them.
 - **FR-020**: The player MUST be able to re-run analysis on a stored take and see whether the result differs.
+  The new report is shown next to the previous one, each naming its analysis version, intonation reference and version, and decoder version, with a statement of whether the tuning offset and the per-note deviations differ.
+  If the stored copy of the file is missing or changed, the app MUST show the engine's reason and keep the earlier report.
 - **FR-021**: Reports MUST be shown only for a complete, analysed take, never earlier.
 
 **Ear training**
@@ -261,7 +273,7 @@ When ear training is switched on, the app asks the player to rate the take (poor
   The player's own score and recording files are never touched, so the player can open them again next session.
 - The player may read the score from the screen while playing.
   The notation does not move by itself, since automatic page turns would follow the player's position.
-- Recording in the app, listening back to a take, editing scores, converting PDFs and showing a live tuner are out of scope for this feature.
+- Recording in the app, listening back to a take, editing scores, converting PDFs, showing a live tuner and zooming the notation are out of scope for this feature.
 - The feature delivers a native executable built from source.
   Packaging and distribution (Flatpak, desktop entry, icon, app metadata, Flathub) belong to a later feature.
 - The target is the GNOME desktop on Linux (x86_64 and aarch64).

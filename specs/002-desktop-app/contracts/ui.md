@@ -52,7 +52,7 @@ Which one applies is decided in `present::take_status` from the engine values: `
 | `state = receiving` | Waiting for recording | |
 | latest analysis `queued` | Queued | |
 | latest analysis `running` | Analysing — {stage} | progress bar (`fraction`), stage words below |
-| latest analysis `failed` | Analysis failed | the reason, plus **Analyse Again** |
+| latest analysis `failed` | Analysis failed | the reason, plus **Analyse Again**; if an earlier report exists, it stays in view below the reason (FR-020) |
 | `succeeded`, ear training on, no rating | Analysis finished — rate this take to see the report | outcome held back (research R13) |
 | `succeeded`, outcome `analysed` | Analysed | |
 | `succeeded`, outcome `low_confidence` | Low confidence | the reason |
@@ -78,14 +78,23 @@ Excerpt (the full table lives in `present::errors` and the `.pot` file):
 | `TooLong` | “{file}” is longer than the limit of {limit}. |
 | `SourceChanged` | “{file}” changed while it was being copied. If it is still being written, try again when it is finished. |
 | `Interrupted` | Reading “{file}” stopped part-way. Try again. |
-| unknown kind | the engine's message, unchanged |
+| unknown kind (including `SourceNotFinished`, which the app cannot reach) | the engine's message, unchanged |
+
+Analysis endings that come with a reason code (`outcome_reason`, or `error` for a failed analysis):
+
+| Reason | Sentence |
+|---|---|
+| `stored_copy_changed` | The saved copy of this recording is missing or has changed, so it cannot be analysed again. The earlier report is kept. |
+| `source_failed` | Reading this recording stopped part-way: {engine message}. |
+| `decode_error` | “{file}” could not be decoded as audio. |
+| any other code | the engine's message, unchanged |
 
 ## Deviation marks
 
 `present::marks` turns a `TakeReport` (only; research R4, R6) into `hindsight-notation` annotations.
-The renderer draws and places them ([geometry](./notation-renderer.md#annotation-geometry-input-from-002-research-r6)).
+The renderer draws and places them ([004 FR-016 to FR-022](../../004-notation-renderer/spec.md)); the tables name them by their `hindsight_notation::Mark` variants.
 
-| Report data | Annotation | Role |
+| Report data | Mark | Role |
 |---|---|---|
 | `ReportNote` `correct`, `deviation_cents` ≥ 0 | `Above TriangleUp` (▲ sharp) | `Sharp` (warm hue) |
 | `ReportNote` `correct`, `deviation_cents` < 0 | `Above TriangleDown` (▼ flat) | `Flat` (cool hue) |
@@ -93,10 +102,10 @@ The renderer draws and places them ([geometry](./notation-renderer.md#annotation
 | `onset_deviation_ms` ≥ 0 | `Below ChevronRight` (▶ late) | `Late` |
 | `wrong_pitch` | `Head Ring`, no `Above` | `Attention` |
 | `missed` entry | `Head DashedRing` | `Attention` |
-| `extra` entry | `After { note_id: after_note_id }` | `Attention` |
-| `jumps` entry | `Jump` with label “Restart to m. {to}” / “Skip to m. {to}” (translated) | `Ink` |
+| `extra` entry | `After { note_id: after_note_id }` (`None` before the first note) | `Attention` |
+| `jumps` entry | `Jump` from note or measure to note or measure, label “Restart to m. {to}” / “Skip to m. {to}” (translated) | `Ink` |
 
-Size tier from the absolute value (initial cut-offs, to be tuned for SC-008; the renderer owns the scale per tier):
+Size tier from the absolute value (initial cut-offs, to be tuned for SC-008; the renderer owns the scale per tier, 0.4 to 1.0):
 
 | Tier | Cents | ms |
 |---|---|---|
@@ -126,15 +135,22 @@ Size tier from the absolute value (initial cut-offs, to be tuned for SC-008; the
   - counts of correct, wrong-pitch, extra and missed notes;
   - left-out counts with reasons (double stops, grace notes, ornaments, harmonics, rhythm not fitted);
   - the rating, when present.
-- **Analyse Again**: starts a new analysis and shows the new report.
-  A line names both analyses and says “Same result as before” or “Result changed” (comparing `result_digest`).
-  Earlier report ids stay reachable from a “Previous reports” list.
+- **Analyse Again**: starts a new analysis and shows the new report next to the previous one (R21).
+  Each names its versions: “Analysis {analysis_version} · Reference {name} {version} · Decoder {decoder}”.
+  A line says “Same result as before”, or “Result changed: tuning offset {a} → {b} cents, {n} of {m} notes differ”.
+  Earlier reports stay reachable from a “Previous reports” list.
+  If the stored copy of the recording is gone or changed, the take shows the reason and keeps the earlier report in view.
 - **Overview**:
   - groups by pitch, string, position, section and subdivision, each with mean, spread (sd) and n;
   - the findings text with its n;
   - a “Low sample” banner when `low_sample` is set;
   - left-out takes by reason;
   - notes left out of the string and position groups.
+
+## Notation size
+
+The notation has one fixed size: the renderer's default staff size scaled by the system text scale (R20).
+It has no zoom control and no zoom shortcut, and it is laid out again when the text scale changes.
 
 ## Keyboard
 

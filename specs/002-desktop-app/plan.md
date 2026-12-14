@@ -1,6 +1,6 @@
 # Implementation Plan: Desktop App
 
-**Branch**: `002-desktop-app` | **Date**: 2026-12-13 | **Spec**: [spec.md](./spec.md)
+**Branch**: `002-desktop-app` | **Date**: 2026-12-13 (revised 2026-12-14, after 001, 003, 004 and 005 landed) | **Spec**: [spec.md](./spec.md)
 
 **Input**: Feature specification from `specs/002-desktop-app/spec.md`
 
@@ -9,25 +9,29 @@
 A GNOME desktop app (GTK 4 and libadwaita, in Rust) that embeds `hindsight-core` in its own process.
 The player opens a MusicXML score, adds finished recordings as takes, and reads the engine's take and overview reports.
 The score is drawn natively.
-The GTK-free crate `hindsight-notation`, delivered by its own feature, lays out the engine's notation model with SMuFL (Bravura) glyph outlines.
-It also places and draws the deviation marks, from generic annotations the app derives from each report.
+The GTK-free crate `hindsight-notation` ([004](../004-notation-renderer/spec.md)) lays out the engine's notation model with SMuFL (Bravura) glyph outlines, at one fixed staff size.
+It also places and draws the deviation marks, from generic marks the app derives from each report.
 The app's canvas only paints.
 Because the engine parses the score once and the layout works from that parse, every notehead carries the engine's note id, and the marks sit on exactly the notes the engine measured.
 
 The app shows performance data from report objects only.
 The engine enforces the ear-training gate there, so the gate holds by construction.
 
-Two prerequisites come from separate features:
-1. **Engine run, API 1.1.0**: `Engine::notation`, and the missed, extra and jump data on `TakeReport` ([contracts/engine-api-1.1.md](./contracts/engine-api-1.1.md)).
-2. **Renderer feature**: `crates/hindsight-notation` ([contracts/notation-renderer.md](./contracts/notation-renderer.md)), built on (1).
+Both prerequisites have landed, so nothing in this feature waits on another:
+1. **Engine API 2.0.0** ([001 contract](../001-headless-backend/contracts/engine-api.md)): `Engine::notation` and the missed, extra and jump data on `TakeReport` (003), and `attach_source` (005).
+2. **`hindsight-notation`** (004): layout, marks and note positions.
+
+Media enters through the IO module ([005](../005-io-module/spec.md)): the app passes `hindsight_io::FileSource::new(path)` to `Engine::attach_source`.
+The IO module is the only crate that links FFmpeg, so the app links it through `hindsight-io` and names no multimedia library itself.
 
 ## Technical Context
 
 **Language/Version**: Rust 1.100.1 (pinned in `rust-toolchain.toml`), edition 2024.
 
 **Primary Dependencies**:
-- `hindsight-core` (path dependency, API ≥ 1.1.0).
-- `hindsight-notation` (path dependency, from the renderer feature).
+- `hindsight-core` (path dependency, API ≥ 2.0.0).
+- `hindsight-io` (path dependency): the file source, and `decoder_versions()`.
+- `hindsight-notation` (path dependency).
 - `gtk4` with feature `v4_16`, `libadwaita` with feature `v1_6`, and `glib` and `gio` from the same gtk-rs release.
 - `gettext-rs` (system libintl).
 - Test-only: headless `mutter`, `strace`, `flatpak-builder`.
@@ -50,12 +54,14 @@ GTK ≥ 4.16 and libadwaita ≥ 1.6 (GNOME 47+), tested on GNOME 50 and 51.
 
 **Performance Goals**:
 - SC-004: every interaction < 100 ms while analysis runs.
-- Notation layout of a 3,000-note score < 50 ms in release (renderer contract requirement 5).
+- Notation layout of a 3,000-note score < 50 ms (004 SC-003).
 - Scrolling at display refresh rate, with viewport culling and per-system render caching.
 - SC-003 (report within the take's own length) is carried by the engine (001 perf tests).
 
 **Constraints**:
 - One process; no network sockets; no capture devices (FR-001, FR-025).
+  `hindsight-io` carries the capture interface but no backend (005 FR-017), and the app never asks for the capture source.
+- Notation at one fixed staff size, the renderer's default scaled by the system text scale (R20).
 - Works sandboxed with portal file access only (FR-031).
 - Narrowest width 360 px (SC-012).
 - English, with all text through gettext (FR-032).
@@ -72,7 +78,7 @@ None is left as NEEDS CLARIFICATION.
 
 | Principle / Constraint | Status | How the design complies |
 |---|---|---|
-| **I. Silence While Playing** | ✅ | No capture code or capture dependency (dependency audit and strace check, R16). A take enters only as a finished file through `attach_media`. Nothing from a take is shown before it is `complete`, and progress shows stage and fraction only. The notation is static, scrolled by hand, and never follows or highlights anything in time. |
+| **I. Silence While Playing** | ✅ | No capture code or capture dependency (dependency audit and strace check, R16). A take enters only as a finished file, through `attach_source` over a `FileSource`. Nothing from a take is shown before it is `complete`, and progress shows stage and fraction only. The notation is static, scrolled by hand, and never follows or highlights anything in time. |
 | **II. Offline, robust analysis** | ✅ n/a | Analysis is the engine's. The app shows restarts and skips (jumps, the attempt switcher) and keeps every take, including not-analysable ones. Analyse Again re-runs stored takes (FR-020). |
 | **III. Context-aware reference** | ✅ | Every report shows the reference's name and version (FR-017, ui contract). Rhythm figures come from the engine after its tempo fit. |
 | **IV. Actionable, aggregated reports** | ✅ | The Overview shows groups by pitch, string, position, section and subdivision with n and spread, and findings with n. The ear-training gate comes before any figure where enabled (R13), and is enforced by the engine because the app reads reports only (R4). |
@@ -87,6 +93,8 @@ None is left as NEEDS CLARIFICATION.
 **Dependency justification (Principle V)**:
 - `gtk4` and `libadwaita`: required by FR-028 (GNOME HIG), and the only toolkit with native GNOME style, adaptivity and portals.
 - `gettext-rs`: required by FR-032, and the GNOME-standard translation mechanism.
+- `hindsight-io`: a workspace crate, not a third-party dependency.
+  The app needs a source to give the engine, and the engine no longer opens media itself (005 FR-001).
 - `hindsight-notation`: a workspace crate, not a third-party dependency.
   It is a separate crate so it builds and tests without GUI libraries and keeps layout free of GTK and report logic (research R19).
 
@@ -103,8 +111,6 @@ specs/002-desktop-app/
 ├── data-model.md        # Phase 1: app-side entities, derived states, layout data
 ├── quickstart.md        # Phase 1: validation guide
 ├── contracts/
-│   ├── engine-api-1.1.md   # what the separate engine run must deliver first
-│   ├── notation-renderer.md # what the separate renderer feature must deliver
 │   └── ui.md               # screens, words, marks, keyboard, guarantees
 ├── checklists/requirements.md
 └── tasks.md             # Phase 2 (/speckit-tasks, not created here)
@@ -114,9 +120,11 @@ specs/002-desktop-app/
 
 ```text
 crates/
-├── hindsight-core/                 # engine (API 1.1.0 delivered by the separate engine run)
+├── hindsight-core/                 # engine, API 2.0.0
+├── hindsight-audio/                # the audio source API the engine reads through
+├── hindsight-io/                   # file source (FFmpeg) and capture interface
 ├── hindsight-cli/                  # unchanged
-├── hindsight-notation/             # score layout + annotation drawing (delivered by the separate renderer feature)
+├── hindsight-notation/             # score layout and mark drawing
 └── hindsight-app/                  # NEW: binary `hindsight-app`
     ├── Cargo.toml
     ├── src/
@@ -127,7 +135,8 @@ crates/
     │   │   ├── take_status.rs      # TakeStatus + plain words (ui contract table)
     │   │   ├── errors.rs           # ErrorKind → translatable sentence
     │   │   ├── gate.rs             # ear-training visibility
-    │   │   ├── marks.rs            # TakeReport → hindsight-notation annotations (shape, tier, role), occurrences
+    │   │   ├── marks.rs            # TakeReport → hindsight-notation marks (shape, tier, role), occurrences
+│   │   ├── compare.rs          # two TakeReports → what changed (Analyse Again)
     │   │   ├── loss.rs             # quit LossSummary
     │   │   └── format.rs           # cents, ms, qpm, %, n formatting
     │   └── ui/
@@ -135,7 +144,7 @@ crates/
     │       ├── score_list.rs
     │       ├── score_page.rs       # Score / Takes / Overview stack
     │       ├── take_page.rs        # gate, Notation / Summary / Notes
-    │       ├── score_canvas.rs     # paints Layout + annotation overlay with GSK; Role → style colour; selection; a11y announce
+    │       ├── score_canvas.rs     # paints Layout + MarkLayer with GSK; Role → style colour; selection; a11y announce
     │       ├── notes_table.rs      # GtkColumnView, accessible equivalent
     │       ├── overview.rs         # aggregate report
     │       ├── dialogs.rs          # Score Origin, Choose Part, Review Status, Quit?
@@ -151,33 +160,27 @@ tools/
 ├── update-pot.sh
 └── check-silence-and-network.sh
 docs/adr/
-├── 0010-gtk4-libadwaita-gui.md
-├── 0011-native-notation-renderer.md        # written by the renderer feature; incl. the rejected OSMD/WebKitGTK option
-└── 0012-reports-only-and-polling.md        # R4 + R9
+├── 0020-gtk4-libadwaita-gui.md
+└── 0021-reports-only-and-polling.md        # R4 + R9
 ```
 
 **Structure Decision**: One new binary crate, `crates/hindsight-app`, joins the existing workspace (`members = ["crates/*"]`).
 Report and state logic that needs no display (`present`) lives in a GTK-free module of the same crate, so it can be tested without a display.
 It stays a module: it has no consumer but the app.
 Score layout is the exception: it is the separately delivered crate `hindsight-notation` (research R19).
-Neither the engine nor the layout is changed here.
+Neither the engine, the IO module nor the layout is changed here.
 
 ## Phases (for `/speckit-tasks`)
 
-0. **Prerequisites (separate features)**:
-   - The engine run delivers API 1.1.0 per [contracts/engine-api-1.1.md](./contracts/engine-api-1.1.md).
-   - The renderer feature then delivers `hindsight-notation` per [contracts/notation-renderer.md](./contracts/notation-renderer.md).
-
-   App work that does not touch notation or the new report fields (session, dialogs, states, gate, translation scaffolding) may start before either lands.
-1. **Skeleton**: crate, `AdwApplication`, window with split view and breakpoint, gettext set up, dependency audit test, UI test harness.
-2. **US1 (P1)**: import flow and dialogs, score list with status, consistency banner, review status, playing order.
-   Then the canvas over `hindsight-notation` (painting, culling, style following, selection), once the renderer has landed.
-3. **US2 (P1)**: the file chooser for takes, the attach queue, take states in plain words, rejections and retry.
-4. **US3 (P1)**: polling, the take report Summary, marks on the canvas, selection and details, the Notes table, Analyse Again, low confidence and not analysable.
-5. **US5 (P2)**: preferences, the gate, the rating prompt.
+0. **Skeleton**: crate, `AdwApplication`, window with split view and breakpoint, gettext set up, dependency audit test, UI test harness.
+1. **US1 (P1)**: import flow and dialogs, score list with status, consistency banner, review status, playing order.
+   Then the canvas over `hindsight-notation` (painting, culling, style following, selection).
+2. **US2 (P1)**: the file chooser for takes, the attach queue over `FileSource`, take states in plain words, rejections and retry.
+3. **US3 (P1)**: polling, the take report Summary, marks on the canvas, selection and details, the Notes table, Analyse Again with its comparison (R21), low confidence and not analysable.
+4. **US5 (P2)**: preferences, the gate, the rating prompt.
    This comes before US4 so the Overview is built gate-aware.
-6. **US4 (P2)**: Overview.
-7. **Cross-cutting**: the Quit? dialog, style following, the 360 px pass, the keyboard pass, pseudo-locale, the strace check, the sandbox run, the HIG review, ADRs 0010–0012.
+5. **US4 (P2)**: Overview.
+6. **Cross-cutting**: the Quit? dialog, style following, the 360 px pass, the keyboard pass, pseudo-locale, the strace check, the sandbox run, the HIG review, ADRs 0020 and 0021, and the CI setup action (GTK 4 and libadwaita development packages, so `cargo clippy` and `cargo test` can build the app crate).
 
 ## Constitution Check (post-design re-check)
 
