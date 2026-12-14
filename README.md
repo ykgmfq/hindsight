@@ -16,7 +16,8 @@ Everything stays on your machine.
 
 ## Build and test
 
-Prerequisites (on Fedora Atomic, install inside a toolbox or with Homebrew):
+The devcontainer in `.devcontainer` provides all prerequisites.
+Otherwise, on Fedora Atomic, install them inside a toolbox or with Homebrew:
 
 | Need | Why | Install |
 |---|---|---|
