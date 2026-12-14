@@ -1,0 +1,22 @@
+name: Set up the build environment
+description: FFmpeg development libraries (ADR 0003), libclang for ffmpeg-next's build-time bindings, the pinned Rust toolchain and the cargo cache.
+
+runs:
+  using: composite
+  steps:
+    - name: Install system libraries
+      shell: bash
+      run: |
+        # The runner image ships a Microsoft apt source whose signature is intermittently
+        # rejected; nothing here needs it, and a failed `apt-get update` aborts the job.
+        sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* /etc/apt/sources.list.d/*microsoft*
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          pkg-config clang libclang-dev \
+          libavcodec-dev libavformat-dev libavutil-dev libavfilter-dev \
+          libavdevice-dev libswresample-dev libswscale-dev
+        pkg-config --modversion libavformat libavcodec libswresample
+    - name: Install the pinned toolchain (rust-toolchain.toml)
+      shell: bash
+      run: rustup show active-toolchain || rustup toolchain install
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3

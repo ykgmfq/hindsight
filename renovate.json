@@ -1,0 +1,17 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:best-practices", "schedule:weekly"],
+  "lockFileMaintenance": { "enabled": true },
+  "packageRules": [
+    {
+      "description": "Group GitHub Actions bumps (workflows and local composite actions)",
+      "matchManagers": ["github-actions"],
+      "groupName": "github actions"
+    },
+    {
+      "description": "Rust toolchain pin in rust-toolchain.toml",
+      "matchManagers": ["rust-toolchain"],
+      "groupName": "rust toolchain"
+    }
+  ]
+}
