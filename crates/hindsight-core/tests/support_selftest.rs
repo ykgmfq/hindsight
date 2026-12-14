@@ -3,11 +3,15 @@
 //! analysis tests rely on them. It does not touch the analysis code.
 mod support;
 
+use hindsight_audio::{AudioSource, MemorySource};
 use hindsight_core::*;
 use std::collections::BTreeMap;
 use support::performance::{self, Anchor, DoubleStops, PerformanceSpec, Truth, presets, reference};
-use support::synth::{self, Adsr, SynthConfig, TempWav, TempoCurve, Tone, Vibrato};
+use support::synth::{self, Adsr, SynthConfig, TempoCurve, Tone, Vibrato};
 use support::*;
+
+/// Samples per second of the synthesiser's default configuration.
+const SR: f64 = synth::DEFAULT_SAMPLE_RATE as f64;
 
 // ----- helpers -----------------------------------------------------------------------------------
 
@@ -97,22 +101,21 @@ fn synth_is_deterministic_for_a_seed_and_noise_depends_on_it() {
             .iter()
             .all(|s| *s == 0.0)
     );
-    assert_eq!(a.len(), (1.3 * 44_100.0_f64).round() as usize);
+    assert_eq!(a.len(), (1.3 * SR).round() as usize);
 }
 
 #[test]
-fn synth_wav_round_trips_through_hound() {
+fn synth_samples_round_trip_through_a_memory_source() {
     let cfg = SynthConfig::seeded(3);
     let samples = cfg.render(&[Tone::new(0.0, 0.3, 0.0)], 0.4);
-    let wav = TempWav::write("rt", &samples, cfg.sample_rate);
-    let mut reader = hound::WavReader::open(&wav.path).unwrap();
-    assert_eq!(reader.spec().sample_rate, 44_100);
-    assert_eq!(reader.spec().channels, 1);
-    let back: Vec<i16> = reader.samples::<i16>().map(Result::unwrap).collect();
-    assert_eq!(back.len(), samples.len());
-    for (b, s) in back.iter().zip(&samples) {
-        assert!((f32::from(*b) / 32767.0 - s).abs() < 1e-4);
+    assert_eq!(cfg.sample_rate, hindsight_audio::SAMPLE_RATE);
+    let source = MemorySource::from_samples(samples.clone());
+    let mut stream = source.open().unwrap();
+    let mut back = Vec::new();
+    while let Some(chunk) = stream.read().unwrap() {
+        back.extend_from_slice(chunk);
     }
+    assert_eq!(back, samples);
 }
 
 #[test]
@@ -125,7 +128,8 @@ fn tone_frequency_matches_the_requested_cents() {
                 ..SynthConfig::seeded(1)
             };
             let samples = cfg.render(&[Tone::new(0.0, 1.0, cents)], 1.0);
-            let window = &samples[8_000..8_000 + 16_384];
+            // The same 0.37 s stretch as at 44.1 kHz, after the attack and before the release.
+            let window = &samples[4_000..4_000 + 8_192];
             let got = measure_cents(window, cfg.sample_rate, synth::cents_to_hz(cents));
             assert!(
                 (got - cents).abs() < 0.5,
@@ -146,8 +150,8 @@ fn vibrato_is_centred_on_the_requested_pitch() {
     let cents = -1900.0;
     let cfg = SynthConfig::seeded(1);
     let samples = cfg.render(&[Tone::new(0.0, 2.4, cents).with_vibrato(Some(vib))], 2.4);
-    let start = (0.4 * 44_100.0) as usize;
-    let len = (1.6 * 44_100.0) as usize; // 8 cycles
+    let start = (0.4 * SR) as usize;
+    let len = (1.6 * SR) as usize; // 8 cycles
     let got = measure_cents(
         &samples[start..start + len],
         cfg.sample_rate,
@@ -170,9 +174,9 @@ fn envelope_has_attack_sustain_release_and_silence_outside() {
 
     let cfg = SynthConfig::seeded(1);
     let s = cfg.render(&[Tone::new(0.5, 0.5, 0.0)], 1.5);
-    assert_eq!(rms(&s[..(0.49 * 44_100.0) as usize]), 0.0);
-    assert!(rms(&s[(0.6 * 44_100.0) as usize..(0.9 * 44_100.0) as usize]) > 0.1);
-    assert_eq!(rms(&s[(1.01 * 44_100.0) as usize..]), 0.0);
+    assert_eq!(rms(&s[..(0.49 * SR) as usize]), 0.0);
+    assert!(rms(&s[(0.6 * SR) as usize..(0.9 * SR) as usize]) > 0.1);
+    assert_eq!(rms(&s[(1.01 * SR) as usize..]), 0.0);
 }
 
 #[test]
@@ -497,9 +501,10 @@ fn silence_short_takes_and_files() {
     assert!(!short.truth.notes.is_empty());
 
     let perf = presets::clean(1).perform(&score);
-    let wav = perf.to_temp_wav("take");
-    assert!(wav.path.is_absolute() && wav.path.exists());
-    let json = std::fs::read_to_string(wav.dir().join("take.truth.json")).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let truth_path = dir.path().join("take.truth.json");
+    perf.truth.write_json(&truth_path);
+    let json = std::fs::read_to_string(&truth_path).unwrap();
     let back = Truth::from_json(&json);
     // serde_json without `float_roundtrip` may differ in the last digit of a float.
     assert_eq!(back.notes.len(), perf.truth.notes.len());

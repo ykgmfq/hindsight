@@ -3,6 +3,7 @@
 mod support;
 
 use hindsight_core::*;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use support::performance::presets;
 use support::*;
@@ -120,7 +121,7 @@ fn perf_analysis_of_a_five_minute_take_within_five_minutes() {
         "the synthetic take is {:.1} s long",
         performance.duration_s()
     );
-    let wav = performance.to_temp_wav("long_take");
+    let source = performance.to_source("long_take");
     println!(
         "perf: synthesised a {:.1} s take in {:.3} s",
         performance.duration_s(),
@@ -131,9 +132,11 @@ fn perf_analysis_of_a_five_minute_take_within_five_minutes() {
         .create_take(&score.summary.id, Some("perf".into()))
         .expect("create take");
     let attach_start = Instant::now();
-    let take = engine.attach_media(&take.id, &wav.path).expect("attach");
+    let take = engine
+        .attach_source(&take.id, Arc::new(source))
+        .expect("attach");
     println!(
-        "perf: attach_media took {:.3} s",
+        "perf: attach_source took {:.3} s",
         attach_start.elapsed().as_secs_f64()
     );
 

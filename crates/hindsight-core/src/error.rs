@@ -46,6 +46,8 @@ pub enum ErrorKind {
     Interrupted,
     /// The file changed while being copied (still being written?).
     SourceChanged,
+    /// The source is still being captured; it can be attached after it ends.
+    SourceNotFinished,
     /// No successful analysis yet.
     AnalysisNotReady,
     /// Ear training is on: submit a rating first.
@@ -60,7 +62,7 @@ pub enum ErrorKind {
 
 impl ErrorKind {
     /// Every kind, in contract order.
-    pub const ALL: [ErrorKind; 22] = [
+    pub const ALL: [ErrorKind; 23] = [
         ErrorKind::InvalidArgument,
         ErrorKind::NotFound,
         ErrorKind::InvalidPath,
@@ -78,6 +80,7 @@ impl ErrorKind {
         ErrorKind::TooLong,
         ErrorKind::Interrupted,
         ErrorKind::SourceChanged,
+        ErrorKind::SourceNotFinished,
         ErrorKind::AnalysisNotReady,
         ErrorKind::RatingRequired,
         ErrorKind::InvalidRating,
@@ -105,6 +108,7 @@ impl ErrorKind {
             ErrorKind::TooLong => "too_long",
             ErrorKind::Interrupted => "interrupted",
             ErrorKind::SourceChanged => "source_changed",
+            ErrorKind::SourceNotFinished => "source_not_finished",
             ErrorKind::AnalysisNotReady => "analysis_not_ready",
             ErrorKind::RatingRequired => "rating_required",
             ErrorKind::InvalidRating => "invalid_rating",

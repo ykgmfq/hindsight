@@ -7,6 +7,7 @@ use crate::score::model::{
     Unfolded, Warning,
 };
 use crate::score::notation::Notation;
+pub use hindsight_audio::{AudioTrack, SelectionReason};
 use num_rational::Ratio;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt;
@@ -302,17 +303,6 @@ impl Reference {
     }
 }
 
-/// FFmpeg library versions in use.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DecoderVersions {
-    /// libavformat version.
-    pub libavformat: String,
-    /// libavcodec version.
-    pub libavcodec: String,
-    /// libswresample version.
-    pub libswresample: String,
-}
-
 /// Versions of the engine and its parts (`engine.info`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SystemInfo {
@@ -322,8 +312,6 @@ pub struct SystemInfo {
     pub analysis_version: String,
     /// The intonation reference.
     pub reference: Reference,
-    /// FFmpeg library versions.
-    pub decoder: DecoderVersions,
 }
 
 /// Engine settings.
@@ -556,7 +544,7 @@ pub enum TakeState {
     Analysed,
 }
 
-/// Why the last `attach_media` attempt failed.
+/// Why the last `attach_source` attempt failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MediaError {
@@ -589,59 +577,28 @@ impl MediaError {
     }
 }
 
-/// Why an audio stream was chosen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SelectionReason {
-    /// The stream carries the `default` disposition.
-    DefaultDisposition,
-    /// The first audio stream in the file.
-    FirstAudioStream,
-}
-
-/// The audio stream used for analysis.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct AudioTrack {
-    /// Stream index in the container.
-    pub stream_index: usize,
-    /// Codec name.
-    pub codec: String,
-    /// Channel count.
-    pub channels: u32,
-    /// Sample rate in Hz.
-    pub sample_rate: u32,
-    /// Language tag, if any.
-    pub language: Option<String>,
-    /// Stream title, if any.
-    pub title: Option<String>,
-    /// Whether the stream is flagged default.
-    pub is_default: bool,
-    /// Why this stream was chosen.
-    pub selection_reason: SelectionReason,
-}
-
 /// Container facts only. Nothing here is derived from the performance.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MediaInfo {
-    /// The client's path.
+    /// The source's label: the client's path for a file.
     pub source_path: String,
-    /// The engine's read-only copy.
-    pub stored_path: String,
-    /// Size in bytes.
-    pub size_bytes: u64,
-    /// SHA-256 of the file.
-    pub sha256: String,
-    /// FFmpeg container format name.
+    /// The engine's read-only copy, for a source that has one.
+    pub stored_path: Option<String>,
+    /// Size of the stored copy in bytes.
+    pub size_bytes: Option<u64>,
+    /// SHA-256 of the stored copy.
+    pub sha256: Option<String>,
+    /// Container format name (`"memory"` or `"capture"` for the other sources).
     pub container: String,
     /// Container duration.
     #[serde(serialize_with = "round::sec")]
     pub duration_seconds: f64,
-    /// Whether the file has a video stream.
+    /// Whether the source has a video stream.
     pub has_video: bool,
     /// Number of audio streams.
     pub audio_track_count: usize,
-    /// The audio stream used.
-    pub audio_track: AudioTrack,
+    /// The audio stream used, for a source with tracks.
+    pub audio_track: Option<AudioTrack>,
 }
 
 /// Rating values (Principle IV, ear training).

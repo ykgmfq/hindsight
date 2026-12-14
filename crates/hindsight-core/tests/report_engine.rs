@@ -3,14 +3,15 @@
 mod support;
 
 use hindsight_core::*;
+use std::sync::Arc;
 use support::performance::presets;
 use support::*;
 
 /// A take of `scale_g_major` with a finished, successful analysis.
 fn analysed_take(engine: &Engine, score: &Score, seed: u64) -> TakeId {
-    let wav = presets::clean(seed).perform(score).to_temp_wav("take");
+    let source = presets::clean(seed).perform(score).to_source("take");
     let take = engine.create_take(&score.summary.id, None).unwrap();
-    engine.attach_media(&take.id, &wav.path).unwrap();
+    engine.attach_source(&take.id, Arc::new(source)).unwrap();
     let a = engine.start_analysis(&take.id).unwrap();
     let done = wait_for_analysis(engine, &a.id);
     assert_eq!(done.state, AnalysisState::Succeeded);
@@ -25,8 +26,8 @@ fn a_report_needs_a_finished_analysis() {
     let e = engine.take_report(&take.id).unwrap_err();
     assert_eq!(e.kind, ErrorKind::TakeNotComplete);
 
-    let wav = presets::clean(1).perform(&score).to_temp_wav("take");
-    engine.attach_media(&take.id, &wav.path).unwrap();
+    let source = presets::clean(1).perform(&score).to_source("take");
+    engine.attach_source(&take.id, Arc::new(source)).unwrap();
     let e = engine.take_report(&take.id).unwrap_err();
     assert_eq!(e.kind, ErrorKind::AnalysisNotReady);
     assert!(e.detail["state"].is_null());

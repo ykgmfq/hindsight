@@ -9,15 +9,19 @@
 //!
 //! 1. [`Engine::new`] creates an engine, with its own worker thread and private work directory.
 //! 2. [`Engine::import_score`] reads a MusicXML or MXL score (and its OMR sidecar, if any).
-//! 3. [`Engine::create_take`] makes an empty take, and [`Engine::attach_media`] hands over a
-//!    finished recording. Only then is the take `complete`.
+//! 3. [`Engine::create_take`] makes an empty take, and [`Engine::attach_source`] hands over a
+//!    finished [`AudioSource`]. Only then is the take `complete`. The engine knows no file format:
+//!    `hindsight-io` provides the file source, and [`hindsight_audio::MemorySource`] needs no
+//!    file at all.
 //! 4. [`Engine::start_analysis`] queues a job. Poll [`Engine::analysis`] for its state.
 //! 5. [`Engine::take_report`] and [`Engine::aggregate_report`] build reports from the finished
 //!    analyses. [`Engine::report`] returns any earlier report unchanged.
 //!
 //! ```no_run
 //! use hindsight_core::{Engine, EngineConfig, ImportScore, DeclaredProvenance};
+//! use hindsight_audio::MemorySource;
 //! use std::path::PathBuf;
+//! use std::sync::Arc;
 //!
 //! # fn main() -> hindsight_core::Result<()> {
 //! let engine = Engine::new(EngineConfig::default())?;
@@ -30,7 +34,7 @@
 //!     part_id: None,
 //! })?;
 //! let take = engine.create_take(&score.id, None)?;
-//! engine.attach_media(&take.id, "/music/take1.wav".as_ref())?;
+//! engine.attach_source(&take.id, Arc::new(MemorySource::tone(220.0, 3.0)))?;
 //! let analysis = engine.start_analysis(&take.id)?;
 //! // ... poll `engine.analysis(&analysis.id)` until it has succeeded, then:
 //! let report = engine.take_report(&take.id)?;
@@ -48,26 +52,31 @@
 
 pub mod analysis;
 pub mod error;
-pub(crate) mod media;
 pub(crate) mod paths;
 pub mod report;
 pub mod score;
+pub(crate) mod sources;
 pub(crate) mod store;
 pub mod types;
 pub(crate) mod worker;
 
 pub use error::{Error, ErrorKind, Result};
+pub use hindsight_audio::{
+    AudioSource, AudioStream, Limits, SAMPLE_RATE, SEAM, SeamFormat, SourceContext,
+    SourceDescription, SourceError, SourceErrorKind, SourceKind, StoredCopy, StreamInfo,
+};
 pub use score::model::*;
 pub use score::notation::*;
 pub use types::*;
 
-use std::path::{Path, PathBuf};
+use sources::Sources;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use store::{MemoryStore, Store, WorkDir};
 
 /// The version of this API and its JSON types.
-pub const API_VERSION: &str = "1.1.0";
+pub const API_VERSION: &str = "2.0.0";
 
 /// Configuration of an [`Engine`].
 #[derive(Debug, Clone)]
@@ -103,9 +112,9 @@ struct Inner {
     work_path: PathBuf,
     /// Serialises building and storing reports, so a report is built once per set of inputs.
     reports: Mutex<()>,
+    /// The source of every complete take; the worker opens streams from it.
+    sources: Arc<Sources>,
     alive: AtomicBool,
-    #[cfg(feature = "test-hooks")]
-    copy_throttle: Mutex<std::time::Duration>,
 }
 
 impl Inner {
@@ -130,7 +139,7 @@ impl Drop for Inner {
     }
 }
 
-/// Releases a take's `media_in_progress` flag if `attach_media` leaves by an unexpected path
+/// Releases a take's `media_in_progress` flag if `attach_source` leaves by an unexpected path
 /// (a panic), so the take can never be stuck.
 struct MediaClaim<'a> {
     store: &'a dyn Store,
@@ -204,11 +213,15 @@ impl std::fmt::Debug for Engine {
 impl Engine {
     /// Create an engine with its own worker thread and private work directory.
     pub fn new(config: EngineConfig) -> Result<Engine> {
-        media::init();
         let work_dir = WorkDir::create(config.work_dir.as_deref())?;
         let work_path = work_dir.path().to_path_buf();
         let store: Arc<dyn Store> = Arc::new(MemoryStore::new());
-        let worker = analysis::pipeline::spawn_worker(Arc::clone(&store));
+        let sources = Arc::new(Sources::default());
+        let worker = analysis::pipeline::spawn_worker(
+            Arc::clone(&store),
+            Arc::clone(&sources),
+            config.max_media_seconds,
+        );
         let settings = Settings {
             ear_training_enabled: config.ear_training_enabled,
         };
@@ -221,9 +234,8 @@ impl Engine {
                 work_dir: Mutex::new(Some(work_dir)),
                 work_path,
                 reports: Mutex::new(()),
+                sources,
                 alive: AtomicBool::new(true),
-                #[cfg(feature = "test-hooks")]
-                copy_throttle: Mutex::new(std::time::Duration::ZERO),
             }),
         })
     }
@@ -235,13 +247,12 @@ impl Engine {
         self.inner.shutdown();
     }
 
-    /// Versions of the API, the analysis, the reference and the decoder.
+    /// Versions of the API, the analysis and the reference.
     pub fn info(&self) -> SystemInfo {
         SystemInfo {
             api_version: API_VERSION.to_string(),
             analysis_version: analysis::pipeline::ANALYSIS_VERSION.to_string(),
             reference: Reference::melodic_pythagorean_a(),
-            decoder: media::decoder_versions(),
         }
     }
 
@@ -352,7 +363,7 @@ impl Engine {
     }
 
     /// Create a take of a score, in state `receiving`. It holds no media until
-    /// [`attach_media`](Engine::attach_media) succeeds.
+    /// [`attach_source`](Engine::attach_source) succeeds.
     pub fn create_take(&self, score: &ScoreId, label: Option<String>) -> Result<Take> {
         self.guard()?;
         self.inner.store.insert_take(Take {
@@ -370,16 +381,19 @@ impl Engine {
         })
     }
 
-    /// Hand over a finished recording (audio or video; only its audio track is used). **Blocks**
-    /// while the file is copied and probed; no engine-wide lock is held.
+    /// Hand over a finished audio source. **Blocks** while the source prepares itself (for a
+    /// file: copy, hash and probe); no engine-wide lock is held.
     ///
-    /// The take becomes `complete` only when the whole file has been copied, the source's size
-    /// and modification time are unchanged across the copy, and FFmpeg finds an audio stream it
-    /// can decode. Otherwise the copy is deleted, the take stays `receiving` and
-    /// `last_media_error` says why; a later attempt may succeed. While this call runs, other
-    /// threads see the take as `receiving` with `media = None` and every request for data
+    /// The engine gives the source its limits and a path for a stored copy, and calls
+    /// [`AudioSource::prepare`], which reads no audio. The take becomes `complete` only when
+    /// that succeeds and the description is within the duration limit. Otherwise the stored copy
+    /// is deleted, the take stays `receiving` and, for the six media failures,
+    /// `last_media_error` says why; a later attempt may succeed. A source that is still being
+    /// captured is refused with [`ErrorKind::SourceNotFinished`]. The engine keeps the source for
+    /// the take's lifetime, and every analysis opens a stream from it. While this call runs,
+    /// other threads see the take as `receiving` with `media = None` and every request for data
     /// derived from the performance gets [`ErrorKind::TakeNotComplete`] (the silence rule).
-    pub fn attach_media(&self, take: &TakeId, path: &Path) -> Result<Take> {
+    pub fn attach_source(&self, take: &TakeId, source: Arc<dyn AudioSource>) -> Result<Take> {
         self.guard()?;
         // Claim the take. This is the only step that can refuse for the take's own state.
         self.inner.store.update_take(take, &mut |t| {
@@ -394,7 +408,7 @@ impl Engine {
                 return Err(Error::with_detail(
                     ErrorKind::MediaInProgress,
                     format!(
-                        "take {take} is still receiving media from an earlier attach_media call"
+                        "take {take} is still receiving media from an earlier attach_source call"
                     ),
                     serde_json::json!({ "take_id": take.to_string() }),
                 ));
@@ -408,16 +422,19 @@ impl Engine {
             released: false,
         };
 
-        let outcome = self.copy_and_probe(take, path);
+        let outcome = self.prepare_source(take, &*source);
         let result = match outcome {
-            Ok(info) => self.inner.store.update_take(take, &mut |t| {
-                t.media_in_progress = false;
-                t.last_media_error = None;
-                t.state = TakeState::Complete;
-                t.completed_at = Some(Timestamp::now());
-                t.media = Some(info.clone());
-                Ok(())
-            }),
+            Ok((info, exact_samples)) => {
+                self.inner.sources.insert(take, source, exact_samples);
+                self.inner.store.update_take(take, &mut |t| {
+                    t.media_in_progress = false;
+                    t.last_media_error = None;
+                    t.state = TakeState::Complete;
+                    t.completed_at = Some(Timestamp::now());
+                    t.media = Some(info.clone());
+                    Ok(())
+                })
+            }
             Err(e) => {
                 let stored = self.stored_path_of(take);
                 let _ = std::fs::remove_file(&stored);
@@ -441,36 +458,26 @@ impl Engine {
         self.inner.work_path.join(format!("{take}.media"))
     }
 
-    /// Copy the file into the work directory and probe the copy.
-    fn copy_and_probe(&self, take: &TakeId, path: &Path) -> Result<MediaInfo> {
-        let stored = self.stored_path_of(take);
-        #[cfg(feature = "test-hooks")]
-        let pace = media::copy::CopyPace::throttled(
-            *self
-                .inner
-                .copy_throttle
-                .lock()
-                .unwrap_or_else(|p| p.into_inner()),
-        );
-        #[cfg(not(feature = "test-hooks"))]
-        let pace = media::copy::CopyPace::default();
-
-        let copied =
-            media::copy::copy_file(path, &stored, self.inner.config.max_media_bytes, pace)?;
-        // The engine may have been shut down while the copy ran; its work directory is gone then.
+    /// Prepare `source` with the engine's limits and the take's store path, and describe it.
+    fn prepare_source(
+        &self,
+        take: &TakeId,
+        source: &dyn AudioSource,
+    ) -> Result<(MediaInfo, Option<u64>)> {
+        let config = &self.inner.config;
+        let ctx = SourceContext {
+            limits: Limits {
+                max_bytes: config.max_media_bytes,
+                max_seconds: config.max_media_seconds,
+            },
+            store_path: self.stored_path_of(take),
+        };
+        let description = source.prepare(&ctx).map_err(sources::attach_error)?;
+        // The engine may have been shut down while the source prepared; its work directory is
+        // gone then.
         self.guard()?;
-        let probed = media::probe::probe(&stored, path, self.inner.config.max_media_seconds)?;
-        Ok(MediaInfo {
-            source_path: path.display().to_string(),
-            stored_path: copied.path.display().to_string(),
-            size_bytes: copied.size_bytes,
-            sha256: copied.sha256,
-            container: probed.container,
-            duration_seconds: probed.duration_seconds,
-            has_video: probed.has_video,
-            audio_track_count: probed.audio_track_count,
-            audio_track: probed.audio_track,
-        })
+        sources::check_duration(&description, config.max_media_seconds)?;
+        Ok((sources::media_info(&description), description.exact_samples))
     }
 
     /// One take.
@@ -525,6 +532,11 @@ impl Engine {
     pub fn start_analysis(&self, take: &TakeId) -> Result<Analysis> {
         self.guard()?;
         let take = self.require_complete(take)?;
+        let registered = self
+            .inner
+            .sources
+            .get(&take.id)
+            .ok_or_else(|| Error::internal(format!("take {} has no audio source", take.id)))?;
         let (summary, _) = self
             .inner
             .store
@@ -556,7 +568,7 @@ impl Engine {
                     id: reference.id,
                     version: reference.version,
                 },
-                decoder: media::decode::libavcodec_version(),
+                decoder: registered.source.decoder_version(),
             },
             score_review_status: summary.review_status,
             outcome: None,
@@ -781,18 +793,6 @@ impl Engine {
             .ok_or_else(|| Error::not_found("report", id))
     }
 
-    /// Test hook: pause after every 4 KiB of the next media copies, so tests can observe a copy
-    /// in progress. Never part of the contract.
-    #[cfg(feature = "test-hooks")]
-    #[doc(hidden)]
-    pub fn __set_copy_throttle(&self, per_chunk: std::time::Duration) {
-        *self
-            .inner
-            .copy_throttle
-            .lock()
-            .unwrap_or_else(|p| p.into_inner()) = per_chunk;
-    }
-
     /// An analysis, including its result once it has succeeded. Never blocks on the job.
     pub fn analysis(&self, id: &AnalysisId) -> Result<Analysis> {
         self.guard()?;
@@ -851,6 +851,5 @@ mod tests {
         let i = e.info();
         assert_eq!(i.api_version, API_VERSION);
         assert_eq!(i.reference.id, "melodic-pythagorean-a");
-        assert!(i.decoder.libavcodec.contains('.'));
     }
 }

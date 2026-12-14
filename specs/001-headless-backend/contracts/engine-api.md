@@ -1,6 +1,6 @@
 # Contract: `hindsight-core` Engine API and `hindsight` CLI
 
-**Version**: API 1.1.0 (`hindsight_core::API_VERSION`) | **Types**: [hindsight-types.schema.json](./hindsight-types.schema.json) | **Sidecar**: [omr-sidecar.schema.json](./omr-sidecar.schema.json)
+**Version**: API 2.0.0 (`hindsight_core::API_VERSION`) | **Types**: [hindsight-types.schema.json](./hindsight-types.schema.json) | **Sidecar**: [omr-sidecar.schema.json](./omr-sidecar.schema.json)
 
 This is the contract any client relies on (FR-002): the later in-process GUI, a Rust program, or a script using the CLI.
 The Rust signatures below are normative.
@@ -12,13 +12,15 @@ A public-API snapshot test enforces that.
 
 - The crate follows semver.
   Within 1.x, changes are additive only: new methods, new optional fields, new `ErrorKind` variants (the enum is `#[non_exhaustive]`), and new enum values in fields documented as open.
+- 2.0.0 is the one major bump so far: `attach_media` is replaced by `attach_source` and `SystemInfo.decoder` is removed.
+  The full delta is in [engine-api-2.0.md](../../005-io-module/contracts/engine-api-2.0.md).
 - Every top-level document the engine or CLI serialises carries `api_version`.
 - `analysis_version` and the reference `{id, version}` version the *results*, separately from the API (ADR 0007).
 
 ## Construction and lifetime
 
 ```rust
-pub const API_VERSION: &str = "1.1.0";
+pub const API_VERSION: &str = "2.0.0";
 
 pub struct EngineConfig {
     pub ear_training_enabled: bool,  // default false
@@ -46,7 +48,7 @@ impl Engine {
 ## Threading guarantees (FR-022)
 
 - Every method takes `&self` and may be called from any thread at the same time.
-- **Blocking** methods: `import_score` (reads and parses a file) and `attach_media` (copies and probes a file).
+- **Blocking** methods: `import_score` (reads and parses a file) and `attach_source` (the source prepares itself; for a file: copy, hash, probe).
   They hold no engine-wide lock while working.
   A GUI calls them off its UI thread.
 - **Non-blocking** methods: all others.
@@ -70,7 +72,7 @@ Their JSON `reason` is the snake_case name, for example `TakeNotComplete` become
 | `notation(&self, id: &ScoreId)` | `Notation` | `NotFound` | Non-blocking. The cello part as written, for drawing. See below. |
 | `set_review_status(&self, id: &ScoreId, status: ReviewStatus)` | `ScoreSummary` | `NotFound` | FR-005. Earlier reports keep their status. |
 | `create_take(&self, score: &ScoreId, label: Option<String>)` | `Take` (state `receiving`) | `NotFound` | |
-| `attach_media(&self, take: &TakeId, path: &Path)` | `Take` (state `complete`) | `NotFound`, `InvalidPath`, `MediaAlreadyComplete`, `MediaInProgress`, `UndecodableMedia`, `NoAudioTrack`, `TooLarge`, `TooLong`, `Interrupted`, `SourceChanged` | Blocks. See below. |
+| `attach_source(&self, take: &TakeId, source: Arc<dyn AudioSource>)` | `Take` (state `complete`) | `NotFound`, `MediaAlreadyComplete`, `MediaInProgress`, `InvalidPath`, `UndecodableMedia`, `NoAudioTrack`, `TooLarge`, `TooLong`, `Interrupted`, `SourceChanged`, `SourceNotFinished`, `Internal` | Blocks. See below. |
 | `take(&self, id: &TakeId)` | `Take` | `NotFound` | |
 | `takes(&self, score: &ScoreId)` | `Vec<Take>` | `NotFound` | Oldest first. |
 | `set_rating(&self, take: &TakeId, rating: &str)` | `SelfRating` | `NotFound`, `InvalidRating`, `RatingLocked` | Takes `&str` so invalid input gets `InvalidRating`, which names the allowed values. `Rating` also implements `FromStr`. |
@@ -110,15 +112,30 @@ Identifiers (`ScoreId`, `TakeId`, `AnalysisId`, `ReportId`) are newtypes over st
 - A score that fails the time-signature check **is imported**, with `consistency.consistent = false`.
   Analysis against it is refused (FR-006).
 
-### `attach_media` behaviour (FR-009, FR-010)
+### `attach_source` behaviour (FR-009, FR-010)
 
-- The path must name a regular file the caller has **finished writing**.
-  The engine copies it into its work directory, hashing as it goes.
-- The take becomes `complete` only when all three hold: the whole file is copied, the source's size and modification time are unchanged across the copy, and an FFmpeg probe (file protocol only) finds an audio stream it can decode.
-- On any error, the partial or rejected copy is deleted, the take stays `receiving`, and `last_media_error` is set.
+`Arc<dyn AudioSource>` is `hindsight_audio::AudioSource`.
+The engine crate re-exports the trait and the types it needs, so a client can write its own source with `hindsight-core` and `hindsight-audio` alone.
+
+- Blocks while the source prepares itself, with no engine-wide lock held.
+- The engine builds a `SourceContext` from `EngineConfig` (`max_media_bytes`, `max_media_seconds`) and the path `<work dir>/<take id>.media`, and calls `source.prepare`.
+  It reads no audio.
+- The take becomes `complete` only when `prepare` succeeds and the description is within the limits.
+  The engine repeats the duration check for every kind of source.
+- The engine keeps the source for the take's lifetime, and analysis and re-analysis open a stream from it.
+  For a file source, each re-open verifies the stored copy (research [R9](../../005-io-module/research.md)).
+- On any error the engine deletes `<take id>.media`, the take stays `receiving`, and `last_media_error` is set when the error is one of the six media failures.
   A later attempt may succeed.
-- Video files are accepted, and only their audio track is used.
-  The chosen track and why it was chosen are in `media.audio_track`.
+- A source that is still capturing is refused with `SourceNotFinished`.
+- `Take.media` is built from the description ([data-model.md, MediaInfo](../../005-io-module/data-model.md)).
+  For a file source it is as in 1.1.0: the file is a finished regular file, copied with its size and modification time checked, and only the audio track of a video file is used, with the choice recorded in `media.audio_track`.
+
+### Analysis behaviour
+
+- The worker opens the stream, checks its format and every chunk, enforces the duration cap and the exact-length rule (research [R8](../../005-io-module/research.md)), and records the stream's decoder version in `versions.decoder`.
+- Failures end the analysis as in the table in [data-model.md](../../005-io-module/data-model.md).
+- New analysis reason codes: `source_failed` (outcome `not_analysable`, nothing partial kept) and `stored_copy_changed` (state `failed`, earlier results untouched).
+  Existing codes are unchanged, including `decode_error`.
 
 ### `notation` behaviour (FR-027)
 
@@ -150,11 +167,12 @@ Identifiers (`ScoreId`, `TakeId`, `AnalysisId`, `ReportId`) are newtypes over st
 
 ## Guarantees for the silence rule (Principle I, FR-010, SC-007)
 
-- The API takes media only as a finished file.
+- The API takes audio only from a source that has finished (`attach_source`).
   There is no streaming input, no callback, no event and no observer.
 - Until a take is `complete`, these all return `TakeNotComplete`: `start_analysis`, `take_report`, and anything else that could expose pitch, timing, position or correctness.
   `Take.media` is `None` during that time.
 - `Analysis.progress` holds only a stage name and a fraction, and never any performance data.
+- The engine calls `AudioSource::open` only from its worker and only for a `complete` take, and `prepare` is specified to read no audio.
 
 ## Errors
 
@@ -165,8 +183,8 @@ pub struct Error { pub kind: ErrorKind, pub message: String, pub detail: serde_j
 pub enum ErrorKind {
     InvalidArgument, NotFound, InvalidPath, InvalidScore, InvalidSidecar, AmbiguousPart, DuplicateScore,
     ScoreInconsistent, TakeNotComplete, MediaAlreadyComplete, MediaInProgress, UndecodableMedia, NoAudioTrack,
-    TooLarge, TooLong, Interrupted, SourceChanged, AnalysisNotReady, RatingRequired, InvalidRating, RatingLocked,
-    Internal,
+    TooLarge, TooLong, Interrupted, SourceChanged, SourceNotFinished, AnalysisNotReady, RatingRequired,
+    InvalidRating, RatingLocked, Internal,
 }
 ```
 

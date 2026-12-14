@@ -7,7 +7,7 @@
 //! only comes in as a finished file).
 
 use hindsight_core::*;
-use std::path::Path;
+use std::sync::Arc;
 
 /// Pins `Engine::$name` to the type `$ty` and returns the name with the stringified type.
 macro_rules! pin {
@@ -31,7 +31,7 @@ fn pinned() -> Vec<(&'static str, &'static str)> {
         pin!(notation: fn(&Engine, &ScoreId) -> Result<Notation>),
         pin!(set_review_status: fn(&Engine, &ScoreId, ReviewStatus) -> Result<ScoreSummary>),
         pin!(create_take: fn(&Engine, &ScoreId, Option<String>) -> Result<Take>),
-        pin!(attach_media: fn(&Engine, &TakeId, &Path) -> Result<Take>),
+        pin!(attach_source: fn(&Engine, &TakeId, Arc<dyn AudioSource>) -> Result<Take>),
         pin!(take: fn(&Engine, &TakeId) -> Result<Take>),
         pin!(takes: fn(&Engine, &ScoreId) -> Result<Vec<Take>>),
         pin!(set_rating: fn(&Engine, &TakeId, &str) -> Result<SelfRating>),

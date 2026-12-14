@@ -4,14 +4,16 @@
 mod support;
 
 use hindsight_core::*;
+use std::sync::Arc;
 use support::performance::{Performance, presets};
 use support::*;
 
 /// Hand a performance to the engine as a complete take and analyse it against `score`.
 fn analyse(engine: &Engine, score: &ScoreId, perf: &Performance, name: &str) -> (TakeId, Analysis) {
-    let wav = perf.to_temp_wav(name);
     let take = engine.create_take(score, Some(name.into())).unwrap();
-    engine.attach_media(&take.id, &wav.path).unwrap();
+    engine
+        .attach_source(&take.id, Arc::new(perf.to_source(name)))
+        .unwrap();
     let queued = engine.start_analysis(&take.id).unwrap();
     assert_eq!(queued.state, AnalysisState::Queued);
     let done = wait_for_analysis(engine, &queued.id);
@@ -32,7 +34,10 @@ fn clean_take_is_matched_and_measured_within_tolerance() {
     assert_eq!(a.progress.fraction, 1.0);
     assert_eq!(a.score_review_status, ReviewStatus::Unreviewed);
     assert_eq!(a.versions.reference.id, "melodic-pythagorean-a");
-    assert!(a.versions.decoder.contains('.'));
+    assert_eq!(
+        a.versions.decoder, "none",
+        "the memory source reports no decoder"
+    );
     assert_eq!(
         a.versions.analysis_version,
         hindsight_core::analysis::pipeline::ANALYSIS_VERSION
@@ -155,9 +160,10 @@ fn an_inconsistent_score_is_refused() {
     let full = engine.score(&score.id, Include::ALL).unwrap();
     let perf = presets::perfect(1).perform(&import_full(&engine, "scale_g_major.musicxml"));
     drop(full);
-    let wav = perf.to_temp_wav("bad");
     let take = engine.create_take(&score.id, None).unwrap();
-    engine.attach_media(&take.id, &wav.path).unwrap();
+    engine
+        .attach_source(&take.id, Arc::new(perf.to_source("bad")))
+        .unwrap();
     let err = engine.start_analysis(&take.id).unwrap_err();
     assert_eq!(err.kind, ErrorKind::ScoreInconsistent);
     assert!(engine.analyses(&take.id).unwrap().is_empty());

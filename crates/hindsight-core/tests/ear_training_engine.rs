@@ -4,14 +4,15 @@
 mod support;
 
 use hindsight_core::*;
+use std::sync::Arc;
 use support::performance::presets;
 use support::*;
 
 /// A take of `score` with a clean synthetic performance, analysed successfully.
 fn analysed_take(engine: &Engine, score: &Score, seed: u64) -> TakeId {
-    let wav = presets::clean(seed).perform(score).to_temp_wav("take");
+    let source = presets::clean(seed).perform(score).to_source("take");
     let take = engine.create_take(&score.summary.id, None).unwrap();
-    engine.attach_media(&take.id, &wav.path).unwrap();
+    engine.attach_source(&take.id, Arc::new(source)).unwrap();
     let a = engine.start_analysis(&take.id).unwrap();
     assert_eq!(
         wait_for_analysis(engine, &a.id).state,

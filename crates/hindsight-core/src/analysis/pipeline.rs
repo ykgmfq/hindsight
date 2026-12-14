@@ -4,17 +4,17 @@
 //! `run` reports progress and checks for cancellation at stage boundaries only.
 
 use super::{align, confidence, digest, onset, pyin, refine, segment, tuning};
-use crate::error::{Error, ErrorKind, Result};
-use crate::media::decode;
+use crate::error::Error;
 use crate::report::{intonation, rhythm};
 use crate::score::model::ScoreStructure;
+use crate::sources::{self, Ending, ReadPlan, Sources};
 use crate::store::Store;
 use crate::types::{
     Analysis, AnalysisId, AnalysisResult, AnalysisState, Outcome, Reason, Stage, TakeState,
     Timestamp,
 };
 use crate::worker::{JobCtl, JobFn, ProgressSink, Worker};
-use std::path::Path;
+use hindsight_audio::{AudioSource, SAMPLE_RATE};
 use std::sync::Arc;
 
 /// Version of the analysis algorithms and every constant and threshold they use (ADR 0007).
@@ -46,19 +46,39 @@ impl Control for JobCtl {
 
 /// What the pipeline analyses.
 pub(crate) struct Inputs<'a> {
-    /// The engine's copy of the take's media.
-    pub media_path: &'a Path,
-    /// The audio stream chosen at attach time.
-    pub stream_index: usize,
-    /// Probed duration, for progress and pre-allocation only.
+    /// The take's audio source; the pipeline opens one stream from it.
+    pub source: Arc<dyn AudioSource>,
+    /// The description's duration, for progress and pre-allocation only.
     pub duration_hint: f64,
+    /// The exact length the source promised, if it did.
+    pub exact_samples: Option<u64>,
+    /// The longest accepted audio, in seconds.
+    pub max_seconds: u32,
     /// The score the take is analysed against.
     pub score: &'a ScoreStructure,
+}
+
+/// An analysis that failed itself, as opposed to one whose take cannot be analysed.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Failure {
+    pub code: String,
+    pub message: String,
+}
+
+impl From<Error> for Failure {
+    fn from(e: Error) -> Failure {
+        Failure {
+            code: e.kind.reason().to_string(),
+            message: e.message,
+        }
+    }
 }
 
 /// The finished analysis, before it is stored.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Verdict {
+    /// The decoder version label reported by the stream that was read, if one was opened.
+    pub decoder: Option<String>,
     pub outcome: Outcome,
     pub reason: Option<Reason>,
     pub result: Option<AnalysisResult>,
@@ -70,6 +90,7 @@ impl Verdict {
     fn new(outcome: Outcome, reason: Option<Reason>, result: Option<AnalysisResult>) -> Verdict {
         let digest = digest::result_digest(outcome, result.as_ref());
         Verdict {
+            decoder: None,
             outcome,
             reason,
             result,
@@ -109,34 +130,59 @@ fn enter(ctl: &dyn Control, stage: Stage) -> bool {
     true
 }
 
-/// Run the pipeline. `Ok(None)` means the job was cancelled at a stage boundary. An `Err` is an
-/// internal failure (the analysis becomes `failed`); problems with the take itself are
-/// `not_analysable` verdicts instead.
-pub(crate) fn run(inputs: &Inputs, ctl: &dyn Control) -> Result<Option<Verdict>> {
+/// Run the pipeline. `Ok(None)` means the job was cancelled at a stage boundary. An `Err` is a
+/// failure of the analysis itself (it becomes `failed`); problems with the take or its source are
+/// `not_analysable` verdicts instead (data-model.md `SourceError`).
+pub(crate) fn run(inputs: &Inputs, ctl: &dyn Control) -> Result<Option<Verdict>, Failure> {
     if !enter(ctl, Stage::Decoding) {
         return Ok(None);
     }
     let span = stage_start(Stage::Pitch) - stage_start(Stage::Decoding);
-    let decoded = match decode::decode(
-        inputs.media_path,
-        inputs.stream_index,
-        inputs.duration_hint,
-        &mut |f| ctl.progress(Stage::Decoding, f.clamp(0.0, 1.0) * span),
-    ) {
-        Ok(d) => d,
-        Err(e) if e.kind == ErrorKind::UndecodableMedia => {
-            return Ok(Some(Verdict::not_analysable("decode_error", e.message)));
-        }
-        Err(e) => return Err(e),
+    let plan = ReadPlan {
+        max_seconds: inputs.max_seconds,
+        duration_hint: inputs.duration_hint,
+        exact_samples: inputs.exact_samples,
     };
-    let duration = decoded.duration_seconds();
+    let read = inputs.source.open().and_then(|mut stream| {
+        let decoder = stream.info().decoder.clone();
+        sources::read_samples(&mut *stream, &plan, &mut |f| {
+            ctl.progress(Stage::Decoding, f.clamp(0.0, 1.0) * span);
+        })
+        .map(|samples| (samples, decoder))
+    });
+    let (samples, decoder) = match read {
+        Ok(read) => read,
+        Err(e) => {
+            return match sources::ending(e.kind) {
+                Ending::NotAnalysable(code) => Ok(Some(Verdict::not_analysable(code, e.message))),
+                Ending::Failed(code) => Err(Failure {
+                    code: code.to_string(),
+                    message: e.message,
+                }),
+            };
+        }
+    };
+    let mut verdict = analyse(inputs, ctl, samples)?;
+    if let Some(v) = verdict.as_mut() {
+        v.decoder = Some(decoder);
+    }
+    Ok(verdict)
+}
+
+/// Run the stages on the samples of a stream.
+fn analyse(
+    inputs: &Inputs,
+    ctl: &dyn Control,
+    samples: Vec<f32>,
+) -> Result<Option<Verdict>, Failure> {
+    let duration = samples.len() as f64 / f64::from(SAMPLE_RATE);
     if duration < MIN_SECONDS {
         return Ok(Some(Verdict::not_analysable(
             "too_short",
             format!("the recording is {duration:.1} s long; at least {MIN_SECONDS:.0} s is needed"),
         )));
     }
-    let peak = decoded.samples.iter().fold(0.0f32, |m, s| m.max(s.abs()));
+    let peak = samples.iter().fold(0.0f32, |m, s| m.max(s.abs()));
     if peak < SILENCE_PEAK {
         return Ok(Some(Verdict::not_analysable(
             "silent",
@@ -147,15 +193,15 @@ pub(crate) fn run(inputs: &Inputs, ctl: &dyn Control) -> Result<Option<Verdict>>
     if !enter(ctl, Stage::Pitch) {
         return Ok(None);
     }
-    let track = pyin::track(&decoded.samples);
+    let track = pyin::track(&samples);
     let f0 = refine::refine(&track);
     drop(track);
 
     if !enter(ctl, Stage::Onsets) {
         return Ok(None);
     }
-    let env = onset::analyse(&decoded.samples);
-    drop(decoded);
+    let env = onset::analyse(&samples);
+    drop(samples);
     let notes = segment::segment(&f0, &env);
     if notes.len() < MIN_NOTES {
         return Ok(Some(Verdict::not_analysable(
@@ -172,7 +218,7 @@ pub(crate) fn run(inputs: &Inputs, ctl: &dyn Control) -> Result<Option<Verdict>>
     }
     let events = align::events_from_score(inputs.score);
     if events.is_empty() {
-        return Err(Error::internal("the score has no events to align to"));
+        return Err(Error::internal("the score has no events to align to").into());
     }
     let tuned = tuning::estimate(&f0, &notes, &events);
 
@@ -221,7 +267,7 @@ fn fail(store: &dyn Store, id: &AnalysisId, code: &str, message: String) {
 }
 
 /// Load the inputs of a job and run the pipeline on them; store the outcome.
-fn execute(store: &dyn Store, id: &AnalysisId, ctl: &JobCtl) {
+fn execute(store: &dyn Store, sources: &Sources, max_seconds: u32, id: &AnalysisId, ctl: &JobCtl) {
     let Some(analysis) = store.update_analysis(id, &mut |a| {
         a.state = AnalysisState::Running;
         a.started_at = Some(Timestamp::now());
@@ -237,10 +283,14 @@ fn execute(store: &dyn Store, id: &AnalysisId, ctl: &JobCtl) {
     let Some((_, structure)) = store.score(&analysis.score_id) else {
         return fail(store, id, "internal", "the score is gone".into());
     };
+    let Some(registered) = sources.get(&analysis.take_id) else {
+        return fail(store, id, "internal", "the take has no audio source".into());
+    };
     let inputs = Inputs {
-        media_path: Path::new(&media.stored_path),
-        stream_index: media.audio_track.stream_index,
+        source: registered.source,
         duration_hint: media.duration_seconds,
+        exact_samples: registered.exact_samples,
+        max_seconds,
         score: &structure,
     };
 
@@ -250,6 +300,9 @@ fn execute(store: &dyn Store, id: &AnalysisId, ctl: &JobCtl) {
         Ok(Ok(Some(v))) => {
             store.update_analysis(id, &mut |a| {
                 a.state = AnalysisState::Succeeded;
+                if let Some(decoder) = &v.decoder {
+                    a.versions.decoder.clone_from(decoder);
+                }
                 a.outcome = Some(v.outcome);
                 a.outcome_reason = v.reason.clone();
                 a.result = v.result.clone();
@@ -267,7 +320,7 @@ fn execute(store: &dyn Store, id: &AnalysisId, ctl: &JobCtl) {
             });
         }
         Ok(Ok(None)) => fail(store, id, "cancelled", "the engine shut down".into()),
-        Ok(Err(e)) => fail(store, id, e.kind.reason(), e.message),
+        Ok(Err(e)) => fail(store, id, &e.code, e.message),
         Err(_) => fail(
             store,
             id,
@@ -278,18 +331,23 @@ fn execute(store: &dyn Store, id: &AnalysisId, ctl: &JobCtl) {
 }
 
 /// Start the engine's analysis worker with the pipeline as its job.
-pub(crate) fn spawn_worker(store: Arc<dyn Store>) -> Worker {
+pub(crate) fn spawn_worker(
+    store: Arc<dyn Store>,
+    sources: Arc<Sources>,
+    max_seconds: u32,
+) -> Worker {
     let sink_store = Arc::clone(&store);
     let sink: ProgressSink = Arc::new(move |id, progress| {
         sink_store.update_analysis(id, &mut |a: &mut Analysis| a.progress = progress);
     });
-    let run: JobFn = Arc::new(move |id, ctl| execute(&*store, id, ctl));
+    let run: JobFn = Arc::new(move |id, ctl| execute(&*store, &sources, max_seconds, id, ctl));
     Worker::spawn(run, sink)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use hindsight_audio::{MemorySource, SourceError};
     use std::sync::Mutex;
 
     /// A control that records the stages it is told about and cancels once `cancel_at` was reached.
@@ -324,29 +382,64 @@ mod tests {
         crate::score::import(&req).expect("import").structure
     }
 
+    /// Inputs for `source`, with the limits of a default engine.
+    fn inputs<'a>(source: Arc<dyn AudioSource>, score: &'a ScoreStructure) -> Inputs<'a> {
+        Inputs {
+            source,
+            duration_hint: 1.0,
+            exact_samples: None,
+            max_seconds: 1800,
+            score,
+        }
+    }
+
     #[test]
-    fn a_missing_media_file_is_a_decode_error_not_a_failure() {
+    fn a_stored_copy_that_changed_fails_the_analysis_with_its_own_code() {
         let score = scale();
         let rec = Recorder {
             stages: Mutex::new(Vec::new()),
             cancel_at: None,
         };
-        let v = run(
-            &Inputs {
-                media_path: Path::new("/nonexistent/take.media"),
-                stream_index: 0,
-                duration_hint: 1.0,
-                score: &score,
-            },
-            &rec,
-        )
-        .unwrap()
-        .unwrap();
+        let source = MemorySource::refusing(SourceError::stored_copy_changed(
+            "the stored copy of the take no longer matches its checksum",
+        ));
+        let failure = run(&inputs(Arc::new(source), &score), &rec).unwrap_err();
+        assert_eq!(failure.code, "stored_copy_changed");
+        assert!(failure.message.contains("checksum"));
+        assert_eq!(*rec.stages.lock().unwrap(), vec![Stage::Decoding]);
+    }
+
+    #[test]
+    fn an_undecodable_stream_is_a_decode_error_not_a_failure() {
+        let score = scale();
+        let rec = Recorder {
+            stages: Mutex::new(Vec::new()),
+            cancel_at: None,
+        };
+        let source = MemorySource::refusing(SourceError::undecodable_media("cannot be decoded"));
+        let v = run(&inputs(Arc::new(source), &score), &rec)
+            .unwrap()
+            .unwrap();
         assert_eq!(v.outcome, Outcome::NotAnalysable);
         assert_eq!(v.reason.unwrap().code, "decode_error");
         assert!(v.result.is_none());
         assert_eq!(v.digest.len(), 64);
-        assert_eq!(*rec.stages.lock().unwrap(), vec![Stage::Decoding]);
+    }
+
+    #[test]
+    fn a_failing_stream_is_not_analysable_with_nothing_kept() {
+        let score = scale();
+        let rec = Recorder {
+            stages: Mutex::new(Vec::new()),
+            cancel_at: None,
+        };
+        let source = MemorySource::tone(220.0, 2.0).then_fail_at(1_000, "the disk went away");
+        let v = run(&inputs(Arc::new(source), &score), &rec)
+            .unwrap()
+            .unwrap();
+        assert_eq!(v.outcome, Outcome::NotAnalysable);
+        assert_eq!(v.reason.unwrap().code, "source_failed");
+        assert!(v.result.is_none());
     }
 
     #[test]
@@ -357,12 +450,7 @@ mod tests {
             cancel_at: Some(Stage::Decoding),
         };
         let v = run(
-            &Inputs {
-                media_path: Path::new("/nonexistent/take.media"),
-                stream_index: 0,
-                duration_hint: 1.0,
-                score: &score,
-            },
+            &inputs(Arc::new(MemorySource::tone(220.0, 2.0)), &score),
             &rec,
         )
         .unwrap();

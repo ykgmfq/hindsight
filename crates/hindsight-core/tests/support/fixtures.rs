@@ -18,11 +18,6 @@ pub fn score_fixture(name: &str) -> PathBuf {
     fixtures_dir().join("scores").join(name)
 }
 
-/// A file under `tests/fixtures/media`.
-pub fn media_fixture(name: &str) -> PathBuf {
-    fixtures_dir().join("media").join(name)
-}
-
 /// A file under `tests/fixtures/truth`.
 pub fn truth_fixture(name: &str) -> PathBuf {
     fixtures_dir().join("truth").join(name)

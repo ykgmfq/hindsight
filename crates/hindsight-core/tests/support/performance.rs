@@ -27,7 +27,8 @@
 //!   `spec.seed`, always drawn in the same order, so changing one parameter never reshuffles the
 //!   others.
 
-use super::synth::{self, Ramp, SynthConfig, TempWav, TempoCurve, Tone, Vibrato};
+use super::synth::{self, Ramp, SynthConfig, TempoCurve, Tone, Vibrato};
+use hindsight_audio::MemorySource;
 use hindsight_core::{ExcludedReason, JumpKind, NoteKind, Score, ScoreNote};
 use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
@@ -533,14 +534,16 @@ impl Performance {
         self.samples.len() as f64 / f64::from(self.sample_rate)
     }
 
-    /// Write `<name>.wav` and `<name>.truth.json` into a new temp directory. Keep the returned
-    /// [`TempWav`] alive until the engine has copied the file (`attach_media` returns); `wav.path`
-    /// is the absolute path to hand over.
-    pub fn to_temp_wav(&self, name: &str) -> TempWav {
-        let wav = TempWav::write(name, &self.samples, self.sample_rate);
-        self.truth
-            .write_json(&wav.dir().join(format!("{name}.truth.json")));
-        wav
+    /// The samples as an in-memory source, for `Engine::attach_source`.
+    /// `name` labels the take in failure messages. The performance must already be at the seam
+    /// rate, because a source never resamples.
+    pub fn to_source(&self, name: &str) -> MemorySource {
+        assert_eq!(
+            self.sample_rate,
+            hindsight_audio::SAMPLE_RATE,
+            "performance {name} is not at the seam rate"
+        );
+        MemorySource::from_samples(self.samples.clone())
     }
 
     /// A take with nothing in it: `duration_s` seconds of silence, or of noise at `noise_rms`

@@ -12,16 +12,17 @@
 //! G2 is -2600 (the analysis result's `tuning_offset_cents` and `measured_cents` use the same
 //! scale).
 //!
-//! WAV files are written through `hound` as 16-bit mono PCM into a temp directory ([`TempWav`]).
-//! Nothing generated is ever committed (`*.wav` is ignored).
+//! The default sample rate is the engine's seam rate, so a synthesised performance goes to the
+//! engine as a `MemorySource` with no file and no resampling. The fixture generator writes raw
+//! little-endian `f32` ([`write_f32le`]) for `ffmpeg` to encode.
 
 use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 use std::f64::consts::{PI, TAU};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-/// Sample rate used unless a spec says otherwise; the engine resamples it.
-pub const DEFAULT_SAMPLE_RATE: u32 = 44_100;
+/// Sample rate used unless a spec says otherwise: the seam rate of `hindsight-audio`.
+pub const DEFAULT_SAMPLE_RATE: u32 = hindsight_audio::SAMPLE_RATE;
 
 /// A4 in hertz.
 pub const A4_HZ: f64 = 440.0;
@@ -359,47 +360,8 @@ impl TempoCurve {
     }
 }
 
-/// Write mono 16-bit PCM WAV through `hound`.
-pub fn write_wav(path: &Path, samples: &[f32], sample_rate: u32) {
-    let spec = hound::WavSpec {
-        channels: 1,
-        sample_rate,
-        bits_per_sample: 16,
-        sample_format: hound::SampleFormat::Int,
-    };
-    let mut w = hound::WavWriter::create(path, spec).expect("create wav");
-    for s in samples {
-        w.write_sample((s.clamp(-1.0, 1.0) * 32767.0).round() as i16)
-            .expect("write sample");
-    }
-    w.finalize().expect("finalise wav");
-}
-
-/// A WAV file in its own temp directory; the directory is deleted when this value is dropped, so
-/// keep it alive until the engine has copied the file (`attach_media` copies it).
-#[derive(Debug)]
-pub struct TempWav {
-    dir: tempfile::TempDir,
-    /// Absolute path of the WAV file.
-    pub path: PathBuf,
-}
-
-impl TempWav {
-    /// Write `samples` to `<new temp dir>/<name>.wav`.
-    pub fn write(name: &str, samples: &[f32], sample_rate: u32) -> TempWav {
-        let dir = tempfile::tempdir().expect("temp dir");
-        let path = dir.path().join(format!("{name}.wav"));
-        write_wav(&path, samples, sample_rate);
-        TempWav { dir, path }
-    }
-    /// The temp directory (to write the truth JSON next to the WAV).
-    pub fn dir(&self) -> &Path {
-        self.dir.path()
-    }
-}
-
-impl AsRef<Path> for TempWav {
-    fn as_ref(&self) -> &Path {
-        &self.path
-    }
+/// Write `samples` as raw little-endian `f32`, the input format of `make_fixtures.sh`.
+pub fn write_f32le(path: &Path, samples: &[f32]) {
+    let bytes: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
+    std::fs::write(path, bytes).expect("write f32le");
 }
