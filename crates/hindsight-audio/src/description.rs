@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-/// Bounds that a source must respect (FR-009).
+/// Bounds that a source must respect.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
     /// The largest input in bytes.
@@ -45,7 +45,7 @@ pub struct StoredCopy {
     pub sha256: String,
 }
 
-/// Facts about a source, read without decoding audio (Principle I).
+/// Facts about a source, read without decoding audio.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SourceDescription {
     /// The kind of source.
@@ -56,7 +56,7 @@ pub struct SourceDescription {
     pub container: String,
     /// Announced or estimated duration.
     pub duration_seconds: f64,
-    /// The exact sample count at the seam, when the source knows it (research R8).
+    /// The exact sample count at the seam, when the source knows it.
     pub exact_samples: Option<u64>,
     /// Whether the input has a video stream.
     pub has_video: bool,

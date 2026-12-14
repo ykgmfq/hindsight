@@ -1,10 +1,12 @@
-//! US2: taking a finished media file, error kinds, the
-//! private read-only copy and the guarantee that the user's file is never touched (FR-008).
+//! Taking a finished media file through `FileSource`: error kinds, the private read-only copy and
+//! the guarantee that the user's file is never touched.
 mod support;
 
 use hindsight_core::*;
+use hindsight_io::FileSource;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use support::*;
 
@@ -96,7 +98,7 @@ fn unknown_ids_give_not_found() {
     expect_err(engine.take(&ghost_take), ErrorKind::NotFound);
     expect_err(engine.takes(&ghost_score), ErrorKind::NotFound);
     expect_err(
-        engine.attach_media(&ghost_take, &media_fixture("tone.flac")),
+        engine.attach_file(&ghost_take, &media_fixture("tone.flac")),
         ErrorKind::NotFound,
     );
     // The real take is unaffected.
@@ -118,7 +120,7 @@ fn scenario_2_1_audio_files_are_stored_intact() {
         let before = (sha256_file(&source), mtime(&source));
         let take = engine.create_take(&score.id, Some(name.into())).unwrap();
         let done = engine
-            .attach_media(&take.id, &source)
+            .attach_file(&take.id, &source)
             .unwrap_or_else(|e| panic!("{name}: {e}"));
 
         assert_eq!(done.state, TakeState::Complete, "{name}");
@@ -131,10 +133,14 @@ fn scenario_2_1_audio_files_are_stored_intact() {
         assert_eq!(media.source_path, source.display().to_string());
         assert_eq!(
             media.size_bytes,
-            std::fs::metadata(&source).unwrap().len(),
+            Some(std::fs::metadata(&source).unwrap().len()),
             "{name}"
         );
-        assert_eq!(media.sha256, before.0, "{name}: sha256 of the source");
+        assert_eq!(
+            media.sha256.as_deref(),
+            Some(before.0.as_str()),
+            "{name}: sha256 of the source"
+        );
         assert!(
             media.container.contains(container),
             "{name}: container {}",
@@ -146,12 +152,13 @@ fn scenario_2_1_audio_files_are_stored_intact() {
             media.duration_seconds
         );
         assert!(!media.has_video && media.audio_track_count == 1, "{name}");
-        assert_eq!(media.audio_track.stream_index, 0);
-        assert!(media.audio_track.sample_rate > 0 && media.audio_track.channels >= 1);
+        let track = media.audio_track.as_ref().expect("a file has a track");
+        assert_eq!(track.stream_index, 0);
+        assert!(track.sample_rate > 0 && track.channels >= 1);
 
         // The stored copy is byte-identical, read-only (0400), in a private directory (0700)
         // inside the engine's work directory, and not the user's file.
-        let stored = Path::new(&media.stored_path);
+        let stored = Path::new(media.stored_path.as_deref().expect("a file is stored"));
         assert_ne!(stored, source);
         assert!(
             stored.starts_with(parent.path()),
@@ -174,7 +181,7 @@ fn scenario_2_1_audio_files_are_stored_intact() {
             & 0o777;
         assert_eq!(dir_mode, 0o700, "{name}");
 
-        // FR-008: the source is untouched.
+        // The source is untouched.
         assert_eq!(
             (sha256_file(&source), mtime(&source)),
             before,
@@ -189,37 +196,36 @@ fn scenario_2_1_audio_files_are_stored_intact() {
 fn scenario_2_2_video_files_use_their_audio_track_only() {
     let (engine, _score, take) = engine_with_take();
     let done = engine
-        .attach_media(&take.id, &media_fixture("video_audio.mp4"))
+        .attach_file(&take.id, &media_fixture("video_audio.mp4"))
         .unwrap();
     assert_eq!(done.state, TakeState::Complete);
     let media = done.media.unwrap();
     assert!(media.has_video);
     assert_eq!(media.audio_track_count, 1);
+    let track = media.audio_track.unwrap();
     // The video stream is stream 0; the audio stream is named by its container index.
-    assert_eq!(media.audio_track.stream_index, 1);
-    assert_eq!(media.audio_track.codec, "aac");
-    assert_eq!(media.audio_track.channels, 1);
-    assert_eq!(media.audio_track.sample_rate, 44100);
+    assert_eq!(track.stream_index, 1);
+    assert_eq!(track.codec, "aac");
+    assert_eq!(track.channels, 1);
+    assert_eq!(track.sample_rate, 44100);
 }
 
 #[test]
 fn scenario_2_3_the_default_flagged_track_is_chosen() {
     let (engine, _score, take) = engine_with_take();
     let done = engine
-        .attach_media(&take.id, &media_fixture("two_audio_tracks.mkv"))
+        .attach_file(&take.id, &media_fixture("two_audio_tracks.mkv"))
         .unwrap();
     let media = done.media.unwrap();
     assert_eq!(media.audio_track_count, 2);
     assert!(!media.has_video);
+    let track = media.audio_track.unwrap();
     // Stream 0 is 220 Hz and not default; stream 1 is 330 Hz and flagged default.
-    assert_eq!(media.audio_track.stream_index, 1);
-    assert!(media.audio_track.is_default);
-    assert_eq!(
-        media.audio_track.selection_reason,
-        SelectionReason::DefaultDisposition
-    );
-    assert_eq!(media.audio_track.title.as_deref(), Some("second"));
-    assert_eq!(media.audio_track.codec, "flac");
+    assert_eq!(track.stream_index, 1);
+    assert!(track.is_default);
+    assert_eq!(track.selection_reason, SelectionReason::DefaultDisposition);
+    assert_eq!(track.title.as_deref(), Some("second"));
+    assert_eq!(track.codec, "flac");
 }
 
 #[test]
@@ -227,16 +233,14 @@ fn a_single_stream_without_default_flag_is_the_first_audio_stream() {
     // `ffmpeg` flags nothing as default in a bare FLAC file, so the first audio stream is used.
     let (engine, _score, take) = engine_with_take();
     let media = engine
-        .attach_media(&take.id, &media_fixture("tone.flac"))
+        .attach_file(&take.id, &media_fixture("tone.flac"))
         .unwrap()
         .media
         .unwrap();
-    assert_eq!(media.audio_track.stream_index, 0);
-    if !media.audio_track.is_default {
-        assert_eq!(
-            media.audio_track.selection_reason,
-            SelectionReason::FirstAudioStream
-        );
+    let track = media.audio_track.unwrap();
+    assert_eq!(track.stream_index, 0);
+    if !track.is_default {
+        assert_eq!(track.selection_reason, SelectionReason::FirstAudioStream);
     }
 }
 
@@ -250,7 +254,7 @@ fn scenario_2_4_rejected_files_leave_the_take_receiving() {
     // Video only: no_audio_track, naming the file.
     let video_only = media_fixture("video_only.mp4");
     let e = expect_err(
-        engine.attach_media(&take.id, &video_only),
+        engine.attach_file(&take.id, &video_only),
         ErrorKind::NoAudioTrack,
     );
     assert!(
@@ -273,7 +277,7 @@ fn scenario_2_4_rejected_files_leave_the_take_receiving() {
     // Corrupt (truncated) and not-media files: undecodable_media.
     for name in ["corrupt.m4a", "not_audio.flac"] {
         let e = expect_err(
-            engine.attach_media(&take.id, &media_fixture(name)),
+            engine.attach_file(&take.id, &media_fixture(name)),
             ErrorKind::UndecodableMedia,
         );
         assert!(e.message.contains(name), "{}", e.message);
@@ -293,7 +297,7 @@ fn scenario_2_4_rejected_files_leave_the_take_receiving() {
 
     // A later attempt succeeds and clears the error.
     let done = engine
-        .attach_media(&take.id, &media_fixture("tone.flac"))
+        .attach_file(&take.id, &media_fixture("tone.flac"))
         .unwrap();
     assert_eq!(done.state, TakeState::Complete);
     assert!(done.last_media_error.is_none());
@@ -309,7 +313,7 @@ fn bad_paths_give_invalid_path_and_leave_the_take_alone() {
         ("missing", dir.path().join("nope.flac")),
         ("directory", dir.path().to_path_buf()),
     ] {
-        let e = expect_err(engine.attach_media(&take.id, &path), ErrorKind::InvalidPath);
+        let e = expect_err(engine.attach_file(&take.id, &path), ErrorKind::InvalidPath);
         assert!(!e.message.is_empty(), "{what}");
     }
     let t = engine.take(&take.id).unwrap();
@@ -325,7 +329,7 @@ fn bad_paths_give_invalid_path_and_leave_the_take_alone() {
     // Still usable.
     assert_eq!(
         engine
-            .attach_media(&take.id, &media_fixture("tone.flac"))
+            .attach_file(&take.id, &media_fixture("tone.flac"))
             .unwrap()
             .state,
         TakeState::Complete
@@ -336,10 +340,10 @@ fn bad_paths_give_invalid_path_and_leave_the_take_alone() {
 fn a_complete_take_refuses_a_second_attach() {
     let (engine, _score, take) = engine_with_take();
     let done = engine
-        .attach_media(&take.id, &media_fixture("tone.flac"))
+        .attach_file(&take.id, &media_fixture("tone.flac"))
         .unwrap();
     let e = expect_err(
-        engine.attach_media(&take.id, &media_fixture("tone.mp3")),
+        engine.attach_file(&take.id, &media_fixture("tone.mp3")),
         ErrorKind::MediaAlreadyComplete,
     );
     assert!(e.message.contains(&take.id.to_string()), "{}", e.message);
@@ -353,20 +357,22 @@ fn a_complete_take_refuses_a_second_attach() {
 #[test]
 fn a_second_attach_while_copying_gives_media_in_progress() {
     let (engine, _score, take) = engine_with_take();
-    engine.__set_copy_throttle(Duration::from_millis(40));
     let worker = {
         let (engine, id) = (engine.clone(), take.id.clone());
-        std::thread::spawn(move || engine.attach_media(&id, &media_fixture("tone.flac")))
+        std::thread::spawn(move || {
+            let slow = FileSource::throttled(media_fixture("tone.flac"), Duration::from_millis(40));
+            engine.attach_source(&id, Arc::new(slow))
+        })
     };
     wait_in_progress(&engine, &take.id);
     let e = expect_err(
-        engine.attach_media(&take.id, &media_fixture("tone.mp3")),
+        engine.attach_file(&take.id, &media_fixture("tone.mp3")),
         ErrorKind::MediaInProgress,
     );
     assert!(e.message.contains(&take.id.to_string()), "{}", e.message);
     let done = worker.join().unwrap().unwrap();
     assert_eq!(done.state, TakeState::Complete);
-    assert_eq!(done.media.unwrap().audio_track.codec, "flac");
+    assert_eq!(done.media.unwrap().audio_track.unwrap().codec, "flac");
 }
 
 #[test]
@@ -376,7 +382,7 @@ fn too_large_files_are_refused_before_copying() {
     let score = import_hand(&engine, "scale_g_major.musicxml");
     let take = engine.create_take(&score.id, None).unwrap();
     let e = expect_err(
-        engine.attach_media(&take.id, &media_fixture("tone.flac")),
+        engine.attach_file(&take.id, &media_fixture("tone.flac")),
         ErrorKind::TooLarge,
     );
     assert!(
@@ -399,7 +405,7 @@ fn too_long_files_are_refused_after_the_probe() {
     let score = import_hand(&engine, "scale_g_major.musicxml");
     let take = engine.create_take(&score.id, None).unwrap();
     let e = expect_err(
-        engine.attach_media(&take.id, &media_fixture("tone.flac")),
+        engine.attach_file(&take.id, &media_fixture("tone.flac")),
         ErrorKind::TooLong,
     );
     assert!(e.message.contains("tone.flac"), "{}", e.message);
@@ -425,10 +431,12 @@ fn scenario_2_6_a_source_that_grows_during_the_copy_is_refused() {
     let score = import_hand(&engine, "scale_g_major.musicxml");
     let take = engine.create_take(&score.id, None).unwrap();
 
-    engine.__set_copy_throttle(Duration::from_millis(40));
     let worker = {
         let (engine, id, source) = (engine.clone(), take.id.clone(), source.clone());
-        std::thread::spawn(move || engine.attach_media(&id, &source))
+        std::thread::spawn(move || {
+            let slow = FileSource::throttled(source, Duration::from_millis(40));
+            engine.attach_source(&id, Arc::new(slow))
+        })
     };
     wait_in_progress(&engine, &take.id);
     // The recorder is still writing: append to the file in the middle of the copy.
@@ -452,8 +460,7 @@ fn scenario_2_6_a_source_that_grows_during_the_copy_is_refused() {
     );
 
     // Once the file has stopped changing, a retry succeeds and clears the error.
-    engine.__set_copy_throttle(Duration::ZERO);
-    let done = engine.attach_media(&take.id, &source).unwrap();
+    let done = engine.attach_file(&take.id, &source).unwrap();
     assert_eq!(done.state, TakeState::Complete);
     assert!(done.last_media_error.is_none());
 }
@@ -468,7 +475,7 @@ fn a_read_only_source_directory_is_fine_and_the_source_is_untouched() {
     let before = (sha256_file(&source), mtime(&source));
 
     let (engine, _score, take) = engine_with_take();
-    let result = engine.attach_media(&take.id, &source);
+    let result = engine.attach_file(&take.id, &source);
 
     std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
     assert_eq!(result.unwrap().state, TakeState::Complete);
@@ -487,11 +494,11 @@ fn the_work_directory_is_removed_on_shutdown() {
     let score = import_hand(&engine, "scale_g_major.musicxml");
     let take = engine.create_take(&score.id, None).unwrap();
     let media = engine
-        .attach_media(&take.id, &media_fixture("tone.flac"))
+        .attach_file(&take.id, &media_fixture("tone.flac"))
         .unwrap()
         .media
         .unwrap();
-    let stored = PathBuf::from(&media.stored_path);
+    let stored = PathBuf::from(media.stored_path.expect("a file is stored"));
     assert!(stored.is_file());
     let work = stored.parent().unwrap().to_path_buf();
     assert_ne!(work, parent.path());
@@ -512,7 +519,7 @@ fn the_work_directory_is_removed_on_shutdown() {
     );
     assert_eq!(
         engine
-            .attach_media(&take.id, &media_fixture("tone.flac"))
+            .attach_file(&take.id, &media_fixture("tone.flac"))
             .unwrap_err()
             .kind,
         ErrorKind::Internal
@@ -528,7 +535,7 @@ fn takes_are_listed_oldest_first_per_score() {
     let t2 = engine.create_take(&b.id, None).unwrap();
     let t3 = engine.create_take(&a.id, Some("three".into())).unwrap();
     engine
-        .attach_media(&t3.id, &media_fixture("tone.flac"))
+        .attach_file(&t3.id, &media_fixture("tone.flac"))
         .unwrap();
 
     let of_a = engine.takes(&a.id).unwrap();

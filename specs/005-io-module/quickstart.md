@@ -17,7 +17,7 @@ Contracts: [audio-source-api.md](./contracts/audio-source-api.md), [capture-inte
 uv run python tools/record_split_baseline.py   # writes the golden and the perf baseline
 ```
 
-Writes `crates/hindsight-io/tests/fixtures/golden/pre_split.json` (take records, rejection reasons, `MediaInfo`, analysis digests and `Versions` for every media fixture) and `specs/005-io-module/perf-baseline.md` (research R6, R14).
+Writes `crates/hindsight-io/tests/fixtures/golden/pre_split.json` (take records, rejection reasons, `MediaInfo`, analysis digests and `Versions` for every media fixture) and `specs/005-io-module/perf-baseline.md`.
 Commit both before any code moves.
 
 ## 1. The player-visible behaviour is unchanged (US1, SC-001, SC-007, SC-008)
@@ -67,7 +67,7 @@ Expected: the engine's dependency closure has no multimedia crate; `hindsight-cl
 ## 5. Performance (SC-006)
 
 ```sh
-cargo test -p hindsight-io --release --test perf -- --nocapture   # compare with specs/005-io-module/perf-baseline.md
+cargo test -p hindsight-io --release --test perf -- --ignored --nocapture   # compare with specs/005-io-module/perf-baseline.md
 ```
 
 Expected: attach and analysis time within +10% of the baseline, and peak memory not above it.

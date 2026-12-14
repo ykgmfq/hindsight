@@ -132,7 +132,7 @@ fn enter(ctl: &dyn Control, stage: Stage) -> bool {
 
 /// Run the pipeline. `Ok(None)` means the job was cancelled at a stage boundary. An `Err` is a
 /// failure of the analysis itself (it becomes `failed`); problems with the take or its source are
-/// `not_analysable` verdicts instead (data-model.md `SourceError`).
+/// `not_analysable` verdicts instead, except for the kinds that `sources::ending` maps to `failed`.
 pub(crate) fn run(inputs: &Inputs, ctl: &dyn Control) -> Result<Option<Verdict>, Failure> {
     if !enter(ctl, Stage::Decoding) {
         return Ok(None);

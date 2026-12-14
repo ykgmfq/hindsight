@@ -202,7 +202,7 @@ Then ask for the real capture source on a build that has no backend and confirm 
 - The IO module is a separate unit of the same single process, called directly through the library API, as the constitution requires (single full-stack process, in-process communication).
   There is no separate server, device daemon or inter-process channel.
 - A new IO unit and the dependency boundary justify themselves under Principle V because they remove the multimedia dependency from the engine and make the seam testable.
-  The plan records this.
+  ADR 0015 records this.
 - Take-media limits (size, duration), the decoder-version record and the checksum behave as specified in 001-headless-backend, and its living spec remains the contract for them.
 - The engine's add-take operation changes from a file path to an audio source (clarified, see Clarifications).
   The command-line tool keeps its command-line behaviour, and the GUI (002-desktop-app) keeps its user-visible behaviour, but both now create the file source and pass it to the engine.

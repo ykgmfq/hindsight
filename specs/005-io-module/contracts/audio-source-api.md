@@ -94,7 +94,7 @@ pub struct SourceDescription {
 }
 pub struct StoredCopy { pub path: PathBuf, pub size_bytes: u64, pub sha256: String }
 
-// Moved from hindsight-core, serde shape unchanged:
+// Re-exported by the engine; serde shape as in the types schema:
 pub struct AudioTrack { /* stream_index, codec, channels, sample_rate, language, title, is_default, selection_reason */ }
 pub enum SelectionReason { DefaultDisposition, FirstAudioStream }
 ```
@@ -111,7 +111,26 @@ pub enum SourceErrorKind {
 pub struct SourceError { pub kind: SourceErrorKind, pub message: String, pub detail: Option<serde_json::Value> }
 ```
 
-The mapping to engine errors and analysis results is in [data-model.md](../data-model.md).
+The engine maps each kind to an error when attaching and to an analysis ending when a stream fails:
+
+| Kind | Raised by | Engine `ErrorKind` at attach | Ending of an analysis |
+|---|---|---|---|
+| `InvalidPath` | file `prepare` | `invalid_path` | `not_analysable`, `source_failed` |
+| `TooLarge` | file `prepare` | `too_large` | `not_analysable`, `source_failed` |
+| `TooLong` | file `prepare`, engine guard | `too_long` | `not_analysable`, `too_long` |
+| `SourceChanged` | file `prepare` | `source_changed` | `not_analysable`, `source_failed` |
+| `Interrupted` | file `prepare` | `interrupted` | `not_analysable`, `source_failed` |
+| `UndecodableMedia` | file `prepare`, `open`, `read` | `undecodable_media` | `not_analysable`, `decode_error` |
+| `NoAudioTrack` | file `prepare` | `no_audio_track` | `not_analysable`, `source_failed` |
+| `StreamFailed` | any `read` | `interrupted` | `not_analysable`, `source_failed` |
+| `StreamEndedEarly` | engine length check, sources | `internal` | `not_analysable`, `source_failed` |
+| `FormatMismatch` | `verify_stream`, engine chunk check | `internal` | `not_analysable`, `source_failed` |
+| `StoredCopyChanged` | file `open` | `internal` | `failed`, `stored_copy_changed` |
+| `StillCapturing` | capture `prepare`, `open` | `source_not_finished` | `failed`, `internal` |
+| `Unavailable` | `CaptureSource::native()` | `internal` | `failed`, `internal` |
+| `Internal` | any | `internal` | `failed`, `internal` |
+
+The engine never opens a stream before the take is `complete`, so the analysis endings of the attach-only kinds are a fallback.
 
 ## In-memory source
 
@@ -138,4 +157,4 @@ pub struct DecoderVersions { pub libavformat: String, pub libavcodec: String, pu
 pub fn decoder_versions() -> DecoderVersions;
 ```
 
-With feature `test-hooks`: `FileSource::throttled(path, delay)`, the replacement of the engine's old copy throttle, used by the moved concurrency tests.
+With feature `test-hooks`: `FileSource::throttled(path, delay)` slows the copy so that concurrency tests can observe it mid-copy.

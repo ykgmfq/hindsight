@@ -1,7 +1,7 @@
 # Contract: capture interface (`hindsight-io::capture`)
 
 An interface and a lifecycle only.
-**No backend is delivered, and no audio input device is opened by any code in this feature** (FR-017).
+**No backend is delivered, and no audio input device is opened by any code of the crate** (FR-017).
 Device choice, recording controls, permission prompts and the stored-copy format belong to the later capture feature.
 
 ## Traits
@@ -20,6 +20,8 @@ pub struct CaptureRequest { pub device: DeviceChoice }
 pub trait CaptureSession: Send {
     fn native_format(&self) -> NativeFormat;                      // sample rate, channels
     /// Appends interleaved f32 samples. `Ok(false)` after `stop`.
+    /// Must return in bounded time, possibly with an empty block,
+    /// because the recorder thread notices a request to stop only between reads.
     fn read_block(&mut self, out: &mut Vec<f32>) -> Result<bool, SourceError>;
     fn stop(&mut self) -> Result<(), SourceError>;
 }
@@ -54,7 +56,7 @@ Rules:
 
 ```rust
 // capture/platform.rs
-pub(crate) fn native_backend() -> Option<Box<dyn CaptureBackend>> { None }   // every target_os, in this feature
+pub(crate) fn native_backend() -> Option<Box<dyn CaptureBackend>> { None }   // no target has a backend
 ```
 
 A later feature adds one module per platform (`#[cfg(target_os = "linux")]` and so on) and returns it here.
@@ -68,4 +70,4 @@ File sources are unaffected.
 2. During `Capturing`, `prepare` and `open` fail, and `Engine::attach_source` returns `source_not_finished`.
 3. The stream passes `verify_stream` after conversion.
 4. A backend that fails mid-capture leaves `Failed`, and the take is never `complete`.
-5. `CaptureSource::native()` returns `Unavailable`, and the dependency audit (research R12) shows no audio-device crate and no `libavdevice` (SC-005).
+5. `CaptureSource::native()` returns `Unavailable`, and the dependency audit shows no audio-device crate and no `libavdevice` (SC-005).

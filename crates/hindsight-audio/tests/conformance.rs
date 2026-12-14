@@ -1,5 +1,5 @@
-//! The checks an author of a source runs on it (FR-004, FR-010), applied to `MemorySource`
-//! and to deliberately broken streams.
+//! The checks an author of a source runs on it, applied to `MemorySource` and to deliberately
+//! broken streams.
 
 use hindsight_audio::*;
 
@@ -11,6 +11,7 @@ struct Scripted {
 }
 
 impl Scripted {
+    /// A seam-format stream that announces `announced` samples and serves `chunks` as given.
     fn seam(announced: Option<u64>, chunks: Vec<Vec<f32>>) -> Scripted {
         Scripted {
             info: StreamInfo {
@@ -35,6 +36,7 @@ impl AudioStream for Scripted {
     }
 }
 
+/// A context whose limits never apply and whose store path is never written.
 fn ctx() -> SourceContext {
     SourceContext {
         limits: Limits {
@@ -45,6 +47,7 @@ fn ctx() -> SourceContext {
     }
 }
 
+/// Every sample of `stream`, concatenated.
 fn drain(stream: &mut dyn AudioStream) -> Vec<f32> {
     let mut all = Vec::new();
     while let Some(c) = stream.read().unwrap() {

@@ -19,9 +19,11 @@ pub fn score_fixture(name: &str) -> PathBuf {
     core_fixtures().join("scores").join(name)
 }
 
-/// The path of a media fixture.
+/// The path of a media fixture, which lives with the file source.
 pub fn media_fixture(name: &str) -> PathBuf {
-    core_fixtures().join("media").join(name)
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../hindsight-io/tests/fixtures/media")
+        .join(name)
 }
 
 /// The single JSON document on stdout; panics when stdout is anything else.

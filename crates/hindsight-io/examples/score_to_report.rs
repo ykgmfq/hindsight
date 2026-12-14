@@ -1,6 +1,5 @@
-//! From a score and recordings to reports, through the public API only, the way a GUI would
-//! (SC-001): import, create a take, attach its finished recording as a file source, analyse,
-//! report.
+//! From a score and recordings to reports, through the public API only, the way a GUI would:
+//! import, create a take, attach its finished recording as a file source, analyse, report.
 //!
 //! ```sh
 //! cargo run -p hindsight-io --example score_to_report -- SCORE.musicxml TAKE.m4a [TAKE2.webm]

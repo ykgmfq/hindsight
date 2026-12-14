@@ -1,232 +1,192 @@
-//! Decoding a stored take to mono f32 samples at 22 050 Hz (ADR 0003/0004/0007).
+//! Decoding a stored take as a pull stream of seam samples.
 //!
-//! Downmix and resampling run through swresample with its default settings, so the same bytes
-//! give the same samples on the same FFmpeg build.
+//! The samples depend on the order of the FFmpeg calls (`send_packet`, `receive_frame`,
+//! conversion, then end of stream, drain and flush), not on how they are cut into chunks.
 
-use crate::error::{Error, ErrorKind, Result};
-use ffmpeg_next::format::{self, Sample};
-use ffmpeg_next::software::resampling;
-use ffmpeg_next::{ChannelLayout, Dictionary, codec, frame, media::Type};
+use super::ffmpeg::libavcodec_version;
+use crate::convert::Converter;
+use ffmpeg_next::format;
+use ffmpeg_next::{ChannelLayout, Dictionary, Packet, codec, decoder, frame, media::Type};
+use hindsight_audio::{AudioStream, SEAM, SourceError, SourceErrorKind, StreamInfo};
 use serde_json::json;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-/// The sample rate every analysis stage works at.
-pub(crate) const SAMPLE_RATE: u32 = 22_050;
-
-/// Extra output capacity per decoded frame, for samples the resampler held back earlier.
-const OUTPUT_SLACK: usize = 8192;
-
-/// Decoded audio.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Decoded {
-    /// Mono samples at [`SAMPLE_RATE`].
-    pub samples: Vec<f32>,
-}
-
-impl Decoded {
-    /// Length in seconds.
-    pub fn duration_seconds(&self) -> f64 {
-        self.samples.len() as f64 / f64::from(SAMPLE_RATE)
-    }
-}
-
-/// The libavcodec version recorded in `Analysis.versions.decoder`.
-pub(crate) fn libavcodec_version() -> String {
-    super::decoder_versions().libavcodec
-}
+/// The result type of decoding.
+type Result<T> = std::result::Result<T, SourceError>;
 
 /// An `undecodable_media` error that names the file.
-fn decode_error(path: &Path, why: impl std::fmt::Display) -> Error {
-    Error::with_detail(
-        ErrorKind::UndecodableMedia,
+fn decode_error(path: &Path, why: impl std::fmt::Display) -> SourceError {
+    SourceError::with_detail(
+        SourceErrorKind::UndecodableMedia,
         format!("{} could not be decoded: {why}", path.display()),
         json!({ "path": path.display().to_string() }),
     )
 }
 
-/// The resampler for one input definition: mono, packed f32, [`SAMPLE_RATE`].
-struct Converter {
-    ctx: resampling::Context,
-    in_rate: u32,
+/// The decoded audio of one stream of the stored copy, in chunks.
+pub(crate) struct FileStream {
+    info: StreamInfo,
+    /// The stored copy, for messages.
+    path: PathBuf,
+    input: format::context::Input,
+    stream_index: usize,
+    decoder: decoder::Audio,
+    converter: Option<Converter>,
+    /// The chunk handed out by the last `read`, and the working buffer of the next one.
+    chunk: Vec<f32>,
+    done: bool,
 }
 
-impl Converter {
-    /// Create the resampler for the format of `frame`.
-    fn new(frame: &frame::Audio) -> std::result::Result<Converter, ffmpeg_next::Error> {
-        let mut layout = frame.channel_layout();
-        if layout.is_empty() {
-            layout = ChannelLayout::default(i32::from(frame.channels()));
-        }
-        let ctx = resampling::Context::get(
-            frame.format(),
-            layout,
-            frame.rate(),
-            Sample::F32(format::sample::Type::Packed),
-            ChannelLayout::MONO,
-            SAMPLE_RATE,
-        )?;
-        Ok(Converter {
-            ctx,
-            in_rate: frame.rate(),
+impl FileStream {
+    /// Open the audio stream `stream_index` of the stored file at `path`.
+    ///
+    /// # Errors
+    ///
+    /// `UndecodableMedia` when the file or the stream cannot be opened for decoding.
+    pub(crate) fn open(path: &Path, stream_index: usize) -> Result<FileStream> {
+        super::ffmpeg::init();
+        let mut options = Dictionary::new();
+        options.set("protocol_whitelist", "file");
+        let input =
+            format::input_with_dictionary(&path, options).map_err(|e| decode_error(path, e))?;
+        let params = input
+            .stream(stream_index)
+            .filter(|s| s.parameters().medium() == Type::Audio)
+            .ok_or_else(|| decode_error(path, "the audio stream chosen at attach time is gone"))?
+            .parameters();
+        let decoder = codec::context::Context::from_parameters(params)
+            .and_then(|c| c.decoder().audio())
+            .map_err(|e| decode_error(path, e))?;
+        Ok(FileStream {
+            info: StreamInfo {
+                format: SEAM,
+                decoder: libavcodec_version(),
+                announced_samples: None,
+            },
+            path: path.to_path_buf(),
+            input,
+            stream_index,
+            decoder,
+            converter: None,
+            chunk: Vec::new(),
+            done: false,
         })
     }
 
-    /// True when `frame` has the format this resampler was made for.
-    fn matches(&self, frame: &frame::Audio) -> bool {
-        let d = self.ctx.input();
-        d.format == frame.format() && d.rate == frame.rate() && self.in_rate == frame.rate()
-    }
-
-    /// Convert one frame and append the samples.
-    fn push(
-        &mut self,
-        frame: &frame::Audio,
-        out: &mut Vec<f32>,
-    ) -> std::result::Result<(), ffmpeg_next::Error> {
-        let capacity = (frame.samples() as u64 * u64::from(SAMPLE_RATE) / u64::from(self.in_rate))
-            as usize
-            + OUTPUT_SLACK;
-        let mut converted = frame::Audio::new(
-            Sample::F32(format::sample::Type::Packed),
-            capacity,
-            ChannelLayout::MONO,
-        );
-        self.ctx.run(frame, &mut converted)?;
-        append(&converted, out);
-        Ok(())
-    }
-
-    /// Drain what the resampler still holds.
-    fn finish(&mut self, out: &mut Vec<f32>) -> std::result::Result<(), ffmpeg_next::Error> {
+    /// The next packet of the chosen stream; other streams are dropped unread.
+    ///
+    /// A damaged packet is skipped and any other error ends the input, as `Input::packets` does.
+    fn next_packet(&mut self) -> Option<Packet> {
         loop {
-            let mut converted = frame::Audio::new(
-                Sample::F32(format::sample::Type::Packed),
-                OUTPUT_SLACK,
-                ChannelLayout::MONO,
-            );
-            self.ctx.flush(&mut converted)?;
-            if converted.samples() == 0 {
-                return Ok(());
+            let mut packet = Packet::empty();
+            match packet.read(&mut self.input) {
+                Ok(()) if packet.stream() == self.stream_index => return Some(packet),
+                Ok(()) | Err(ffmpeg_next::Error::InvalidData) => {}
+                Err(_) => return None,
             }
-            append(&converted, out);
         }
     }
-}
 
-/// Append the samples of a converted frame to `out`.
-fn append(converted: &frame::Audio, out: &mut Vec<f32>) {
-    if converted.samples() > 0 {
-        out.extend_from_slice(&converted.plane::<f32>(0)[..converted.samples()]);
-    }
-}
-
-/// Decode the audio stream `stream_index` of the stored file at `path`.
-///
-/// `duration_hint` (the probed duration in seconds) only serves progress and pre-allocation.
-/// `progress` receives a fraction in `[0, 1]`. Errors map to the `decode_error`
-/// reason of the pipeline (`UndecodableMedia` here).
-pub(crate) fn decode(
-    path: &Path,
-    stream_index: usize,
-    duration_hint: f64,
-    progress: &mut dyn FnMut(f64),
-) -> Result<Decoded> {
-    super::init();
-    let mut options = Dictionary::new();
-    options.set("protocol_whitelist", "file");
-    let mut input =
-        format::input_with_dictionary(&path, options).map_err(|e| decode_error(path, e))?;
-
-    let (time_base, params) = {
-        let stream = input
-            .stream(stream_index)
-            .filter(|s| s.parameters().medium() == Type::Audio)
-            .ok_or_else(|| decode_error(path, "the audio stream chosen at attach time is gone"))?;
-        (stream.time_base(), stream.parameters())
-    };
-    let mut decoder = codec::context::Context::from_parameters(params)
-        .and_then(|c| c.decoder().audio())
-        .map_err(|e| decode_error(path, e))?;
-
-    let hint = if duration_hint.is_finite() && duration_hint > 0.0 {
-        duration_hint
-    } else {
-        0.0
-    };
-    let mut samples: Vec<f32> = Vec::with_capacity((hint * f64::from(SAMPLE_RATE)) as usize + 1024);
-    let mut converter: Option<Converter> = None;
-    let mut last_report = -1.0_f64;
-    let tb = f64::from(time_base.numerator()) / f64::from(time_base.denominator().max(1));
-
-    let drain = |decoder: &mut ffmpeg_next::decoder::Audio,
-                 converter: &mut Option<Converter>,
-                 samples: &mut Vec<f32>|
-     -> Result<()> {
+    /// Convert every frame the decoder has ready and append the samples to the chunk.
+    fn drain(&mut self) -> Result<()> {
         let mut decoded = frame::Audio::empty();
-        while decoder.receive_frame(&mut decoded).is_ok() {
+        while self.decoder.receive_frame(&mut decoded).is_ok() {
             // Raw PCM (WAV) frames carry no channel layout; the resampler rejects them as
             // "input changed" unless they are given the default layout of their channel count.
             if decoded.channel_layout().is_empty() {
                 decoded.set_channel_layout(ChannelLayout::default(i32::from(decoded.channels())));
             }
-            if converter.as_ref().is_none_or(|c| !c.matches(&decoded)) {
-                if let Some(old) = converter.as_mut() {
-                    old.finish(samples).map_err(|e| decode_error(path, e))?;
+            if self.converter.as_ref().is_none_or(|c| !c.matches(&decoded)) {
+                if let Some(old) = self.converter.as_mut() {
+                    old.finish(&mut self.chunk)
+                        .map_err(|e| decode_error(&self.path, e))?;
                 }
-                *converter = Some(Converter::new(&decoded).map_err(|e| decode_error(path, e))?);
+                self.converter =
+                    Some(Converter::new(&decoded).map_err(|e| decode_error(&self.path, e))?);
             }
-            if let Some(c) = converter.as_mut() {
-                c.push(&decoded, samples)
-                    .map_err(|e| decode_error(path, e))?;
+            if let Some(c) = self.converter.as_mut() {
+                c.push(&decoded, &mut self.chunk)
+                    .map_err(|e| decode_error(&self.path, e))?;
             }
         }
         Ok(())
-    };
+    }
 
-    for (stream, packet) in input.packets() {
-        if stream.index() != stream_index {
-            continue; // video and other streams are dropped unread
-        }
-        if decoder.send_packet(&packet).is_err() {
-            // A damaged packet is skipped; the decoder carries on with the next one.
-            continue;
-        }
-        drain(&mut decoder, &mut converter, &mut samples)?;
-        if hint > 0.0
-            && let Some(pts) = packet.pts()
-        {
-            let f = (pts as f64 * tb / hint).clamp(0.0, 1.0);
-            if f - last_report >= 0.02 {
-                last_report = f;
-                progress(f);
+    /// Run packets until the chunk holds samples or the input has ended.
+    fn fill(&mut self) -> Result<()> {
+        while self.chunk.is_empty() && !self.done {
+            match self.next_packet() {
+                // A damaged packet is skipped; the decoder carries on with the next one.
+                Some(packet) if self.decoder.send_packet(&packet).is_err() => {}
+                Some(_) => self.drain()?,
+                None => {
+                    let _ = self.decoder.send_eof();
+                    self.drain()?;
+                    if let Some(c) = self.converter.as_mut() {
+                        c.finish(&mut self.chunk)
+                            .map_err(|e| decode_error(&self.path, e))?;
+                    }
+                    self.done = true;
+                }
             }
         }
+        Ok(())
     }
-    let _ = decoder.send_eof();
-    drain(&mut decoder, &mut converter, &mut samples)?;
-    if let Some(c) = converter.as_mut() {
-        c.finish(&mut samples).map_err(|e| decode_error(path, e))?;
-    }
-    progress(1.0);
+}
 
-    if samples.iter().any(|s| !s.is_finite()) {
-        return Err(decode_error(
-            path,
-            "the decoder produced non-finite samples",
-        ));
+impl AudioStream for FileStream {
+    fn info(&self) -> &StreamInfo {
+        &self.info
     }
-    Ok(Decoded { samples })
+
+    fn read(&mut self) -> Result<Option<&[f32]>> {
+        self.chunk.clear();
+        let outcome = self.fill().and_then(|()| {
+            if self.chunk.iter().any(|s| !s.is_finite()) {
+                Err(decode_error(
+                    &self.path,
+                    "the decoder produced non-finite samples",
+                ))
+            } else {
+                Ok(())
+            }
+        });
+        if let Err(e) = outcome {
+            self.done = true;
+            self.chunk.clear();
+            return Err(e);
+        }
+        Ok((!self.chunk.is_empty()).then_some(&self.chunk[..]))
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use hindsight_audio::SAMPLE_RATE;
 
     /// The path of a media fixture.
     fn fixture(name: &str) -> std::path::PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures/media")
             .join(name)
+    }
+
+    /// Every chunk of the stream, concatenated; each chunk must be non-empty.
+    fn decode_all(path: &Path, stream_index: usize) -> Result<Vec<f32>> {
+        let mut stream = FileStream::open(path, stream_index)?;
+        let mut samples = Vec::new();
+        while let Some(chunk) = stream.read()? {
+            assert!(!chunk.is_empty());
+            samples.extend_from_slice(chunk);
+        }
+        assert!(stream.read()?.is_none(), "the end stays the end");
+        Ok(samples)
+    }
+
+    /// Length in seconds of `samples` at the seam rate.
+    fn seconds(samples: &[f32]) -> f64 {
+        samples.len() as f64 / f64::from(SAMPLE_RATE)
     }
 
     /// The frequency of a mono signal, from zero crossings of the middle part.
@@ -245,53 +205,56 @@ mod tests {
     fn every_container_decodes_to_mono_22k_with_the_right_pitch() {
         for name in ["tone.flac", "tone.mp3", "tone.m4a", "tone.webm"] {
             let p = fixture(name);
-            let d = decode(&p, 0, 2.0, &mut |_| {}).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let d = decode_all(&p, 0).unwrap_or_else(|e| panic!("{name}: {e}"));
             assert!(
-                (d.duration_seconds() - 2.0).abs() < 0.15,
+                (seconds(&d) - 2.0).abs() < 0.15,
                 "{name}: {} s",
-                d.duration_seconds()
+                seconds(&d)
             );
-            let hz = zero_crossing_hz(&d.samples);
+            let hz = zero_crossing_hz(&d);
             assert!((hz - 220.0).abs() < 2.0, "{name}: {hz} Hz");
             // A full-scale-ish sine has an RMS of about 0.7 x its amplitude.
-            assert!(rms(&d.samples[d.samples.len() / 4..]) > 0.05, "{name}");
+            assert!(rms(&d[d.len() / 4..]) > 0.05, "{name}");
         }
     }
 
     #[test]
     fn the_chosen_stream_is_the_one_decoded() {
         let p = fixture("two_audio_tracks.mkv");
-        let a = decode(&p, 0, 2.0, &mut |_| {}).unwrap();
-        let b = decode(&p, 1, 2.0, &mut |_| {}).unwrap();
-        assert!((zero_crossing_hz(&a.samples) - 220.0).abs() < 2.0);
-        assert!((zero_crossing_hz(&b.samples) - 330.0).abs() < 3.0);
+        let a = decode_all(&p, 0).unwrap();
+        let b = decode_all(&p, 1).unwrap();
+        assert!((zero_crossing_hz(&a) - 220.0).abs() < 2.0);
+        assert!((zero_crossing_hz(&b) - 330.0).abs() < 3.0);
     }
 
     #[test]
     fn video_is_dropped_and_audio_decoded() {
         let p = fixture("video_audio.mp4");
-        let d = decode(&p, 1, 2.0, &mut |_| {}).unwrap();
-        assert!((zero_crossing_hz(&d.samples) - 220.0).abs() < 2.0);
+        let d = decode_all(&p, 1).unwrap();
+        assert!((zero_crossing_hz(&d) - 220.0).abs() < 2.0);
     }
 
     #[test]
-    fn decoding_is_deterministic_and_reports_progress() {
+    fn decoding_is_deterministic_and_the_stream_reports_the_seam() {
         let p = fixture("tone.m4a");
-        let mut seen = Vec::new();
-        let a = decode(&p, 0, 2.0, &mut |f| seen.push(f)).unwrap();
-        let b = decode(&p, 0, 2.0, &mut |_| {}).unwrap();
+        let a = decode_all(&p, 0).unwrap();
+        let b = decode_all(&p, 0).unwrap();
         assert_eq!(a, b, "same bytes, same samples");
-        assert!(seen.windows(2).all(|w| w[0] <= w[1]));
-        assert_eq!(seen.last(), Some(&1.0));
+        let stream = FileStream::open(&p, 0).unwrap();
+        assert_eq!(stream.info().format, SEAM);
+        assert_eq!(stream.info().announced_samples, None);
+        assert_eq!(stream.info().decoder, libavcodec_version());
     }
 
     #[test]
     fn failures_are_reported_not_panics() {
-        let e = decode(&fixture("tone.flac"), 7, 2.0, &mut |_| {}).unwrap_err();
-        assert_eq!(e.kind, ErrorKind::UndecodableMedia);
+        let e = FileStream::open(&fixture("tone.flac"), 7).err().unwrap();
+        assert_eq!(e.kind, SourceErrorKind::UndecodableMedia);
         // A video stream is not an audio stream.
-        let e = decode(&fixture("video_audio.mp4"), 0, 2.0, &mut |_| {}).unwrap_err();
-        assert_eq!(e.kind, ErrorKind::UndecodableMedia);
+        let e = FileStream::open(&fixture("video_audio.mp4"), 0)
+            .err()
+            .unwrap();
+        assert_eq!(e.kind, SourceErrorKind::UndecodableMedia);
     }
 
     #[test]
@@ -311,9 +274,9 @@ mod tests {
                 .unwrap();
         }
         w.finalize().unwrap();
-        let d = decode(&path, 0, 1.0, &mut |_| {}).unwrap();
-        assert!((d.duration_seconds() - 1.0).abs() < 0.05);
-        assert!((zero_crossing_hz(&d.samples) - 220.0).abs() < 2.0);
+        let d = decode_all(&path, 0).unwrap();
+        assert!((seconds(&d) - 1.0).abs() < 0.05);
+        assert!((zero_crossing_hz(&d) - 220.0).abs() < 2.0);
     }
 
     #[test]

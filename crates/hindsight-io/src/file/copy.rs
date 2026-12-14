@@ -1,10 +1,10 @@
-//! Copying a finished media file into the engine's work directory (FR-023).
+//! Copying a finished media file into the engine's work directory.
 //!
 //! The copy counts only if the source's size and modification time are the same after it as
 //! before (a file still being written would differ).
 
-use crate::error::{Error, ErrorKind, Result};
-use crate::paths::open_regular_file;
+use super::guard::open_regular_file;
+use hindsight_audio::{SourceError, SourceErrorKind};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::fs::{File, Metadata, OpenOptions};
@@ -12,6 +12,12 @@ use std::io::{Read, Write};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+
+/// The result type of the copy and the checks around it.
+type Result<T> = std::result::Result<T, SourceError>;
+
+/// The mode of a stored copy: read-only for its owner.
+pub(crate) const STORED_MODE: u32 = 0o400;
 
 /// Bytes read per step in normal operation.
 const CHUNK_BYTES: usize = 1 << 20;
@@ -26,6 +32,7 @@ pub(crate) struct CopyPace {
 }
 
 impl Default for CopyPace {
+    /// Full-size chunks and no pause.
     fn default() -> Self {
         CopyPace {
             chunk_bytes: CHUNK_BYTES,
@@ -96,7 +103,7 @@ pub(crate) fn copy_file(
         .create_new(true)
         .mode(0o600)
         .open(dest)
-        .map_err(|e| Error::internal(format!("cannot create {}: {e}", dest.display())))?;
+        .map_err(|e| SourceError::internal(format!("cannot create {}: {e}", dest.display())))?;
     let mut guard = PartialCopy {
         path: dest,
         armed: true,
@@ -111,8 +118,8 @@ pub(crate) fn copy_file(
             Ok(n) => n,
             Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
             Err(e) => {
-                return Err(Error::with_detail(
-                    ErrorKind::Interrupted,
+                return Err(SourceError::with_detail(
+                    SourceErrorKind::Interrupted,
                     format!(
                         "reading {} failed after {total} bytes: {e}",
                         source.display()
@@ -127,19 +134,20 @@ pub(crate) fn copy_file(
         }
         hasher.update(&buf[..n]);
         out.write_all(&buf[..n])
-            .map_err(|e| Error::internal(format!("cannot write {}: {e}", dest.display())))?;
+            .map_err(|e| SourceError::internal(format!("cannot write {}: {e}", dest.display())))?;
         if !pace.delay.is_zero() {
             std::thread::sleep(pace.delay);
         }
     }
     out.flush()
-        .map_err(|e| Error::internal(format!("cannot write {}: {e}", dest.display())))?;
+        .map_err(|e| SourceError::internal(format!("cannot write {}: {e}", dest.display())))?;
     drop(out);
 
     check_unchanged(source, &input, &before, total)?;
 
-    std::fs::set_permissions(dest, std::fs::Permissions::from_mode(0o400))
-        .map_err(|e| Error::internal(format!("cannot make {} read-only: {e}", dest.display())))?;
+    std::fs::set_permissions(dest, std::fs::Permissions::from_mode(STORED_MODE)).map_err(|e| {
+        SourceError::internal(format!("cannot make {} read-only: {e}", dest.display()))
+    })?;
     guard.armed = false;
     let sha256 = hasher
         .finalize()
@@ -154,13 +162,13 @@ pub(crate) fn copy_file(
 }
 
 /// The `too_large` error; `size` is `None` when the file grew past the limit while it was copied.
-fn too_large(source: &Path, size: Option<u64>, max_bytes: u64) -> Error {
+fn too_large(source: &Path, size: Option<u64>, max_bytes: u64) -> SourceError {
     let size_text = match size {
         Some(n) => format!("is {n} bytes"),
         None => "grew past the limit while it was copied".to_string(),
     };
-    Error::with_detail(
-        ErrorKind::TooLarge,
+    SourceError::with_detail(
+        SourceErrorKind::TooLarge,
         format!(
             "{} {size_text}, over the limit of {max_bytes} bytes",
             source.display()
@@ -174,8 +182,8 @@ fn too_large(source: &Path, size: Option<u64>, max_bytes: u64) -> Error {
 /// many bytes read.
 fn check_unchanged(source: &Path, input: &File, before: &Metadata, copied: u64) -> Result<()> {
     let changed = |why: String| {
-        Error::with_detail(
-            ErrorKind::SourceChanged,
+        SourceError::with_detail(
+            SourceErrorKind::SourceChanged,
             format!(
                 "{} {why} while it was being copied; wait until the recording is finished",
                 source.display()
@@ -253,7 +261,7 @@ mod tests {
         std::fs::write(&src, vec![0u8; 100]).unwrap();
         let dest = dir.path().join("copy.bin");
         let e = copy_file(&src, &dest, 99, CopyPace::default()).unwrap_err();
-        assert_eq!(e.kind, ErrorKind::TooLarge);
+        assert_eq!(e.kind, SourceErrorKind::TooLarge);
         assert!(
             e.message.contains("100 bytes") && e.message.contains("99"),
             "{}",
@@ -284,7 +292,7 @@ mod tests {
         };
         let e = copy_file(&src, &dest, u64::MAX, pace).unwrap_err();
         appender.join().unwrap();
-        assert_eq!(e.kind, ErrorKind::SourceChanged, "{e}");
+        assert_eq!(e.kind, SourceErrorKind::SourceChanged, "{e}");
         assert!(!dest.exists(), "the partial copy must be deleted");
     }
 
@@ -293,12 +301,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("copy.bin");
         let e = copy_file(&dir.path().join("missing"), &dest, 10, CopyPace::default()).unwrap_err();
-        assert_eq!(e.kind, ErrorKind::InvalidPath);
+        assert_eq!(e.kind, SourceErrorKind::InvalidPath);
         let src = dir.path().join("a.bin");
         std::fs::write(&src, b"x").unwrap();
         std::fs::write(&dest, b"keep").unwrap();
         let e = copy_file(&src, &dest, 10, CopyPace::default()).unwrap_err();
-        assert_eq!(e.kind, ErrorKind::Internal);
+        assert_eq!(e.kind, SourceErrorKind::Internal);
         assert_eq!(
             std::fs::read(&dest).unwrap(),
             b"keep",

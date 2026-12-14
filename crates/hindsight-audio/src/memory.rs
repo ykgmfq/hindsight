@@ -1,4 +1,4 @@
-//! A source of samples held in memory, for tests and tools (SC-003).
+//! A source of samples held in memory, for tests and tools.
 
 use crate::{
     AudioSource, AudioStream, SAMPLE_RATE, SEAM, SourceContext, SourceDescription, SourceError,
@@ -119,6 +119,7 @@ impl AudioSource for MemorySource {
     }
 }
 
+/// One pass over the samples of a [`MemorySource`].
 #[derive(Debug)]
 struct MemoryStream {
     info: StreamInfo,

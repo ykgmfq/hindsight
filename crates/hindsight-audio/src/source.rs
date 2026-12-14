@@ -7,13 +7,13 @@ pub trait AudioSource: Send + Sync + std::fmt::Debug {
     /// Inspect the source and, if it keeps a copy, make it. Reads no audio.
     ///
     /// Called once per take, by the engine, before the take is `complete`.
-    /// It never decodes, so nothing derived from the performance exists yet (Principle I).
+    /// It never decodes, so nothing derived from the performance exists yet.
     fn prepare(&self, ctx: &SourceContext) -> Result<SourceDescription, SourceError>;
 
     /// A new stream from the start.
     ///
     /// Called by the engine's worker once per analysis, and only for a `complete` take.
-    /// Every call returns the same samples for the same decoder version (FR-022).
+    /// Every call returns the same samples for the same decoder version.
     fn open(&self) -> Result<Box<dyn AudioStream>, SourceError>;
 
     /// The decoder version label that streams of this source report.

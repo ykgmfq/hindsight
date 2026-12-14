@@ -1,6 +1,6 @@
 //! Errors of the audio source API.
 //!
-//! The engine maps each kind to its own error or analysis result (data-model.md `SourceError`).
+//! The engine maps each kind to its own error or analysis result.
 
 use serde_json::Value;
 

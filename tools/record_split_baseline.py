@@ -7,7 +7,7 @@ Run it with the same library path as the build (Homebrew FFmpeg on this host), b
 It runs the release `hindsight` binary once per media fixture, with the fixture given twice,
 and writes the normalised outcome of both takes to `pre_split.json`.
 `crates/hindsight-io/tests/golden_split.rs` compares against that file and shares these
-normalisation rules (research R14, spec SC-001, SC-007, SC-008).
+normalisation rules.
 
     cargo build --release -p hindsight-cli
     uv run python tools/record_split_baseline.py
@@ -112,7 +112,7 @@ def record(fixture, media_dir):
         "exit_code": proc.returncode,
         "first": first,
         "repeat": repeat,
-        # A repeat of the same file must give the same digest (SC-008).
+        # A repeat of the same file must give the same digest.
         "repeat_same_digest": digest(first) == digest(repeat),
         "run_error": scrub_json(doc.get("error"), media_dir),
     }

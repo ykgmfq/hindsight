@@ -387,7 +387,7 @@ impl Engine {
     /// The engine gives the source its limits and a path for a stored copy, and calls
     /// [`AudioSource::prepare`], which reads no audio. The take becomes `complete` only when
     /// that succeeds and the description is within the duration limit. Otherwise the stored copy
-    /// is deleted, the take stays `receiving` and, for the six media failures,
+    /// is deleted, the take stays `receiving` and, for media failures,
     /// `last_media_error` says why; a later attempt may succeed. A source that is still being
     /// captured is refused with [`ErrorKind::SourceNotFinished`]. The engine keeps the source for
     /// the take's lifetime, and every analysis opens a stream from it. While this call runs,

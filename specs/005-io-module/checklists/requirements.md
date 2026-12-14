@@ -36,3 +36,7 @@
 - No library, crate, language or type is named.
 - Scope interpretation recorded in Assumptions: "all IO" means audio and media IO; score and take-record storage stay in the engine.
   Revisit in `/speckit-clarify` if the broader reading was intended.
+- Post-implementation re-check: no audio device is opened, no `device` FFmpeg feature is linked, and `CaptureSource` has no read access before `end()`.
+- Deviation from the plan's "no new thread besides the engine worker": `CaptureSource` pulls blocks on a private recorder thread, which only a future backend ever exercises.
+  The thread stays inside `hindsight-io`, and no channel or callback crosses the seam.
+  Decide whether to accept it or to move the pulling into the backend.

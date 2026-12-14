@@ -123,17 +123,17 @@ The engine crate re-exports the trait and the types it needs, so a client can wr
 - The take becomes `complete` only when `prepare` succeeds and the description is within the limits.
   The engine repeats the duration check for every kind of source.
 - The engine keeps the source for the take's lifetime, and analysis and re-analysis open a stream from it.
-  For a file source, each re-open verifies the stored copy (research [R9](../../005-io-module/research.md)).
+  For a file source, each open verifies the stored copy: the first checks existence, size and mode, and later ones also the checksum.
 - On any error the engine deletes `<take id>.media`, the take stays `receiving`, and `last_media_error` is set when the error is one of the six media failures.
   A later attempt may succeed.
 - A source that is still capturing is refused with `SourceNotFinished`.
-- `Take.media` is built from the description ([data-model.md, MediaInfo](../../005-io-module/data-model.md)).
+- `Take.media` is built from the description.
   For a file source it is as in 1.1.0: the file is a finished regular file, copied with its size and modification time checked, and only the audio track of a video file is used, with the choice recorded in `media.audio_track`.
 
 ### Analysis behaviour
 
-- The worker opens the stream, checks its format and every chunk, enforces the duration cap and the exact-length rule (research [R8](../../005-io-module/research.md)), and records the stream's decoder version in `versions.decoder`.
-- Failures end the analysis as in the table in [data-model.md](../../005-io-module/data-model.md).
+- The worker opens the stream, checks its format and every chunk, enforces the duration cap and the exact-length rule (a source that promises an exact length must deliver exactly that many samples), and records the stream's decoder version in `versions.decoder`.
+- Failures end the analysis as in the error table of [audio-source-api.md](../../005-io-module/contracts/audio-source-api.md).
 - New analysis reason codes: `source_failed` (outcome `not_analysable`, nothing partial kept) and `stored_copy_changed` (state `failed`, earlier results untouched).
   Existing codes are unchanged, including `decode_error`.
 
@@ -205,13 +205,13 @@ hindsight run   --score PATH [--sidecar PATH | --no-sidecar] [--provenance hand_
                 [--no-aggregate] [--pretty]
 hindsight score PATH [--sidecar PATH] [--part ID] [--notation] [--pretty]
                                                                # import only; prints Score (structure, status, consistency)
-hindsight info  [--pretty]                                     # prints SystemInfo
+hindsight info  [--pretty]                                     # prints CliSystemInfo: SystemInfo plus the decoder versions from hindsight-io
 ```
 
 - `score` prints `$defs/Score`.
   With `--notation` it prints `$defs/ScoreWithNotation` instead: the same score under `score`, and the written notation under `notation`.
 - `run` prints `$defs/RunOutput`.
-  It imports the score, then for each take: creates it, attaches the media, runs the analysis (waiting for it), applies the rating if one is given, and builds the take report.
+  It imports the score, then for each take: creates it, attaches a `FileSource` over the file, runs the analysis (waiting for it), applies the rating if one is given, and builds the take report.
   Finally it builds the aggregate, unless `--no-aggregate` is passed.
   Progress lines go to **stderr** (stage and fraction only), and only after each take's media is complete.
 - **Exit codes**:

@@ -16,6 +16,7 @@ A front end (score display, recording controls, report views) embeds it in the s
 The engine's public API is the contract any such client relies on.
 
 The engine is delivered as a library (`hindsight-core`) and a thin command-line tool (`hindsight`, crate `hindsight-cli`).
+Since [005-io-module](../005-io-module/spec.md) the engine reads audio through the source trait of `hindsight-audio`, and decoding files lives in `hindsight-io`.
 
 ## User Scenarios
 
@@ -316,3 +317,4 @@ The set can grow (it is non-exhaustive).
 - [0010 Written notation is built in the import parse and linked to notes through tie continuations](../../docs/adr/0010-notation-built-in-the-import-parse.md)
 - [0011 Notation JSON is flat, reuses the structure's types, and leaves out what has no score note](../../docs/adr/0011-notation-json-shape.md)
 - [0012 Report itemisation is derived at report time and never stored in the analysis](../../docs/adr/0012-report-itemisation-derived-at-report-time.md)
+- [0015 The engine reads audio through a source trait in `hindsight-audio`, and `hindsight-io` provides the sources](../../docs/adr/0015-audio-source-seam-and-io-crate.md)

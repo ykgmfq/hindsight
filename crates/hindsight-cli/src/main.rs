@@ -1,4 +1,4 @@
-//! `hindsight`: a thin command-line layer over `hindsight-core` for scripts (FR-002, SC-001).
+//! `hindsight`: a thin command-line layer over `hindsight-core` for scripts.
 //!
 //! Output and exit codes are described in the engine API contract.
 
@@ -8,9 +8,11 @@ use hindsight_core::{
     EngineConfig, Error, ErrorKind, ImportScore, Include, Progress, Rating, ReviewStatus,
     ScoreSummary, ScoreWithNotation, SystemInfo, Take, TakeReport,
 };
+use hindsight_io::{DecoderVersions, FileSource};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::time::Duration;
 
 #[derive(Parser)]
@@ -201,11 +203,29 @@ fn score(args: ScoreArgs) -> ExitCode {
     }
 }
 
+/// `$defs/CliSystemInfo`: the engine's versions plus the decoder's, which only this layer knows.
+#[derive(Serialize)]
+struct CliSystemInfo {
+    #[serde(flatten)]
+    engine: SystemInfo,
+    decoder: DecoderVersions,
+}
+
+impl CliSystemInfo {
+    /// The versions of `engine` and of the FFmpeg libraries in use.
+    fn of(engine: &Engine) -> CliSystemInfo {
+        CliSystemInfo {
+            engine: engine.info(),
+            decoder: hindsight_io::decoder_versions(),
+        }
+    }
+}
+
 /// `$defs/RunOutput`.
 #[derive(Serialize)]
 struct RunOutput {
     api_version: &'static str,
-    system: SystemInfo,
+    system: CliSystemInfo,
     /// Null only when the score could not be imported.
     score: Option<ScoreSummary>,
     takes: Vec<TakeRun>,
@@ -235,7 +255,7 @@ fn progress_line(n: usize, p: &Progress) -> String {
 }
 
 /// Wait for the analysis, writing a progress line to stderr whenever stage or fraction change.
-/// Only called once the take's media is complete (Principle I).
+/// Only called once the take's media is complete, so no progress line reveals anything early.
 fn wait_for(engine: &Engine, n: usize, analysis: Analysis) -> Result<Analysis, Error> {
     let mut shown = String::new();
     let mut current = analysis;
@@ -274,7 +294,7 @@ fn run_take(
         error: None,
     };
     let outcome = (|| -> Result<(), Error> {
-        engine.attach_media(&created.id, &absolute(path))?;
+        engine.attach_source(&created.id, Arc::new(FileSource::new(absolute(path))))?;
         let queued = engine.start_analysis(&created.id)?;
         let done = wait_for(engine, n, queued)?;
         let failed = (done.state == AnalysisState::Failed).then(|| {
@@ -330,7 +350,7 @@ fn run(args: RunArgs) -> ExitCode {
     };
     let mut out = RunOutput {
         api_version: API_VERSION,
-        system: engine.info(),
+        system: CliSystemInfo::of(&engine),
         score: None,
         takes: Vec::new(),
         aggregate: None,
@@ -354,7 +374,7 @@ fn run(args: RunArgs) -> ExitCode {
     };
     out.score = Some(score.clone());
     if !score.consistency.consistent {
-        // Every take would be refused, so none is created (FR-006).
+        // Every take would be refused, so none is created.
         out.error = Some(Error::with_detail(
             ErrorKind::ScoreInconsistent,
             format!(
@@ -384,7 +404,7 @@ fn run(args: RunArgs) -> ExitCode {
             Err(e) => out.error = Some(e),
         }
     }
-    // The score summary now counts the takes.
+    // Re-read the score summary, which counts the takes.
     out.score = engine
         .scores()
         .ok()
@@ -398,7 +418,7 @@ fn run(args: RunArgs) -> ExitCode {
 fn info(args: InfoArgs) -> ExitCode {
     match Engine::new(EngineConfig::default()) {
         Ok(engine) => {
-            print(&engine.info(), args.pretty);
+            print(&CliSystemInfo::of(&engine), args.pretty);
             ExitCode::SUCCESS
         }
         Err(e) => fail(&e, args.pretty),

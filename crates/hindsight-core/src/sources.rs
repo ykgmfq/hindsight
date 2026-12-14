@@ -1,6 +1,5 @@
 //! What the engine does with an [`AudioSource`]: the per-take registry, the mapping of source
-//! errors, and the guarded read of a stream into the one buffer the analysis needs (research R3,
-//! R5, R8).
+//! errors, and the guarded read of a stream into the one buffer the analysis needs.
 
 use crate::error::{Error, ErrorKind};
 use crate::types::{MediaInfo, TakeId};
@@ -16,7 +15,7 @@ use std::sync::{Arc, Mutex};
 #[derive(Clone)]
 pub(crate) struct Registered {
     pub source: Arc<dyn AudioSource>,
-    /// The exact length in samples, for a source that knows it (R8).
+    /// The exact length in samples, for a source that knows it.
     pub exact_samples: Option<u64>,
 }
 
@@ -51,7 +50,7 @@ impl Sources {
     }
 }
 
-/// The engine error for a source error raised while attaching (data-model.md `SourceError`).
+/// The engine error for a source error raised while attaching.
 pub(crate) fn attach_error(e: SourceError) -> Error {
     let kind = match e.kind {
         SourceErrorKind::InvalidPath => ErrorKind::InvalidPath,
@@ -67,7 +66,7 @@ pub(crate) fn attach_error(e: SourceError) -> Error {
     Error::with_detail(kind, e.message, e.detail.unwrap_or(Value::Null))
 }
 
-/// How an analysis ends when its source fails (data-model.md `SourceError`).
+/// How an analysis ends when its source fails.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Ending {
     /// The take is kept and cannot be analysed, with this reason code and no result.
@@ -104,7 +103,7 @@ pub(crate) fn media_info(d: &SourceDescription) -> MediaInfo {
     }
 }
 
-/// Refuse a description longer than the limit, whatever kind of source made it (R8).
+/// Refuse a description longer than the limit, whatever kind of source made it.
 pub(crate) fn check_duration(d: &SourceDescription, max_seconds: u32) -> Result<(), Error> {
     if d.duration_seconds > f64::from(max_seconds) {
         return Err(Error::with_detail(
@@ -133,10 +132,10 @@ pub(crate) struct ReadPlan {
     pub exact_samples: Option<u64>,
 }
 
-/// Read `stream` to the end into one buffer, applying the engine's guards (R8).
+/// Read `stream` to the end into one buffer, applying the engine's guards.
 ///
-/// Every chunk is verified, the format is compared with the seam, reading stops once the
-/// duration cap is passed, and a promised length must be met exactly.
+/// Every chunk is verified, the format is compared with the seam, reading stops at the chunk
+/// that would pass the duration cap, and a promised length must be met exactly.
 /// `progress` receives the fraction of the announced duration read so far, in `[0, 1]`.
 pub(crate) fn read_samples(
     stream: &mut dyn AudioStream,
@@ -155,7 +154,8 @@ pub(crate) fn read_samples(
     let expected = (plan.duration_hint.max(0.0) * rate) as usize;
     let mut samples: Vec<f32> = Vec::with_capacity(expected.min(cap as usize));
     while let Some(chunk) = stream.read()? {
-        if samples.len() as u64 > cap {
+        // Checked before the chunk is kept, so the last chunk of a stream cannot slip past the cap.
+        if (samples.len() + chunk.len()) as u64 > cap {
             return Err(SourceError::too_long(format!(
                 "the audio is longer than the limit of {} s",
                 plan.max_seconds
@@ -187,6 +187,7 @@ mod tests {
     use hindsight_audio::{MemorySource, SourceContext, SourceKind, StoredCopy};
     use std::path::PathBuf;
 
+    /// Every `SourceErrorKind`, so that the mapping tables below cannot silently miss one.
     fn all_kinds() -> Vec<SourceErrorKind> {
         use SourceErrorKind::*;
         vec![
@@ -321,6 +322,7 @@ mod tests {
         assert_eq!(check_duration(&d, 10).unwrap_err().kind, ErrorKind::TooLong);
     }
 
+    /// A read plan with the given cap, duration hint and promised length.
     fn plan(max_seconds: u32, hint: f64, exact: Option<u64>) -> ReadPlan {
         ReadPlan {
             max_seconds,
@@ -366,6 +368,18 @@ mod tests {
         let mut stream = s.open().unwrap();
         let e = read_samples(&mut *stream, &plan(1, 3.0, None), &mut |_| {}).unwrap_err();
         assert_eq!(e.kind, SourceErrorKind::TooLong);
+    }
+
+    #[test]
+    fn a_last_chunk_that_passes_the_cap_is_refused() {
+        let cap = SAMPLE_RATE as usize;
+        let s = MemorySource::from_samples(vec![0.1; cap + 1]);
+        let mut stream = s.open().unwrap();
+        let e = read_samples(&mut *stream, &plan(1, 1.0, None), &mut |_| {}).unwrap_err();
+        assert_eq!(e.kind, SourceErrorKind::TooLong);
+        let s = MemorySource::from_samples(vec![0.1; cap]);
+        let mut stream = s.open().unwrap();
+        assert!(read_samples(&mut *stream, &plan(1, 1.0, None), &mut |_| {}).is_ok());
     }
 
     #[test]
