@@ -1,5 +1,6 @@
 //! Timing of a file take: attaching and analysing a five-minute recording must stay within 10% of
-//! the time before decoding moved out of the engine (see the perf baseline of the spec).
+//! the time before decoding moved out of the engine (SC-006 of the 005-io-module spec, which
+//! records the medians before and after the split).
 //!
 //! It is `#[ignore]`d because it is slow and only meaningful with optimisation:
 //! `cargo test -p hindsight-io --release --test perf -- --ignored --nocapture`.

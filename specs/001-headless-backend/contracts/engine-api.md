@@ -13,7 +13,7 @@ A public-API snapshot test enforces that.
 - The crate follows semver.
   Within 1.x, changes are additive only: new methods, new optional fields, new `ErrorKind` variants (the enum is `#[non_exhaustive]`), and new enum values in fields documented as open.
 - 2.0.0 is the one major bump so far: `attach_media` is replaced by `attach_source` and `SystemInfo.decoder` is removed.
-  The full delta is in [engine-api-2.0.md](../../005-io-module/contracts/engine-api-2.0.md).
+  The audio source API behind it is in the [005-io-module living spec](../../005-io-module/spec.md).
 - Every top-level document the engine or CLI serialises carries `api_version`.
 - `analysis_version` and the reference `{id, version}` version the *results*, separately from the API (ADR 0007).
 
@@ -133,7 +133,7 @@ The engine crate re-exports the trait and the types it needs, so a client can wr
 ### Analysis behaviour
 
 - The worker opens the stream, checks its format and every chunk, enforces the duration cap and the exact-length rule (a source that promises an exact length must deliver exactly that many samples), and records the stream's decoder version in `versions.decoder`.
-- Failures end the analysis as in the error table of [audio-source-api.md](../../005-io-module/contracts/audio-source-api.md).
+- Failures end the analysis as in the error table of the [005-io-module living spec](../../005-io-module/spec.md#errors).
 - New analysis reason codes: `source_failed` (outcome `not_analysable`, nothing partial kept) and `stored_copy_changed` (state `failed`, earlier results untouched).
   Existing codes are unchanged, including `decode_error`.
 

@@ -58,12 +58,13 @@ Each invocation runs one whole workflow and prints one JSON document to stdout.
 ```sh
 B=target/release/hindsight
 F=crates/hindsight-core/tests/fixtures
+M=crates/hindsight-io/tests/fixtures/media
 
 $B info --pretty                                      # versions and reference
 $B score $F/scores/scale_g_major.musicxml --pretty    # import only: structure, status, consistency
 $B score $F/scores/scale_g_major.musicxml --notation --pretty   # also the written notation, as {score, notation}
 $B run --score $F/scores/scale_g_major.musicxml --provenance hand_authored \
-       --take $F/media/scale_g_major.m4a --take $F/media/scale_g_major_restart.webm \
+       --take $M/scale_g_major.m4a --take $M/scale_g_major_restart.webm \
        --pretty > run.json                            # one report per take, plus an aggregate
 ```
 
