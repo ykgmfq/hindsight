@@ -121,6 +121,8 @@ impl MemorySource {
     pub fn from_samples(samples: Vec<f32>) -> MemorySource; // already at SEAM
     pub fn then_fail_at(self, sample: u64, message: &str) -> MemorySource;
     pub fn then_end_at(self, sample: u64) -> MemorySource;  // ends before the announced length
+    pub fn with_prepare_delay(self, d: Duration) -> MemorySource; // slow `prepare`, for concurrency and silence-rule tests
+    pub fn refusing(error: SourceError) -> MemorySource;   // `prepare` and `open` return this error
 }
 ```
 
