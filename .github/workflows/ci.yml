@@ -3,7 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: [".devcontainer/**"]
   pull_request:
+    paths-ignore: [".devcontainer/**"]
 
 env:
   CARGO_TERM_COLOR: always
