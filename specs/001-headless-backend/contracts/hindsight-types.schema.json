@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://hindsight.local/contracts/hindsight-types/1.0.0",
+  "$id": "https://hindsight.local/contracts/hindsight-types/1.1.0",
   "title": "Hindsight core: serialised types",
   "description": "JSON form (serde) of every public data type of the hindsight-core Engine API, and of the hindsight CLI output. Method signatures are in engine-api.md. Within api_version 1.x, changes are additive only. Timestamps are RFC 3339 UTC.",
   "$defs": {
@@ -2066,6 +2066,11 @@
         },
         "after_shift": {
           "type": "boolean"
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Which play-through of this note's unfolded event this is: 1 the first time, higher after a restart."
         }
       },
       "required": [
@@ -2081,7 +2086,8 @@
         "status",
         "deviation_cents",
         "onset_deviation_ms",
-        "after_shift"
+        "after_shift",
+        "attempt"
       ]
     },
     "TakeReport": {
@@ -2214,6 +2220,24 @@
                   "type": "null"
                 }
               ]
+            },
+            "missed": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ReportMissed"
+              }
+            },
+            "extra": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ReportExtra"
+              }
+            },
+            "jumps": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ReportJump"
+              }
             }
           },
           "required": [
@@ -2227,11 +2251,14 @@
             "tempo",
             "notes",
             "counts",
-            "rating"
+            "rating",
+            "missed",
+            "extra",
+            "jumps"
           ]
         }
       ],
-      "description": "For low_confidence: notes, groups and findings are empty. For not_analysable: only outcome, outcome_reason and common fields are meaningful. `rating` is present when ear training was enabled.",
+      "description": "For low_confidence: notes, groups and findings are empty. For not_analysable: only outcome, outcome_reason and common fields are meaningful. `rating` is present when ear training was enabled. missed, extra and jumps are empty for low_confidence and not_analysable outcomes, like notes, and counts.missed and counts.extra equal their lengths.",
       "unevaluatedProperties": false
     },
     "AggregateReport": {
@@ -2335,6 +2362,637 @@
       ],
       "description": "Covers takes of one score only.",
       "unevaluatedProperties": false
+    },
+    "TimeSignature": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "beats": {
+          "type": "integer"
+        },
+        "beat_type": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "beats",
+        "beat_type"
+      ]
+    },
+    "Clef": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sign": {
+          "type": "string",
+          "enum": [
+            "G",
+            "F",
+            "C"
+          ]
+        },
+        "line": {
+          "type": "integer"
+        },
+        "octave_change": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sign",
+        "line",
+        "octave_change"
+      ],
+      "description": "Bass = F on line 4, tenor = C on line 4, treble = G on line 2, treble 8vb = G on line 2 with octave_change -1."
+    },
+    "KeySignature": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fifths": {
+          "type": "integer"
+        },
+        "mode": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "fifths",
+        "mode"
+      ],
+      "description": "Fifths: sharps positive, flats negative."
+    },
+    "Attributes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "clef": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Clef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "key": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/KeySignature"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "time": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/TimeSignature"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "clef",
+        "key",
+        "time"
+      ],
+      "description": "Clef, key and time signature taking effect. A field is null when it does not change here."
+    },
+    "MidAttributes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "offset": {
+          "$ref": "#/$defs/Rational"
+        },
+        "attributes": {
+          "$ref": "#/$defs/Attributes"
+        }
+      },
+      "required": [
+        "offset",
+        "attributes"
+      ],
+      "description": "A change inside a measure; offset in quarter notes from the measure start."
+    },
+    "WrittenPitch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "type": "string",
+          "enum": [
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "A",
+            "B"
+          ]
+        },
+        "alter": {
+          "type": "integer"
+        },
+        "octave": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "step",
+        "alter",
+        "octave"
+      ],
+      "description": "The pitch as written in the file, before any <transpose> is applied."
+    },
+    "NoteHead": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "written": {
+          "$ref": "#/$defs/WrittenPitch"
+        },
+        "accidental": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "sharp",
+                "flat",
+                "natural",
+                "double_sharp",
+                "flat_flat",
+                "natural_sharp",
+                "natural_flat",
+                "other"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tie_start": {
+          "type": "boolean"
+        },
+        "tie_stop": {
+          "type": "boolean"
+        },
+        "note_id": {
+          "type": "string"
+        },
+        "continuation": {
+          "type": "boolean"
+        },
+        "string": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fingering": {
+          "oneOf": [
+            {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4
+                },
+                {
+                  "type": "string",
+                  "const": "thumb"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "written",
+        "accidental",
+        "tie_start",
+        "tie_stop",
+        "note_id",
+        "continuation",
+        "string",
+        "fingering"
+      ],
+      "description": "One written notehead. accidental is set only when the file prints one. note_id names the score note this head belongs to, and every head has one. continuation is true for a tied head after the first, which belongs to the note that starts earlier."
+    },
+    "Tuplet": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "actual": {
+          "type": "integer"
+        },
+        "normal": {
+          "type": "integer"
+        },
+        "bracket_start": {
+          "type": "boolean"
+        },
+        "bracket_stop": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "actual",
+        "normal",
+        "bracket_start",
+        "bracket_stop"
+      ]
+    },
+    "Grace": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "slash": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "slash"
+      ]
+    },
+    "Beam": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "begin",
+            "continue",
+            "end",
+            "forward_hook",
+            "backward_hook"
+          ]
+        }
+      },
+      "required": [
+        "level",
+        "kind"
+      ]
+    },
+    "NotationElement": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "voice": {
+          "type": "string"
+        },
+        "offset": {
+          "$ref": "#/$defs/Rational"
+        },
+        "duration": {
+          "$ref": "#/$defs/Rational"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "rest",
+            "chord"
+          ]
+        },
+        "whole_measure": {
+          "type": "boolean"
+        },
+        "note_type": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "breve",
+                "whole",
+                "half",
+                "quarter",
+                "eighth",
+                "16th",
+                "32nd",
+                "64th",
+                "128th"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dots": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tuplet": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Tuplet"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "grace": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Grace"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stem": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "up",
+                "down",
+                "none"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "beams": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Beam"
+          }
+        },
+        "heads": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NoteHead"
+          }
+        }
+      },
+      "required": [
+        "voice",
+        "offset",
+        "duration",
+        "kind",
+        "whole_measure",
+        "note_type",
+        "dots",
+        "tuplet",
+        "grace",
+        "stem",
+        "beams",
+        "heads"
+      ],
+      "description": "A rest or a note (a chord of one or more heads). Offset and duration are in quarter notes; a grace note has duration 0 and the offset of the note it precedes. whole_measure is true only for a rest that fills its measure. heads is empty for a rest. note_type is null when the file gives none, and the client derives it from duration."
+    },
+    "NotationMeasure": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "index": {
+          "type": "integer"
+        },
+        "number": {
+          "type": "string"
+        },
+        "attributes": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Attributes"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mid_attributes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MidAttributes"
+          }
+        },
+        "barline_left": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Barline"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "barline_right": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Barline"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "elements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NotationElement"
+          }
+        }
+      },
+      "required": [
+        "index",
+        "number",
+        "attributes",
+        "mid_attributes",
+        "barline_left",
+        "barline_right",
+        "elements"
+      ],
+      "description": "index and number equal those of the same measure in Score.measures. attributes is never null for index 0. Elements are ordered by offset, then voice, then document order."
+    },
+    "Notation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "api_version": {
+          "type": "string"
+        },
+        "score_id": {
+          "$ref": "#/$defs/ScoreId"
+        },
+        "part_id": {
+          "type": "string"
+        },
+        "measures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NotationMeasure"
+          }
+        }
+      },
+      "required": [
+        "api_version",
+        "score_id",
+        "part_id",
+        "measures"
+      ],
+      "description": "The written cello part of a score, for drawing (FR-027). Same measures, in the same order, as Score.measures."
+    },
+    "ScoreWithNotation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "score": {
+          "$ref": "#/$defs/Score"
+        },
+        "notation": {
+          "$ref": "#/$defs/Notation"
+        }
+      },
+      "required": [
+        "score",
+        "notation"
+      ],
+      "description": "Output of `hindsight score --notation`. Without the flag the CLI prints a bare Score."
+    },
+    "ReportMissed": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "note_id": {
+          "type": "string"
+        },
+        "measure_number": {
+          "type": "string"
+        },
+        "beat": {
+          "$ref": "#/$defs/Rational"
+        },
+        "section_id": {
+          "type": "string"
+        },
+        "pass": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "note_id",
+        "measure_number",
+        "beat",
+        "section_id",
+        "pass"
+      ],
+      "description": "A score event inside the aligned range that was not played. For an event of simultaneous notes, note_id is the first of them."
+    },
+    "ReportExtra": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "onset_seconds": {
+          "type": "number"
+        },
+        "pitch": {
+          "type": "string",
+          "examples": [
+            "F#3"
+          ]
+        },
+        "after_note_id": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "onset_seconds",
+        "pitch",
+        "after_note_id"
+      ],
+      "description": "A played note with no score note. pitch is the nearest written pitch name to the measured pitch after the take's tuning offset is removed. after_note_id is the last matched score note that starts before it, or null when it comes before the first."
+    },
+    "ReportJump": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "restart",
+            "skip_forward"
+          ]
+        },
+        "at_seconds": {
+          "type": "number"
+        },
+        "from_note_id": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "to_note_id": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "from_measure_number": {
+          "type": "string"
+        },
+        "to_measure_number": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "at_seconds",
+        "from_note_id",
+        "to_note_id",
+        "from_measure_number",
+        "to_measure_number"
+      ],
+      "description": "A jump in the player's path. The notes and measures are those of the unfolded events before and after the jump."
     },
     "Error": {
       "type": "object",

@@ -18,14 +18,14 @@ def esc(s):
 
 def note(step, octave, dur, typ="quarter", alter=0, voice=1, chord=False, grace=False,
          tie=None, technical=None, ornaments=None, tuplet=False, notations_extra="", rest=False,
-         dot=False):
+         dot=False, stem=None, beams=(), accidental=None, rest_measure=False, slash=False, lyric=None):
     x = "<note>"
     if grace:
-        x += "<grace/>"
+        x += '<grace slash="yes"/>' if slash else "<grace/>"
     if chord:
         x += "<chord/>"
     if rest:
-        x += "<rest/>"
+        x += '<rest measure="yes"/>' if rest_measure else "<rest/>"
     else:
         x += "<pitch><step>%s</step>" % step
         if alter:
@@ -37,11 +37,19 @@ def note(step, octave, dur, typ="quarter", alter=0, voice=1, chord=False, grace=
         x += '<tie type="start"/>'
     if tie in ("stop", "both"):
         x += '<tie type="stop"/>'
-    x += "<voice>%d</voice><type>%s</type>" % (voice, typ)
+    x += "<voice>%d</voice>" % voice
+    if typ:
+        x += "<type>%s</type>" % typ
     if dot:
         x += "<dot/>"
+    if accidental:
+        x += "<accidental>%s</accidental>" % accidental
     if tuplet:
         x += "<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>"
+    if stem:
+        x += "<stem>%s</stem>" % stem
+    for level, kind in beams:
+        x += '<beam number="%d">%s</beam>' % (level, kind)
     notations = ""
     if tie in ("start", "both"):
         notations += '<tied type="start"/>'
@@ -54,6 +62,8 @@ def note(step, octave, dur, typ="quarter", alter=0, voice=1, chord=False, grace=
     notations += notations_extra
     if notations:
         x += "<notations>%s</notations>" % notations
+    if lyric:
+        x += '<lyric number="1"><syllabic>single</syllabic><text>%s</text></lyric>' % esc(lyric)
     return x + "</note>"
 
 
@@ -311,6 +321,7 @@ def gen():
 
     gen_analysis()
     gen_etude()
+    gen_notation()
 
 
 def gen_analysis():
@@ -464,6 +475,77 @@ def gen_etude():
             body += barline("right", style="light-heavy")
         ms.append(measure(i + 1, body))
     write("etude_marked.musicxml", score("Etude in D", [part("P1", ms)], [("P1", "Cello")]))
+
+
+def gen_notation():
+    """notation_elements: one of each written element, and markings the notation must ignore.
+
+    Divisions are 12, so a sixteenth is 3, a triplet eighth 4 and a quarter 12.
+    """
+    def nattrs(divisions=None, key=None, mode=None, time=None, clef=None):
+        x = "<attributes>"
+        if divisions is not None:
+            x += "<divisions>%d</divisions>" % divisions
+        if key is not None:
+            x += "<key><fifths>%d</fifths>%s</key>" % (key, "<mode>%s</mode>" % mode if mode else "")
+        if time is not None:
+            x += "<time><beats>%d</beats><beat-type>%d</beat-type></time>" % time
+        if clef is not None:
+            sign, line, octave_change = clef
+            x += "<clef><sign>%s</sign><line>%d</line>%s</clef>" % (
+                sign, line, "<clef-octave-change>%d</clef-octave-change>" % octave_change if octave_change else "")
+        return x + "</attributes>"
+
+    def dynamics(mark):
+        return '<direction placement="below"><direction-type><dynamics><%s/></dynamics></direction-type></direction>' % mark
+
+    slur = lambda t: '<slur type="%s" number="1"/>' % t
+    staccato = "<articulations><staccato/></articulations>"
+
+    # Measure 1: bass clef, D major, 4/4. Four sixteenths, a dotted eighth with a sixteenth that
+    # has a backward hook, an eighth triplet, an eighth rest and an eighth. Dynamics, a text
+    # direction, a slur, a staccato and a lyric are there to be ignored.
+    m1 = nattrs(12, 2, "major", (4, 4), ("F", 4, 0)) + direction(words="dolce") + dynamics("p")
+    m1 += note("D", 3, 3, typ="16th", stem="down", beams=[(1, "begin"), (2, "begin")], notations_extra=slur("start"))
+    m1 += note("E", 3, 3, typ="16th", stem="down", beams=[(1, "continue"), (2, "continue")], notations_extra=staccato)
+    m1 += note("F", 3, 3, typ="16th", alter=1, stem="down", beams=[(1, "continue"), (2, "continue")])
+    m1 += note("G", 3, 3, typ="16th", stem="down", beams=[(1, "end"), (2, "end")])
+    m1 += note("A", 3, 9, typ="eighth", dot=True, stem="up", beams=[(1, "begin")], notations_extra=slur("stop"))
+    m1 += note("G", 3, 3, typ="16th", stem="up", beams=[(1, "end"), (2, "backward hook")])
+    m1 += note("B", 2, 4, typ="eighth", tuplet=True, stem="up", beams=[(1, "begin")],
+               notations_extra='<tuplet type="start" bracket="yes" number="1"/>')
+    m1 += note("C", 3, 4, typ="eighth", alter=1, tuplet=True, stem="up", beams=[(1, "continue")])
+    m1 += note("D", 3, 4, typ="eighth", tuplet=True, stem="up", beams=[(1, "end")],
+               notations_extra='<tuplet type="stop" number="1"/>')
+    m1 += note("C", 3, 6, typ="eighth", rest=True)
+    m1 += note("G", 3, 6, typ="eighth", stem="up", lyric="la")
+
+    # Measure 2: an unprinted and a printed accidental, a tenor clef inside the measure, a grace
+    # note and a two-note chord.
+    m2 = note("F", 3, 12, alter=1, stem="down")
+    m2 += note("F", 3, 12, stem="down", accidental="natural")
+    m2 += nattrs(clef=("C", 4, 0)) + direction(words="poco rit.") + dynamics("f")
+    m2 += note("A", 3, 0, typ="eighth", grace=True, slash=True, stem="up")
+    m2 += note("G", 3, 24, typ="half", alter=1, stem="up", accidental="sharp")
+    m2 += note("B", 3, 24, typ="half", chord=True, stem="up")
+
+    # Measure 3: key and time change at the measure start (no mode given) and a whole-measure rest.
+    m3 = nattrs(key=-1, time=(3, 4)) + note("C", 3, 36, typ=None, rest=True, rest_measure=True)
+
+    # Measure 4: two voices, so that voice 2 is written after voice 1 but starts with it.
+    m4 = note("G", 2, 12, stem="up") + note("A", 2, 12, stem="up") + note("B", 2, 12, stem="up")
+    m4 += "<backup><duration>36</duration></backup>"
+    m4 += note("C", 2, 36, typ="half", dot=True, voice=2, stem="down")
+
+    # Measure 5: treble clef an octave down, a sixteenth with a forward hook, then a half note.
+    m5 = nattrs(clef=("G", 2, -1))
+    m5 += note("E", 3, 3, typ="16th", stem="up", beams=[(1, "begin"), (2, "forward hook")])
+    m5 += note("F", 3, 9, typ="eighth", dot=True, stem="up", beams=[(1, "end")])
+    m5 += note("G", 3, 24, typ="half", stem="down")
+    m5 += barline("right", style="light-heavy")
+
+    ms = [measure(i + 1, m) for i, m in enumerate([m1, m2, m3, m4, m5])]
+    write("notation_elements.musicxml", score("Notation Elements", [part("P1", ms)], [("P1", "Cello")]))
 
 
 if __name__ == "__main__":

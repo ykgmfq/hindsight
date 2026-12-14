@@ -20,6 +20,7 @@ The generator only saves typing XML; the expected structure of each score is wri
 | `other_piece.musicxml` | analysis (scenario 3.7): "Wandering Song", leaps and dotted rhythms, played against another score to test low confidence |
 | `etude_marked.musicxml` | reports (US4): "Etude in D" in three sections (rehearsal marks A, B, C); ten notes are C#4 (eight on the A string right after a shift, two unmarked); every subdivision occurs |
 | `suite_prelude.musicxml` | analysis (SC-002): 40 bars of sixteenths, one broken-chord figure per bar |
+| `notation_elements.musicxml` | written notation (FR-027): one of each written element, plus slurs, dynamics, articulations, text directions and a lyric that the notation ignores |
 
 ## Building `omr_piece.mxl`
 

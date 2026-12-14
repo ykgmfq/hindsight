@@ -1,11 +1,13 @@
 //! The MusicXML (partwise) parser (FR-003).
 //!
-//! Reads one part into the score model with exact rational time. `roxmltree` never fetches the
-//! DTD (`allow_dtd` only lets it skip over the DOCTYPE that real MusicXML files carry).
+//! Reads one part into the score model and the written notation, with exact rational time.
+//! `roxmltree` never fetches the DTD (`allow_dtd` only lets it skip over the DOCTYPE that real
+//! MusicXML files carry).
 
 use super::consistency::MeasureVoices;
 use super::markings;
 use super::model::*;
+use super::notation::*;
 use crate::error::{Error, ErrorKind, Result};
 use crate::types::Rational;
 use num_rational::Ratio;
@@ -28,6 +30,7 @@ pub(crate) struct Parsed {
     pub marks: Vec<MeasureMarks>,
     pub notes: Vec<ScoreNote>,
     pub voices: Vec<MeasureVoices>,
+    pub notation: Vec<NotationMeasure>,
 }
 
 /// Exact time in quarter notes.
@@ -52,6 +55,133 @@ fn child_text<'a>(n: Node<'a, '_>, name: &str) -> Option<&'a str> {
 /// True when `n` has a child element called `name`.
 fn has_child(n: Node<'_, '_>, name: &str) -> bool {
     child(n, name).is_some()
+}
+
+/// The value of `<attributes><clef>`; `None` for signs the notation does not draw.
+fn read_clef(a: Node<'_, '_>) -> Option<Clef> {
+    // A cello part has one staff, so a clef for another staff is not ours.
+    let c = a.children().find(|c| {
+        c.is_element()
+            && c.tag_name().name() == "clef"
+            && c.attribute("number").is_none_or(|n| n == "1")
+    })?;
+    let sign = match child_text(c, "sign")? {
+        "G" => ClefSign::G,
+        "F" => ClefSign::F,
+        "C" => ClefSign::C,
+        _ => return None,
+    };
+    let line = child_text(c, "line")
+        .and_then(|l| l.parse().ok())
+        .unwrap_or(match sign {
+            ClefSign::G => 2,
+            ClefSign::F => 4,
+            ClefSign::C => 3,
+        });
+    let octave_change = child_text(c, "clef-octave-change")
+        .and_then(|o| o.parse().ok())
+        .unwrap_or(0);
+    Some(Clef {
+        sign,
+        line,
+        octave_change,
+    })
+}
+
+/// The element's beams, lowest level first.
+fn read_beams(n: Node<'_, '_>) -> Vec<Beam> {
+    let mut beams: Vec<Beam> = n
+        .children()
+        .filter(|c| c.is_element() && c.tag_name().name() == "beam")
+        .filter_map(|b| {
+            let kind = match b.text()?.trim() {
+                "begin" => BeamKind::Begin,
+                "continue" => BeamKind::Continue,
+                "end" => BeamKind::End,
+                "forward hook" => BeamKind::ForwardHook,
+                "backward hook" => BeamKind::BackwardHook,
+                _ => return None,
+            };
+            let level = b
+                .attribute("number")
+                .and_then(|l| l.parse().ok())
+                .unwrap_or(1);
+            Some(Beam { level, kind })
+        })
+        .collect();
+    beams.sort_by_key(|b| b.level);
+    beams
+}
+
+/// The tuplet ratio from `<time-modification>`, with the bracket ends from `<tuplet>`.
+fn read_tuplet(n: Node<'_, '_>) -> Option<Tuplet> {
+    let tm = child(n, "time-modification")?;
+    let actual = child_text(tm, "actual-notes")?.parse().ok()?;
+    let normal = child_text(tm, "normal-notes")?.parse().ok()?;
+    let bracket = |kind: &str| {
+        n.descendants().any(|d| {
+            d.is_element() && d.tag_name().name() == "tuplet" && d.attribute("type") == Some(kind)
+        })
+    };
+    Some(Tuplet {
+        actual,
+        normal,
+        bracket_start: bracket("start"),
+        bracket_stop: bracket("stop"),
+    })
+}
+
+/// The element a `<note>` contributes to the notation, before any head is added.
+fn element_of(
+    n: Node<'_, '_>,
+    voice: &str,
+    start: Q,
+    dur: Q,
+    kind: ElementKind,
+    whole_measure: bool,
+) -> NotationElement {
+    NotationElement {
+        voice: voice.to_string(),
+        offset: Rational(start),
+        duration: Rational(dur),
+        kind,
+        whole_measure,
+        note_type: child_text(n, "type").and_then(NoteType::parse),
+        dots: n
+            .children()
+            .filter(|c| c.is_element() && c.tag_name().name() == "dot")
+            .count() as u32,
+        tuplet: read_tuplet(n),
+        grace: child(n, "grace").map(|g| Grace {
+            slash: g.attribute("slash") == Some("yes"),
+        }),
+        stem: match child_text(n, "stem") {
+            Some("up") => Some(Stem::Up),
+            Some("down") => Some(Stem::Down),
+            Some("none") => Some(Stem::None),
+            _ => None,
+        },
+        beams: read_beams(n),
+        heads: Vec::new(),
+    }
+}
+
+/// What the current measure has contributed to the notation so far.
+#[derive(Default)]
+struct MeasureNotation {
+    /// Changes at the measure start.
+    attributes: Attributes,
+    mid_attributes: Vec<MidAttributes>,
+    elements: Vec<NotationElement>,
+    /// The element a following `<chord/>` note joins.
+    last_chord: Option<usize>,
+}
+
+/// `into` with every field `from` sets.
+fn merge_attributes(into: &mut Attributes, from: Attributes) {
+    into.clef = from.clef.or(into.clef);
+    into.key = from.key.or(into.key.take());
+    into.time = from.time.or(into.time);
 }
 
 /// The `<transpose>` values of the part.
@@ -380,6 +510,7 @@ pub(crate) fn parse(
         marks: st.marks,
         notes: st.notes,
         voices: st.voices,
+        notation: st.notation,
     })
 }
 
@@ -396,6 +527,8 @@ struct PartParser<'f> {
     voices: Vec<MeasureVoices>,
     /// Open ties: (voice, written pitch) -> index into `notes`.
     ties: HashMap<(String, String), usize>,
+    notation: Vec<NotationMeasure>,
+    cur: MeasureNotation,
 }
 
 impl<'f> PartParser<'f> {
@@ -411,6 +544,8 @@ impl<'f> PartParser<'f> {
             notes: Vec::new(),
             voices: Vec::new(),
             ties: HashMap::new(),
+            notation: Vec::new(),
+            cur: MeasureNotation::default(),
         }
     }
 
@@ -425,8 +560,19 @@ impl<'f> PartParser<'f> {
         Ok(Ratio::new(divisions_value, d))
     }
 
-    /// Read a measure's `<attributes>`: divisions, time signature and transposition.
-    fn attributes(&mut self, a: Node<'_, '_>) -> Result<()> {
+    /// Read a measure's `<attributes>`: divisions, time signature and transposition, plus the
+    /// clef, key and time signature for the notation. `pos` is where in the measure they apply.
+    fn attributes(&mut self, a: Node<'_, '_>, pos: Q) -> Result<()> {
+        let mut written = Attributes {
+            clef: read_clef(a),
+            key: child(a, "key")
+                .and_then(|k| child_text(k, "fifths")?.parse().ok().map(|f| (k, f)))
+                .map(|(k, fifths)| KeySignature {
+                    fifths,
+                    mode: child_text(k, "mode").map(str::to_string),
+                }),
+            time: None,
+        };
         if let Some(d) = child_text(a, "divisions") {
             let v: i64 = d
                 .parse()
@@ -457,6 +603,7 @@ impl<'f> PartParser<'f> {
                     return Err(bad(self.file, "the time signature has a zero component"));
                 }
                 self.time = Some(Some(TimeSignature { beats, beat_type }));
+                written.time = Some(TimeSignature { beats, beat_type });
             }
         }
         if let Some(t) = child(a, "transpose") {
@@ -470,6 +617,16 @@ impl<'f> PartParser<'f> {
                 chromatic: num("chromatic"),
                 octave_change: num("octave-change"),
             };
+        }
+        if written != Attributes::default() {
+            if pos == Q::from_integer(0) {
+                merge_attributes(&mut self.cur.attributes, written);
+            } else {
+                self.cur.mid_attributes.push(MidAttributes {
+                    offset: Rational(pos),
+                    attributes: written,
+                });
+            }
         }
         Ok(())
     }
@@ -490,11 +647,12 @@ impl<'f> PartParser<'f> {
         let mut jumps: Vec<JumpMark> = Vec::new();
         let mut marks = MeasureMarks::default();
         let first_note = self.notes.len();
+        self.cur = MeasureNotation::default();
 
         for c in m.children().filter(|c| c.is_element()) {
             match c.tag_name().name() {
                 "attributes" => {
-                    self.attributes(c)?;
+                    self.attributes(c, pos)?;
                 }
                 "note" => {
                     let ts = match self.time {
@@ -610,6 +768,26 @@ impl<'f> PartParser<'f> {
             }
         }
 
+        let cur = std::mem::take(&mut self.cur);
+        let mut elements = cur.elements;
+        let mut voice_rank: HashMap<String, usize> = HashMap::new();
+        for e in &elements {
+            let next = voice_rank.len();
+            voice_rank.entry(e.voice.clone()).or_insert(next);
+        }
+        // The sort is stable, so equal keys stay in document order.
+        elements.sort_by_key(|e| (e.offset, voice_rank[&e.voice]));
+        self.notation.push(NotationMeasure {
+            index,
+            number: number.clone(),
+            attributes: (index == 0 || cur.attributes != Attributes::default())
+                .then_some(cur.attributes),
+            mid_attributes: cur.mid_attributes,
+            barline_left: barline_left.clone(),
+            barline_right: barline_right.clone(),
+            elements,
+        });
+
         let sec = String::new();
         self.measures.push(Measure {
             index,
@@ -686,10 +864,19 @@ impl<'f> PartParser<'f> {
             }
         }
         if is_rest {
+            let whole = child(n, "rest").is_some_and(|r| r.attribute("measure") == Some("yes"));
+            self.cur
+                .elements
+                .push(element_of(n, &voice, start, dur, ElementKind::Rest, whole));
+            self.cur.last_chord = None;
             return Ok(());
         }
         let Some(p) = child(n, "pitch") else {
-            return Ok(()); // unpitched or other non-pitched note
+            // Unpitched or other non-pitched note: no score note, so no head either.
+            if !is_chord {
+                self.cur.last_chord = None;
+            }
+            return Ok(());
         };
         let step_text = child_text(p, "step").unwrap_or("");
         let step = Step::parse(step_text).ok_or_else(|| {
@@ -718,15 +905,34 @@ impl<'f> PartParser<'f> {
             c.is_element() && c.tag_name().name() == "tie" && c.attribute("type") == Some("start")
         });
         let written_key = (voice.clone(), Pitch::spell(step, alter, octave));
+        let mut head = NoteHead {
+            written: WrittenPitch {
+                step,
+                alter,
+                octave,
+            },
+            accidental: child_text(n, "accidental").map(Accidental::parse),
+            tie_start,
+            tie_stop,
+            note_id: String::new(),
+            continuation: false,
+            string: None,
+            fingering: None,
+        };
         if tie_stop
             && !is_grace
             && let Some(&ni) = self.ties.get(&written_key)
         {
             let note = &mut self.notes[ni];
             note.duration = Rational(note.duration.0 + dur);
+            head.note_id = note.id.clone();
+            head.continuation = true;
+            head.string = note.string;
+            head.fingering = note.fingering;
             if !tie_start {
                 self.ties.remove(&written_key);
             }
+            self.add_head(n, &voice, start, dur, is_chord, head);
             return Ok(());
         }
 
@@ -783,6 +989,10 @@ impl<'f> PartParser<'f> {
             NoteKind::Single
         };
         let ni = self.notes.len();
+        head.note_id = id.clone();
+        head.string = string;
+        head.fingering = fingering;
+        self.add_head(n, &voice, start, dur, is_chord, head);
         let position = markings::derive_position(string, fingering, pitch.midi);
         self.notes.push(ScoreNote {
             id,
@@ -803,6 +1013,27 @@ impl<'f> PartParser<'f> {
             self.ties.insert(written_key, ni);
         }
         Ok(())
+    }
+
+    /// Put a notehead into the notation: into the open chord for a `<chord/>` note, else into a
+    /// new element.
+    fn add_head(
+        &mut self,
+        n: Node<'_, '_>,
+        voice: &str,
+        start: Q,
+        dur: Q,
+        is_chord: bool,
+        head: NoteHead,
+    ) {
+        if is_chord && let Some(i) = self.cur.last_chord {
+            self.cur.elements[i].heads.push(head);
+            return;
+        }
+        let mut e = element_of(n, voice, start, dur, ElementKind::Chord, false);
+        e.heads.push(head);
+        self.cur.elements.push(e);
+        self.cur.last_chord = Some(self.cur.elements.len() - 1);
     }
 
     /// Read the navigation attributes of a `<sound>`; true when any jump was found.

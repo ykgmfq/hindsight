@@ -910,7 +910,7 @@ pub mod presets {
         }
     }
 
-    /// Scenario 3.2, restart: the performer plays bars 1 to `bar - 1` and the first
+    /// A restart: the performer plays bars 1 to `bar - 1` and the first
     /// `stumble_events` events of bar `bar`, stops, and starts again from the beginning of bar
     /// `bar`. The truth has one `restart` jump whose `to_event` is the first event of `bar`.
     pub fn restart_at_bar(seed: u64, bar: usize, stumble_events: usize) -> PerformanceSpec {
@@ -920,12 +920,12 @@ pub mod presets {
         )
     }
 
-    /// Scenario 3.2, skip: bars `first_bar..=last_bar` are not played.
+    /// A skip: bars `first_bar..=last_bar` are not played.
     pub fn skip_bars(seed: u64, first_bar: usize, last_bar: usize) -> PerformanceSpec {
         clean(seed).with_skip(Anchor::Measure(first_bar - 1), Anchor::Measure(last_bar))
     }
 
-    /// Scenario 3.3: the given events (unfolded indices) sound a wrong pitch, alternating +2, -1,
+    /// Wrong notes: the given events (unfolded indices) sound a wrong pitch, alternating +2, -1,
     /// +1, -2, +3 semitones.
     pub fn wrong_notes(seed: u64, events: &[usize]) -> PerformanceSpec {
         const STEPS: [i32; 5] = [2, -1, 1, -2, 3];
@@ -937,19 +937,19 @@ pub mod presets {
         clean(seed).with_wrong_notes(&wrong)
     }
 
-    /// Scenarios 3.4: a clean take that is `cents` out of tune as a whole (-35, +140, -140 ...).
+    /// A clean take that is `cents` out of tune as a whole (-35, +140, -140 ...).
     pub fn tuned(seed: u64, cents: f64) -> PerformanceSpec {
         clean(seed).with_offset(cents)
     }
 
-    /// Scenario 3.5: a clean take where the double stops sound in full (the default). Use with
+    /// A clean take where the double stops sound in full (the default). Use with
     /// `double_stops.musicxml`.
     pub fn double_stops(seed: u64) -> PerformanceSpec {
         clean(seed).with_double_stops(DoubleStops::Both)
     }
 
     /// A clean take whose tempo changes by `percent` over the bars `first_bar..=last_bar` and stays
-    /// there until the end (scenario 4.4 uses +10). The deviation noise is small so rhythm tests
+    /// there until the end. The deviation noise is small so rhythm tests
     /// are not blurred.
     pub fn drift_over_bars(
         seed: u64,
@@ -965,31 +965,31 @@ pub mod presets {
         )
     }
 
-    /// Scenario 3.7: take of a different piece. The planner does not care which score it plays, so
+    /// A take of a different piece. The planner does not care which score it plays, so
     /// the test imports both scores and performs this spec with the OTHER score's `Score`:
     /// `different_piece(1).perform(&other_piece_score)`, then analyses it against the first score.
     pub fn different_piece(seed: u64) -> PerformanceSpec {
         clean(seed)
     }
 
-    /// Scenario 3.8: `seconds` of exact silence (all samples zero).
+    /// `seconds` of exact silence (all samples zero).
     pub fn silence(seconds: f64) -> Performance {
         Performance::silent(seconds, 0.0, 0)
     }
 
-    /// Scenario 3.8: `seconds` of low noise and no notes (still `silent` to the engine).
+    /// `seconds` of low noise and no notes (still `silent` to the engine).
     pub fn quiet_noise(seconds: f64, seed: u64) -> Performance {
         Performance::silent(seconds, 0.0005, seed)
     }
 
-    /// Scenario 3.8: the first 0.4 s of a clean take (it starts after 50 ms, so it holds one note).
+    /// The first 0.4 s of a clean take (it starts after 50 ms, so it holds one note).
     pub fn too_short(seed: u64) -> PerformanceSpec {
         let mut spec = clean(seed).with_truncate(0.4);
         spec.lead_in_s = 0.05;
         spec
     }
 
-    /// A long take (scenario 3.10, and the 5-minute timing case): the piece is played again and
+    /// A long take (also the 5-minute timing case): the piece is played again and
     /// again (each time a restart in the truth) until the take lasts at least `seconds`.
     pub fn long_take(seed: u64, seconds: f64) -> PerformanceSpec {
         clean(seed).with_repeat_until(seconds)
@@ -1007,17 +1007,17 @@ pub mod presets {
     // ----- etude_marked.musicxml (User Story 4) --------------------------------------------------
 
     /// Pitch deviations the `etude_*` presets give (written name, cents): C#4 is the one the report
-    /// tests look for (about -18 cents, User Story 4). The others are small and distinct.
+    /// tests look for (about -18 cents). The others are small and distinct.
     pub const ETUDE_C_SHARP_4_CENTS: f64 = -18.0;
 
     /// A clean take of `etude_marked.musicxml` where every C#4 (ten of them, eight on the A string
     /// right after a shift) is played 18 cents flat, on top of the usual per-note noise (sd 2,
-    /// at most 4 cents). Scenario 4.2: several of these seeds make the aggregate.
+    /// at most 4 cents). Several of these seeds make an aggregate.
     pub fn etude_marked(seed: u64) -> PerformanceSpec {
         clean(seed).with_pitch_deviation("C#4", ETUDE_C_SHARP_4_CENTS)
     }
 
-    /// Scenario 4.1: an `etude_marked` take with known deviations for several pitches (C#4 -18,
+    /// An `etude_marked` take with known deviations for several pitches (C#4 -18,
     /// F#3 +9, G3 -11, B3 +5 cents) and the whole take `offset` cents out of tune.
     pub fn etude_known(seed: u64, offset: f64) -> PerformanceSpec {
         etude_marked(seed)
@@ -1027,7 +1027,7 @@ pub mod presets {
             .with_offset(offset)
     }
 
-    /// Scenario 4.4: an `etude_marked` take whose tempo rises by `percent` over bars 5 to 8
+    /// An `etude_marked` take whose tempo rises by `percent` over bars 5 to 8
     /// (section B), then returns to the base tempo for section C. Sections A and C stay steady.
     pub fn etude_speedup(seed: u64, percent: f64) -> PerformanceSpec {
         drift_over_bars(seed, 5, 8, percent).with_pitch_deviation("C#4", ETUDE_C_SHARP_4_CENTS)

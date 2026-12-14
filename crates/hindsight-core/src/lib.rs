@@ -3,7 +3,7 @@
 //! The Hindsight engine: score import, take storage, offline analysis and reports. It is a plain
 //! Rust library with no user interface, no sockets and no async runtime. A GUI embeds it in the
 //! same process, and `hindsight-cli` is a thin command-line layer over it. The signatures in
-//! this crate are the contract in `specs/001-headless-backend/contracts/engine-api.md`.
+//! this crate are the contract, written down in `engine-api.md`.
 //!
 //! ## Workflow
 //!
@@ -58,6 +58,7 @@ pub(crate) mod worker;
 
 pub use error::{Error, ErrorKind, Result};
 pub use score::model::*;
+pub use score::notation::*;
 pub use types::*;
 
 use std::path::{Path, PathBuf};
@@ -66,7 +67,7 @@ use std::sync::{Arc, Mutex};
 use store::{MemoryStore, Store, WorkDir};
 
 /// The version of this API and its JSON types.
-pub const API_VERSION: &str = "1.0.0";
+pub const API_VERSION: &str = "1.1.0";
 
 /// Configuration of an [`Engine`].
 #[derive(Debug, Clone)]
@@ -290,6 +291,7 @@ impl Engine {
         self.inner.store.insert_score(store::ScoreRecord {
             summary: imported.summary,
             structure: Arc::new(imported.structure),
+            notation: Arc::new(imported.notation),
             take_ids: Vec::new(),
         })
     }
@@ -315,6 +317,22 @@ impl Engine {
             unfolded: include.unfolded.then(|| structure.unfolded.clone()),
             sections: include.sections.then(|| structure.sections.clone()),
         })
+    }
+
+    /// The cello part of a score as written, for drawing (FR-027). **Does not block**: it returns
+    /// a copy of the notation built at import, without reading the file again.
+    ///
+    /// Every note in `score(id).notes` is linked by exactly one head with `continuation = false`
+    /// and its id as `note_id`; tied continuations link the same id with `continuation = true`.
+    /// It is available for scores that failed the time-signature check.
+    /// Fails with [`ErrorKind::NotFound`] for an unknown id.
+    pub fn notation(&self, id: &ScoreId) -> Result<Notation> {
+        self.guard()?;
+        self.inner
+            .store
+            .notation(id)
+            .map(|n| (*n).clone())
+            .ok_or_else(|| Error::not_found("score", id))
     }
 
     /// Change a score's review status (FR-005). The change is appended to `review_history`;

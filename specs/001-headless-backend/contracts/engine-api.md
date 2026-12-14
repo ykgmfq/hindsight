@@ -1,6 +1,6 @@
 # Contract: `hindsight-core` Engine API and `hindsight` CLI
 
-**Version**: API 1.0.0 (`hindsight_core::API_VERSION`) | **Types**: [hindsight-types.schema.json](./hindsight-types.schema.json) | **Sidecar**: [omr-sidecar.schema.json](./omr-sidecar.schema.json)
+**Version**: API 1.1.0 (`hindsight_core::API_VERSION`) | **Types**: [hindsight-types.schema.json](./hindsight-types.schema.json) | **Sidecar**: [omr-sidecar.schema.json](./omr-sidecar.schema.json)
 
 This is the contract any client relies on (FR-002): the later in-process GUI, a Rust program, or a script using the CLI.
 The Rust signatures below are normative.
@@ -18,7 +18,7 @@ A public-API snapshot test enforces that.
 ## Construction and lifetime
 
 ```rust
-pub const API_VERSION: &str = "1.0.0";
+pub const API_VERSION: &str = "1.1.0";
 
 pub struct EngineConfig {
     pub ear_training_enabled: bool,  // default false
@@ -67,6 +67,7 @@ Their JSON `reason` is the snake_case name, for example `TakeNotComplete` become
 | `import_score(&self, req: ImportScore)` | `ScoreSummary` | `InvalidPath`, `InvalidScore`, `InvalidSidecar`, `AmbiguousPart`, `DuplicateScore` | Blocks. See below. |
 | `scores(&self)` | `Vec<ScoreSummary>` | – | In import order. |
 | `score(&self, id: &ScoreId, include: Include)` | `Score` | `NotFound` | `Include::ALL` by default: measures, notes, unfolded, sections. |
+| `notation(&self, id: &ScoreId)` | `Notation` | `NotFound` | Non-blocking. The cello part as written, for drawing. See below. |
 | `set_review_status(&self, id: &ScoreId, status: ReviewStatus)` | `ScoreSummary` | `NotFound` | FR-005. Earlier reports keep their status. |
 | `create_take(&self, score: &ScoreId, label: Option<String>)` | `Take` (state `receiving`) | `NotFound` | |
 | `attach_media(&self, take: &TakeId, path: &Path)` | `Take` (state `complete`) | `NotFound`, `InvalidPath`, `MediaAlreadyComplete`, `MediaInProgress`, `UndecodableMedia`, `NoAudioTrack`, `TooLarge`, `TooLong`, `Interrupted`, `SourceChanged` | Blocks. See below. |
@@ -76,7 +77,7 @@ Their JSON `reason` is the snake_case name, for example `TakeNotComplete` become
 | `start_analysis(&self, take: &TakeId)` | `Analysis` (state `queued`) | `NotFound`, `TakeNotComplete`, `ScoreInconsistent` | Does not block. Every call creates a new analysis (FR-012). |
 | `analysis(&self, id: &AnalysisId)` | `Analysis` | `NotFound` | Includes `result` once succeeded. |
 | `analyses(&self, take: &TakeId)` | `Vec<Analysis>` | `NotFound` | Oldest first, `result` = `None`. |
-| `take_report(&self, take: &TakeId)` | `TakeReport` | `NotFound`, `TakeNotComplete`, `AnalysisNotReady`, `RatingRequired` | Uses the latest successful analysis. If neither the analysis nor the score's review status has changed, it returns the existing record. With ear training on, the first success locks the rating. |
+| `take_report(&self, take: &TakeId)` | `TakeReport` | `NotFound`, `TakeNotComplete`, `AnalysisNotReady`, `RatingRequired` | Uses the latest successful analysis. If neither the analysis nor the score's review status has changed, it returns the existing record. With ear training on, the first success locks the rating. It also itemises missed notes, extra notes and jumps (see below). |
 | `aggregate_report(&self, score: &ScoreId)` | `AggregateReport` | `NotFound` | One score only. Lists left-out takes by reason. |
 | `report(&self, id: &ReportId)` | `Report` (`Take` or `Aggregate`) | `NotFound` | Any earlier report, unchanged. |
 
@@ -119,6 +120,34 @@ Identifiers (`ScoreId`, `TakeId`, `AnalysisId`, `ReportId`) are newtypes over st
 - Video files are accepted, and only their audio track is used.
   The chosen track and why it was chosen are in `media.audio_track`.
 
+### `notation` behaviour (FR-027)
+
+- `notation` returns what import stored with the score and never opens the file.
+- It covers the elements of FR-027 and nothing else.
+  Cue notes are left out, as they are from the score's notes.
+- `measures` has the same length, order, `index` and `number` as `Score.measures`.
+- Pitches are as written in the file, before any `<transpose>`.
+  A head's `accidental` is set only when the file prints one.
+- **Linking** (clients rely on it):
+  every note in `score(id).notes` is linked by exactly one head with `note_id` set to its id and `continuation = false`.
+  Each tied continuation links the same id with `continuation = true`.
+  No head links an id that is not in `notes`.
+- It is available for scores with `consistency.consistent = false`.
+- Identical score bytes and part give an identical `Notation`.
+
+### Take report itemisation (FR-028)
+
+`TakeReport` carries three lists, and `ReportNote` carries `attempt`.
+
+- `missed: Vec<ReportMissed>`: one entry per score event inside the aligned range that was not played, with its note id, measure number, unfolded beat, section and pass.
+  `counts.missed == missed.len()`.
+- `extra: Vec<ReportExtra>`: one entry per played note with no score note, with its time in the recording, the nearest written pitch name (after the take's tuning offset is removed, spelled with sharps) and `after_note_id`, the last matched score note that starts before it, or `None` before the first.
+  `counts.extra == extra.len()`.
+- `jumps: Vec<ReportJump>`: one entry per jump, with its kind, time, the first score note of the events before and after it, and their measure numbers.
+- `ReportNote.attempt`: 1 for the first time a note's unfolded event is matched in the take (in time order), and one more for each earlier match of the same event, so notes played again after a restart carry 2 or higher.
+- The lists are empty for `low_confidence` and `not_analysable` takes, like `notes`.
+  Ear training withholds them with the rest of the report (`RatingRequired`).
+
 ## Guarantees for the silence rule (Principle I, FR-010, SC-007)
 
 - The API takes media only as a finished file.
@@ -156,10 +185,13 @@ hindsight run   --score PATH [--sidecar PATH | --no-sidecar] [--provenance hand_
                 --take PATH [--take PATH …] [--label TEXT …]
                 [--ear-training --rating poor|average|above_average …]   # one --rating per --take, in order
                 [--no-aggregate] [--pretty]
-hindsight score PATH [--sidecar PATH] [--part ID] [--pretty]   # import only; prints Score (structure, status, consistency)
+hindsight score PATH [--sidecar PATH] [--part ID] [--notation] [--pretty]
+                                                               # import only; prints Score (structure, status, consistency)
 hindsight info  [--pretty]                                     # prints SystemInfo
 ```
 
+- `score` prints `$defs/Score`.
+  With `--notation` it prints `$defs/ScoreWithNotation` instead: the same score under `score`, and the written notation under `notation`.
 - `run` prints `$defs/RunOutput`.
   It imports the score, then for each take: creates it, attaches the media, runs the analysis (waiting for it), applies the rating if one is given, and builds the take report.
   Finally it builds the aggregate, unless `--no-aggregate` is passed.

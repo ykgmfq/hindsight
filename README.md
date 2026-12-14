@@ -23,15 +23,13 @@ Prerequisites (on Fedora Atomic, install inside a toolbox or with Homebrew):
 | clang / libclang and pkg-config | `ffmpeg-next` generates its bindings at build time | `brew install llvm pkg-config`, or `sudo dnf install clang pkgconf-pkg-config` |
 
 ```sh
-pkg-config --modversion libavformat libavcodec libswresample   # should print three versions
+pkg-config --modversion libavformat libavcodec libswresample
 cargo build --workspace --release
 cargo test --workspace                                         # unit, integration, contract, CLI
 cargo test -p hindsight-core --release -- --ignored perf       # timing checks (SC-002, SC-003)
 cargo fmt --all --check
 cargo clippy --workspace -- -D warnings
 ```
-
-The same checks run in CI.
 
 ## CLI usage
 
@@ -44,6 +42,7 @@ F=crates/hindsight-core/tests/fixtures
 
 $B info --pretty                                      # versions and reference
 $B score $F/scores/scale_g_major.musicxml --pretty    # import only: structure, status, consistency
+$B score $F/scores/scale_g_major.musicxml --notation --pretty   # also the written notation, as {score, notation}
 $B run --score $F/scores/scale_g_major.musicxml --provenance hand_authored \
        --take $F/media/scale_g_major.m4a --take $F/media/scale_g_major_restart.webm \
        --pretty > run.json                            # one report per take, plus an aggregate

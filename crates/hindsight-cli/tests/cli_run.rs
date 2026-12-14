@@ -16,7 +16,7 @@ fn info_prints_system_info() {
     let v = stdout_json(&out);
     assert_valid("SystemInfo", &v);
     assert_eq!(v["reference"]["id"], "melodic-pythagorean-a");
-    assert_eq!(v["api_version"], "1.0.0");
+    assert_eq!(v["api_version"], "1.1.0");
     assert!(
         String::from_utf8_lossy(&out.stdout).contains("\n  "),
         "--pretty indents"
@@ -57,6 +57,66 @@ fn score_reports_an_inconsistent_score_without_failing() {
     assert_valid("Score", &v);
     assert_eq!(v["consistency"]["consistent"], false);
     assert_eq!(v["consistency"]["issues"][0]["measure_number"], "5");
+}
+
+#[test]
+fn score_with_notation_prints_score_and_notation_and_the_bare_output_is_unchanged() {
+    let path = score_fixture("scale_g_major.musicxml");
+    let bare = bin().arg("score").arg(&path).output().unwrap();
+    let with = bin()
+        .arg("score")
+        .arg(&path)
+        .arg("--notation")
+        .output()
+        .unwrap();
+    for out in [&bare, &with] {
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+    let bare = stdout_json(&bare);
+    assert_valid("Score", &bare);
+    assert!(bare.get("notation").is_none() && bare.get("score").is_none());
+    let both = stdout_json(&with);
+    assert_valid("ScoreWithNotation", &both);
+    let mut keys: Vec<_> = both.as_object().unwrap().keys().cloned().collect();
+    keys.sort();
+    assert_eq!(keys, ["notation", "score"]);
+    // Score ids are fresh per invocation, so everything else must be equal.
+    let (mut a, mut b) = (both["score"].clone(), bare.clone());
+    for v in [&mut a, &mut b] {
+        v["id"] = serde_json::Value::Null;
+        v["imported_at"] = serde_json::Value::Null;
+        v["review_history"] = serde_json::Value::Null;
+    }
+    assert_eq!(a, b);
+    assert_eq!(both["notation"]["score_id"], both["score"]["id"]);
+    assert_eq!(
+        both["notation"]["measures"].as_array().unwrap().len(),
+        both["score"]["measures"].as_array().unwrap().len()
+    );
+    assert_eq!(
+        both["notation"]["measures"][0]["attributes"]["clef"]["sign"],
+        "F"
+    );
+}
+
+#[test]
+fn score_with_notation_still_prints_notation_for_an_inconsistent_score() {
+    let out = bin()
+        .arg("score")
+        .arg(score_fixture("bad_measure.musicxml"))
+        .arg("--notation")
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let v = stdout_json(&out);
+    assert_valid("ScoreWithNotation", &v);
+    assert_eq!(v["score"]["consistency"]["consistent"], false);
+    assert!(!v["notation"]["measures"].as_array().unwrap().is_empty());
 }
 
 #[test]
@@ -195,7 +255,7 @@ fn run_analyses_every_take_and_builds_the_aggregate() {
     let v = stdout_json(&out);
     assert_valid("RunOutput", &v);
 
-    assert_eq!(v["api_version"], "1.0.0");
+    assert_eq!(v["api_version"], "1.1.0");
     assert!(v["error"].is_null());
     assert_eq!(v["score"]["title"], "G Major Scale");
     assert_eq!(v["score"]["take_count"], 2);
@@ -228,6 +288,42 @@ fn run_analyses_every_take_and_builds_the_aggregate() {
         !String::from_utf8_lossy(&out.stdout).contains("take 1 done"),
         "progress must not reach stdout"
     );
+}
+
+#[test]
+fn run_on_the_restart_take_itemises_jumps_missed_and_extra() {
+    let out = run_cmd()
+        .arg("--take")
+        .arg(media_fixture("scale_g_major_restart.webm"))
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0), "{}", stderr_text(&out));
+    let v = stdout_json(&out);
+    assert_valid("RunOutput", &v);
+    let report = &v["takes"][0]["report"];
+    let jumps = report["jumps"].as_array().expect("jumps");
+    assert_eq!(jumps.len(), 1, "{jumps:?}");
+    assert_eq!(jumps[0]["kind"], "restart");
+    assert_eq!(jumps[0]["from_measure_number"], "9");
+    assert_eq!(jumps[0]["to_measure_number"], "9");
+    let missed = report["missed"].as_array().expect("missed");
+    let extra = report["extra"].as_array().expect("extra");
+    assert_eq!(
+        missed.len() as u64,
+        report["counts"]["missed"].as_u64().unwrap()
+    );
+    assert_eq!(
+        extra.len() as u64,
+        report["counts"]["extra"].as_u64().unwrap()
+    );
+    let attempts: Vec<u64> = report["notes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| n["attempt"].as_u64().unwrap())
+        .collect();
+    assert_eq!(attempts.iter().filter(|a| **a == 2).count(), 2);
+    assert!(attempts.iter().all(|a| (1..=2).contains(a)));
 }
 
 #[test]

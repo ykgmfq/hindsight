@@ -5,6 +5,7 @@
 
 use crate::error::{Error, ErrorKind, Result};
 use crate::score::model::{ScoreStructure, Warning};
+use crate::score::notation::Notation;
 use crate::types::{Analysis, AnalysisId, Report, ReportId, ScoreId, ScoreSummary, Take, TakeId};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -15,6 +16,7 @@ use std::sync::{Arc, RwLock};
 pub(crate) struct ScoreRecord {
     pub summary: ScoreSummary,
     pub structure: Arc<ScoreStructure>,
+    pub notation: Arc<Notation>,
     pub take_ids: Vec<TakeId>,
 }
 
@@ -27,6 +29,8 @@ pub(crate) trait Store: Send + Sync {
     fn scores(&self) -> Vec<ScoreSummary>;
     /// One score with its structure.
     fn score(&self, id: &ScoreId) -> Option<(ScoreSummary, Arc<ScoreStructure>)>;
+    /// The written notation of a score.
+    fn notation(&self, id: &ScoreId) -> Option<Arc<Notation>>;
     /// Update a score in place; `None` when it does not exist.
     fn update_score(
         &self,
@@ -158,6 +162,10 @@ impl Store for MemoryStore {
         st.scores
             .get(id)
             .map(|r| (summary_of(r), Arc::clone(&r.structure)))
+    }
+
+    fn notation(&self, id: &ScoreId) -> Option<Arc<Notation>> {
+        self.read().scores.get(id).map(|r| Arc::clone(&r.notation))
     }
 
     fn update_score(

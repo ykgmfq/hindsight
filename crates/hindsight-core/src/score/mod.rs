@@ -5,6 +5,7 @@ pub(crate) mod markings;
 pub mod model;
 pub(crate) mod musicxml;
 pub(crate) mod mxl;
+pub mod notation;
 pub(crate) mod sections;
 pub(crate) mod sidecar;
 pub(crate) mod unfold;
@@ -24,6 +25,7 @@ const MAX_SCORE_BYTES: u64 = 256 * 1024 * 1024;
 pub(crate) struct Imported {
     pub summary: ScoreSummary,
     pub structure: ScoreStructure,
+    pub notation: notation::Notation,
 }
 
 /// The `<stem>.omr.json` path next to `score`.
@@ -169,6 +171,7 @@ fn build(
         marks,
         mut notes,
         voices,
+        notation,
     } = parsed;
     let issues = consistency::check(&measures, &voices);
     let consistency = Consistency {
@@ -187,10 +190,16 @@ fn build(
             ),
         ));
     }
+    let notation = notation::Notation {
+        api_version: crate::API_VERSION.to_string(),
+        score_id: ScoreId::generate(),
+        part_id: part.id.clone(),
+        measures: notation,
+    };
     let now = Timestamp::now();
     let size_bytes = std::fs::metadata(&req.path).map(|m| m.len()).unwrap_or(0);
     let summary = ScoreSummary {
-        id: ScoreId::generate(),
+        id: notation.score_id.clone(),
         title,
         source: ScoreSource {
             path: req.path.display().to_string(),
@@ -223,5 +232,6 @@ fn build(
             unfolded,
             sections,
         },
+        notation,
     })
 }
