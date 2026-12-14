@@ -1,5 +1,5 @@
-//! Systems (research R7): greedy breaking, justification, x placement and the drawing of one
-//! system's items. System-local staff spaces; see `items.rs`.
+//! Systems: greedy breaking, justification, x placement and the drawing of one system's items.
+//! System-local staff spaces; see `items.rs`.
 
 use super::barlines::{self, EndingPart};
 use super::beams;
@@ -13,6 +13,7 @@ use super::ties::{self, MeasureGeom};
 use super::{ColPrivate, MeasurePrivate};
 use crate::geom::Rect;
 use crate::items::{ItemTag, SysBuilder, TagKind};
+use crate::marks::{RESERVE_ABOVE, RESERVE_BELOW, RING_HALF, RING_PAD};
 use crate::{Align, Role};
 use hindsight_core::{EndingType, Rational};
 
@@ -21,15 +22,9 @@ pub(super) const MARGIN: f32 = 0.5;
 /// Size of a measure number and gap above things.
 const NUMBER_SIZE: f32 = 1.2;
 const GAP: f32 = 0.3;
-/// Padding of a mark ring around its head, half its stroke, and the clearance `draw_marks` keeps.
-const RING_PAD: f32 = 0.25;
-const RING_HALF: f32 = 0.05 + 0.01;
-/// Reserved room per head above and below (research R12), and the height of a jump lane.
-/// Per head: a tier-4 triangle (1.0) or chevron (1.2) and the gap of 0.3 to the next.
-pub(super) const RESERVE_ABOVE: f32 = 1.3;
 /// Half the widest tier-4 mark.
 const MARK_HALF_W: f32 = 0.6;
-pub(super) const RESERVE_BELOW: f32 = 1.5;
+/// Height of a jump lane.
 pub(super) const LANE_HEIGHT: f32 = 1.86;
 pub(super) const LANES: f32 = 2.0;
 
@@ -40,6 +35,7 @@ pub(super) struct SysSpec {
     pub natural: f32,
 }
 
+/// Width of what precedes the first measure's content when measure `i` starts a system.
 fn start_width(plans: &[MeasurePlan<'_>], i: usize) -> f32 {
     let p = &plans[i];
     let prev_key = if i == 0 {
@@ -54,6 +50,8 @@ fn start_width(plans: &[MeasurePlan<'_>], i: usize) -> f32 {
     w + barlines::start_width(p.left())
 }
 
+/// The time signature to draw at the start of a system that begins with measure `i`: the one in
+/// force for the first measure, a changed one otherwise.
 fn start_time(plans: &[MeasurePlan<'_>], i: usize) -> Option<hindsight_core::TimeSignature> {
     if i == 0 {
         plans[i].time
@@ -62,17 +60,20 @@ fn start_time(plans: &[MeasurePlan<'_>], i: usize) -> Option<hindsight_core::Tim
     }
 }
 
+/// Width of the barline that ends a system with measure `i`.
 fn end_width(plans: &[MeasurePlan<'_>], i: usize) -> f32 {
     barlines::boundary_width(plans[i].right(), None)
 }
 
+/// Width added to a system by appending measure `k`: the barline before it, its changes and its
+/// core.
 fn add_width(plans: &[MeasurePlan<'_>], k: usize) -> f32 {
     barlines::boundary_width(plans[k - 1].right(), plans[k].left())
         + plans[k].attr_w()
         + plans[k].core_w
 }
 
-/// Fill systems greedily up to `width` staff spaces.
+/// Fills systems greedily up to `width` staff spaces.
 pub(super) fn break_systems(plans: &[MeasurePlan<'_>], width: f32) -> Vec<SysSpec> {
     let mut out = Vec::new();
     let mut i = 0;
@@ -97,7 +98,7 @@ pub(super) fn break_systems(plans: &[MeasurePlan<'_>], width: f32) -> Vec<SysSpe
     out
 }
 
-/// Add an item to a skyline. Glyphs enter by their bounding box (cheap, and slightly cautious);
+/// Adds an item to a skyline. Glyphs enter by their bounding box (cheap, and slightly cautious);
 /// everything else by its outline.
 pub(super) fn sky_add(sky: &mut Skyline, item: &crate::Item) {
     match item {
@@ -205,6 +206,7 @@ pub(super) struct Built {
     pub measures: Vec<MeasurePrivate>,
 }
 
+/// The rectangle with the given edges.
 fn rect_of(x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
     Rect {
         x: x0,
@@ -214,6 +216,7 @@ fn rect_of(x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
     }
 }
 
+/// A number that orders heads by written pitch, in semitones from C0; saturating, never panics.
 fn pitch_value(h: &hindsight_core::NoteHead) -> i32 {
     use hindsight_core::Step;
     let semis = match h.written.step {
@@ -232,7 +235,7 @@ fn pitch_value(h: &hindsight_core::NoteHead) -> i32 {
         .saturating_add(h.written.alter)
 }
 
-/// Build one system. `target` is the width to justify to, or `None` for natural width.
+/// Builds one system. `target` is the width to justify to, or `None` for natural width.
 pub(super) fn build(
     plans: &mut [MeasurePlan<'_>],
     spec: &SysSpec,
@@ -264,7 +267,6 @@ pub(super) fn build(
     let mut b = SysBuilder::default();
     staff::staff_lines(0.0, width, &mut b);
 
-    // System start.
     let mut x = MARGIN;
     {
         let p = &plans[first];
@@ -316,7 +318,6 @@ pub(super) fn build(
         if mi + 1 == last && target.is_some() {
             x1 = width - end_w;
         }
-        // Columns.
         let mp = &mut plans[mi];
         let mut cursor = core_start + mp.lead;
         for c in mp.cols.iter_mut() {
@@ -356,7 +357,6 @@ pub(super) fn build(
         barlines::end_items(end_x, p.right(), p.index, &mut b);
     }
 
-    // Notes, beams, ties.
     let mut draws: Vec<NoteDraw> = Vec::new();
     for (n, mi) in (first..last).enumerate() {
         let p = &plans[mi];
@@ -496,7 +496,6 @@ pub(super) fn build(
         let next = columns[i + 1].x0;
         columns[i].next_x0 = limits[i].map_or(next, |l| l.min(next));
     }
-    // Markings.
     {
         let mut order: Vec<(usize, i32, usize, usize, usize)> = Vec::new();
         let mut ci = 0;
@@ -645,7 +644,6 @@ pub(super) fn build(
         }
         mi = j + 1;
     }
-    // Extents.
     let room_top = if reserve {
         psky.top_over(0.0, width)
     } else {

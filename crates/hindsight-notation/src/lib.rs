@@ -282,7 +282,7 @@ impl Tier {
     pub fn get(self) -> u8 {
         self.0
     }
-    /// 0.4, 0.6, 0.8 or 1.0.
+    /// The size of this tier's marks relative to tier 4, in both dimensions.
     pub fn scale(self) -> f32 {
         match self.0 {
             1 => 0.4,
@@ -322,6 +322,7 @@ pub struct SvgOptions {
 mod tests {
     use super::*;
 
+    /// The width and staff space of a request after clamping.
     fn clamp(width: f32, staff_space: f32) -> (f32, f32) {
         let c = LayoutRequest {
             width,

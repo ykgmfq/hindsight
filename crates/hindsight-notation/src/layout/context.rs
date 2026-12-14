@@ -1,4 +1,4 @@
-//! Clef, key and time in force, and accidental memory (research R8, FR-006).
+//! Clef, key and time in force, and accidental memory.
 
 use crate::Glyph;
 use hindsight_core::{Accidental, Attributes, Clef, ClefSign, NoteHead, Step, TimeSignature};
@@ -7,9 +7,9 @@ use std::collections::BTreeMap;
 /// The state a measure walk carries.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Context {
-    /// Clef in force (default: bass clef, F on line 4).
+    /// Clef in force.
     pub clef: Clef,
-    /// Key signature in force as fifths (default 0).
+    /// Key signature in force, as a number of fifths.
     pub key: i32,
     /// Time signature in force, if any has been given.
     pub time: Option<TimeSignature>,
@@ -28,6 +28,7 @@ const SHARP_ORDER: [u8; 7] = [3, 0, 4, 1, 5, 2, 6];
 /// Letters in the order flats are added.
 const FLAT_ORDER: [u8; 7] = [6, 2, 5, 1, 4, 0, 3];
 
+/// The index of a step, C = 0.
 fn step_index(step: Step) -> u8 {
     match step {
         Step::C => 0,
@@ -145,6 +146,7 @@ mod tests {
     use super::*;
     use hindsight_core::{KeySignature, WrittenPitch};
 
+    /// A head without a printed accidental that is not a tied continuation.
     fn head(step: Step, alter: i32, octave: i32) -> NoteHead {
         NoteHead {
             written: WrittenPitch {
@@ -162,11 +164,13 @@ mod tests {
         }
     }
 
+    /// `h` with a printed accidental.
     fn printed(mut h: NoteHead, accidental: Accidental) -> NoteHead {
         h.accidental = Some(accidental);
         h
     }
 
+    /// A fresh context with the given key signature.
     fn keyed(fifths: i32) -> Context {
         let mut c = Context::new();
         c.apply(&Attributes {

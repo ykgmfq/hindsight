@@ -1,5 +1,5 @@
 //! Staff geometry and the drawing of clefs, key signatures, time signatures and ledger lines
-//! (research R8). System-local staff spaces; see `items.rs`.
+//! in system-local staff spaces; see `items.rs`.
 
 use crate::geom::Point;
 use crate::glyph::{Glyph, LEDGER_LINE_EXTENSION, LEDGER_LINE_THICKNESS, STAFF_LINE_THICKNESS};
@@ -13,6 +13,7 @@ const KEY_SPACING: f32 = 0.1;
 /// Scale of the 8vb clef at change size (it has no change glyph).
 const CHANGE_SCALE: f32 = 0.75;
 
+/// The number of diatonic steps of a pitch above C0, counting only natural notes.
 fn diatonic_index(step: Step, octave: i32) -> i32 {
     let s = match step {
         Step::C => 0,
@@ -76,7 +77,7 @@ pub fn clef_width(clef: &Clef, change: bool) -> f32 {
     glyph.bounds().width * scale + TRAILING_GAP
 }
 
-/// Draw a clef with its left edge at `x`; returns its width as [`clef_width`].
+/// Draws a clef with its left edge at `x`; returns its width as [`clef_width`].
 pub fn clef_items(clef: &Clef, x: f32, change: bool, measure: usize, b: &mut SysBuilder) -> f32 {
     let (glyph, scale) = clef_glyph(clef, change);
     // The SMuFL origin of a clef sits on the line it marks.
@@ -91,7 +92,7 @@ pub fn clef_items(clef: &Clef, x: f32, change: bool, measure: usize, b: &mut Sys
     clef_width(clef, change)
 }
 
-/// Fold a position into the staff's range so accidentals avoid ledger lines.
+/// Folds a position into the staff's range so that accidentals avoid ledger lines.
 fn wrap_pos(mut p: i32) -> i32 {
     while p > 9 {
         p -= 7;
@@ -147,6 +148,7 @@ fn cancelled(fifths: i32, previous: Option<i32>) -> std::ops::Range<usize> {
     from.min(old_n)..old_n
 }
 
+/// Width of a glyph's ink in staff spaces.
 fn glyph_width(g: Glyph) -> f32 {
     g.bounds().width
 }
@@ -169,7 +171,7 @@ pub fn key_width(fifths: i32, previous: Option<i32>) -> f32 {
         + TRAILING_GAP
 }
 
-/// Draw a key signature; when `previous` is the key in force before and the change removes
+/// Draws a key signature; when `previous` is the key in force before and the change removes
 /// accidentals, naturals for the removed ones come first. Returns the width as [`key_width`].
 pub fn key_items(
     fifths: i32,
@@ -202,6 +204,7 @@ pub fn key_items(
     key_width(fifths, previous)
 }
 
+/// The time-signature glyph of a decimal digit.
 fn digit_glyph(d: u32) -> Glyph {
     [
         Glyph::TimeSig0,
@@ -223,6 +226,7 @@ fn digit_advance(g: Glyph) -> f32 {
     b.width + 2.0 * b.x
 }
 
+/// The time-signature glyphs of a number, most significant digit first.
 fn digits(n: u32) -> Vec<Glyph> {
     n.to_string()
         .bytes()
@@ -230,6 +234,7 @@ fn digits(n: u32) -> Vec<Glyph> {
         .collect()
 }
 
+/// Width of a number written with time-signature digits.
 fn number_width(n: u32) -> f32 {
     digits(n).into_iter().map(digit_advance).sum()
 }
@@ -239,7 +244,7 @@ pub fn time_width(time: &TimeSignature) -> f32 {
     number_width(time.beats).max(number_width(time.beat_type)) + TRAILING_GAP
 }
 
-/// Draw a time signature as numerals; returns its width.
+/// Draws a time signature as numerals; returns its width.
 pub fn time_items(time: &TimeSignature, x: f32, measure: usize, b: &mut SysBuilder) -> f32 {
     let widest = number_width(time.beats).max(number_width(time.beat_type));
     let tag = ItemTag::owned(TagKind::TimeSig, measure, usize::MAX);
@@ -314,6 +319,7 @@ mod tests {
         octave_change: -1,
     };
 
+    /// A natural written pitch.
     fn p(step: Step, octave: i32) -> WrittenPitch {
         WrittenPitch {
             step,
@@ -322,6 +328,7 @@ mod tests {
         }
     }
 
+    /// The (glyph, x, y) of every item, which must all be glyphs.
     fn glyph_ys(b: &SysBuilder) -> Vec<(Glyph, f32, f32)> {
         b.items
             .iter()
@@ -534,6 +541,7 @@ mod tests {
         assert!((w - (two + 1.0)).abs() < 1e-5);
     }
 
+    /// The y of every ledger line drawn for a head at `pos`, after checking tags and extent.
     fn ledger_ys(pos: i32) -> Vec<f32> {
         let mut b = SysBuilder::default();
         ledger_lines(pos, 5.0, 1.18, 1.0, 2, 7, &mut b);

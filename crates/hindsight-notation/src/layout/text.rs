@@ -1,5 +1,5 @@
-//! Text frames (research R10): the renderer cannot measure the painter's font, so it estimates
-//! the extent and reserves a frame the painter must fit the text into.
+//! Text frames: the renderer cannot measure the painter's font, so it estimates the extent and
+//! reserves a frame the painter must fit the text into.
 
 use crate::geom::Rect;
 use crate::{Align, Item, Role};
@@ -7,8 +7,8 @@ use crate::{Align, Item, Role};
 /// Frame height in em.
 pub const FRAME_HEIGHT_EM: f32 = 1.3;
 
-/// Estimated width of `text` at `size`: 0.6 em per scalar value below U+0800, 1.0 em otherwise,
-/// plus 0.2 em.
+/// Estimated width of `text` at `size`: a narrow advance per scalar value in the Latin and nearby
+/// ranges, a full em for wider scripts, plus a small margin.
 pub fn estimate_width(text: &str, size: f32) -> f32 {
     let em: f32 = text
         .chars()

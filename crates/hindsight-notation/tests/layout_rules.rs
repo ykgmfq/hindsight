@@ -1,4 +1,4 @@
-//! Layout rules, each test named after its spec scenario or requirement.
+//! Layout rules, checked on every fixture.
 //!
 //! Expected values come from the notation the engine returns (the written clef, key, time,
 //! barlines, endings and markings) and from hand-written rules, never from the layout itself.
@@ -18,7 +18,7 @@ fn requests() -> Vec<LayoutRequest> {
     standard_requests()
 }
 
-/// Run `check` for every fixture and request, collecting every failure.
+/// Runs `check` for every fixture and request, collecting every failure.
 fn for_every_layout(
     mut check: impl FnMut(&str, &LayoutRequest, &Layout, &Notation) -> Vec<String>,
 ) {
@@ -102,6 +102,7 @@ fn bottom_line(clef: &Clef) -> i32 {
 
 // ---- items ---------------------------------------------------------------------------------
 
+/// The glyph of a glyph item.
 fn glyph_of(item: &Item) -> Option<Glyph> {
     match item {
         Item::Glyph { glyph, .. } => Some(*glyph),
@@ -109,6 +110,7 @@ fn glyph_of(item: &Item) -> Option<Glyph> {
     }
 }
 
+/// The text of a text item.
 fn text_of(item: &Item) -> Option<&str> {
     match item {
         Item::Text { text, .. } => Some(text),
@@ -116,6 +118,7 @@ fn text_of(item: &Item) -> Option<&str> {
     }
 }
 
+/// The left edge of an item, or infinity if it has no extent.
 fn left_edge(item: &Item) -> f32 {
     item_bounds(item).map_or(f32::INFINITY, |b| b.x)
 }
@@ -137,10 +140,12 @@ fn start_items(sys: &System, kind: TagKind) -> Vec<&Item> {
         .collect()
 }
 
+/// The digit of a time-signature glyph.
 fn digit_of(g: Glyph) -> Option<u32> {
     g.smufl_name().strip_prefix("timeSig")?.parse().ok()
 }
 
+/// The decimal digits of a number.
 fn digits(n: u32) -> Vec<u32> {
     n.to_string()
         .chars()
@@ -148,6 +153,7 @@ fn digits(n: u32) -> Vec<u32> {
         .collect()
 }
 
+/// The sorted digits of both numbers of a time signature.
 fn time_digits(t: &TimeSignature) -> Vec<u32> {
     let mut d = digits(t.beats);
     d.extend(digits(t.beat_type));
@@ -155,9 +161,9 @@ fn time_digits(t: &TimeSignature) -> Vec<u32> {
     d
 }
 
-// ---- US1 rules ---------------------------------------------------------------------------
+// ---- rules ---------------------------------------------------------------------------------
 
-/// `data-model.md` `Layout.systems`, `System.measures`.
+/// The systems' measure ranges cover every measure once, in order, without empty systems.
 #[test]
 fn every_measure_is_in_exactly_one_system_in_order() {
     for_every_layout(|_, _, layout, n| {
@@ -185,8 +191,7 @@ fn every_measure_is_in_exactly_one_system_in_order() {
     });
 }
 
-/// FR-009, `data-model.md` System: clef and key at every system start, time on the first only
-/// (and where the time changes).
+/// Clef and key at every system start, time on the first only (and where the time changes).
 #[test]
 fn every_system_starts_with_clef_and_key_and_the_first_also_with_the_time_signature() {
     const CLEFS: [Glyph; 4] = [Glyph::GClef, Glyph::FClef, Glyph::CClef, Glyph::GClef8vb];
@@ -254,8 +259,8 @@ fn every_system_starts_with_clef_and_key_and_the_first_also_with_the_time_signat
     });
 }
 
-/// FR-004, clarification 2026-12-14: every system but the first carries its first measure's
-/// number as a text item; the first none.
+/// Every system but the first carries its first measure's number as a text item; the first
+/// carries none.
 #[test]
 fn every_system_but_the_first_carries_its_first_measure_number() {
     for_every_layout(|_, _, layout, n| {
@@ -282,7 +287,7 @@ fn every_system_but_the_first_carries_its_first_measure_number() {
     });
 }
 
-/// US1 scenario 2: a clef change uses a change-size clef glyph (or the scaled `gClef8vb`),
+/// A clef change uses a change-size clef glyph (or the scaled `gClef8vb`),
 /// and a clef change inside a measure sits between the heads before it and after it.
 #[test]
 fn a_clef_change_uses_a_change_glyph_at_its_offset() {
@@ -386,7 +391,7 @@ fn a_clef_change_uses_a_change_glyph_at_its_offset() {
     });
 }
 
-/// US1 scenario 2: heads sit on the staff position of their written pitch in the clef in
+/// Heads sit on the staff position of their written pitch in the clef in
 /// force, so heads after a clef change move to the new clef's positions.
 #[test]
 fn heads_sit_at_the_staff_position_of_their_pitch_in_the_clef_in_force() {
@@ -426,7 +431,7 @@ fn heads_sit_at_the_staff_position_of_their_pitch_in_the_clef_in_force() {
     );
 }
 
-/// US1 scenario 3: repeat barlines carry two `repeatDot`s, in the middle spaces.
+/// Repeat barlines carry two `repeatDot`s, in the middle spaces.
 #[test]
 fn repeat_barlines_carry_two_repeat_dots_in_the_middle_spaces() {
     for_every_layout(|_, _, layout, n| {
@@ -497,6 +502,7 @@ fn vertical_segments(item: &Item) -> usize {
     }
 }
 
+/// The number of vertical hooks of all ending brackets.
 fn ending_hooks(layout: &Layout) -> usize {
     layout
         .systems
@@ -507,7 +513,7 @@ fn ending_hooks(layout: &Layout) -> usize {
         .sum()
 }
 
-/// US1 scenario 3: each ending has a numbered bracket, open or closed as written.
+/// Each ending has a numbered bracket, open or closed as written.
 #[test]
 fn each_ending_has_a_numbered_bracket_open_or_closed_as_written() {
     for name in ["endings", "repeats_endings"] {
@@ -583,7 +589,7 @@ fn each_ending_has_a_numbered_bracket_open_or_closed_as_written() {
     }
 }
 
-/// US1 scenario 4: string numerals are text `I` to `IV`, fingerings are `fingering0` to
+/// String numerals are text `I` to `IV`, fingerings are `fingering0` to
 /// `fingering4` or `stringsThumbPosition`, all above their heads.
 #[test]
 fn string_numerals_and_fingerings_are_drawn_above_their_heads() {
@@ -665,8 +671,7 @@ fn string_numerals_and_fingerings_are_drawn_above_their_heads() {
     }
 }
 
-/// FR-005, US1 scenario 7: dynamics, slurs, articulations, ornaments, lyrics and text change
-/// nothing.
+/// Dynamics, slurs, articulations, ornaments, lyrics and text change nothing.
 #[test]
 fn ignored_elements_do_not_change_the_layout() {
     let with = notation_of("ignored");
@@ -682,7 +687,7 @@ fn ignored_elements_do_not_change_the_layout() {
     }
 }
 
-/// `data-model.md` `System.items`: notation items have the role `Ink`.
+/// Notation items have the role `Ink`.
 #[test]
 fn every_item_role_is_ink() {
     for_every_layout(|_, _, layout, _| {
@@ -709,13 +714,13 @@ fn every_item_role_is_ink() {
     });
 }
 
-// ---- US4: resizing and zoom ------------------------------------------------------------------
+// ---- resizing and zoom ---------------------------------------------------------------------
 
 const RESIZE_WIDTHS: [f32; 3] = [360.0, 600.0, 1000.0];
 const RESIZE_SPACES: [f32; 3] = [4.0, 8.0, 16.0];
 
-/// Run `check` for every fixture at widths 360, 600 and 1000 px and staff spaces 4, 8 and 16 px,
-/// with and without reserved room.
+/// Runs `check` for every fixture at every resize width and staff space, with and without
+/// reserved room.
 fn for_every_size(mut check: impl FnMut(&str, &LayoutRequest, &Layout) -> Vec<String>) {
     let mut failures = Vec::new();
     for name in all_fixtures() {
@@ -747,7 +752,7 @@ fn for_every_size(mut check: impl FnMut(&str, &LayoutRequest, &Layout) -> Vec<St
     );
 }
 
-/// FR-011, US4 scenario 4: a system is wider than the request only when it holds one measure,
+/// A system is wider than the request only when it holds one measure,
 /// and the layout's width is then the widest system's.
 #[test]
 fn no_system_is_wider_than_the_request_unless_it_holds_one_measure() {
@@ -788,7 +793,7 @@ fn no_system_is_wider_than_the_request_unless_it_holds_one_measure() {
     });
 }
 
-/// FR-009: every system but the last spans the full width.
+/// Every system but the last spans the full width.
 #[test]
 fn every_system_but_the_last_spans_the_full_width() {
     for_every_size(|_, req, layout| {
@@ -806,8 +811,8 @@ fn every_system_but_the_last_spans_the_full_width() {
     });
 }
 
-/// US4 scenario 3, SC-005: at 360 px and the default staff space every measure of
-/// `narrow_eighths` fits one system without exceeding the width.
+/// At 360 px and the default staff space every measure of `narrow_eighths` fits one system
+/// without exceeding the width.
 #[test]
 fn every_measure_of_narrow_eighths_fits_a_system_at_360_px() {
     let loaded = notation_of("narrow_eighths");
@@ -829,7 +834,7 @@ fn every_measure_of_narrow_eighths_fits_a_system_at_360_px() {
     }
 }
 
-/// US4 scenario 5: the same notation at a new width wraps again, with clef and key at every
+/// The same notation at a new width wraps again, with clef and key at every
 /// system start.
 #[test]
 fn laying_out_at_a_new_width_wraps_again_with_clef_and_key_at_every_system_start() {

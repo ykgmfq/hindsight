@@ -1,4 +1,4 @@
-//! Barlines, repeats and ending brackets (research R9). System-local staff spaces.
+//! Barlines, repeats and ending brackets, in system-local staff spaces.
 
 use crate::geom::Point;
 use crate::glyph::{
@@ -50,6 +50,7 @@ fn parts(end: Option<&Barline>, start: Option<&Barline>) -> Vec<Part> {
     }
 }
 
+/// Width of one piece of a barline.
 fn part_width(p: Part) -> f32 {
     match p {
         Part::Dots => Glyph::RepeatDot.bounds().width,
@@ -67,6 +68,7 @@ fn gap(a: Part, b: Part) -> f32 {
     }
 }
 
+/// Total width of the pieces and the gaps between them.
 fn parts_width(parts: &[Part]) -> f32 {
     let widths: f32 = parts.iter().map(|p| part_width(*p)).sum();
     let gaps: f32 = parts.windows(2).map(|w| gap(w[0], w[1])).sum();
@@ -81,8 +83,8 @@ pub fn boundary_width(end: Option<&Barline>, start: Option<&Barline>) -> f32 {
     parts_width(&parts(end, start))
 }
 
-/// Draw that barline with its left edge at `x` (staff lines from y = 0 to 4, repeat dots in
-/// the two middle spaces); returns its width as [`boundary_width`].
+/// Draws that barline across the staff with its left edge at `x`; returns its width as
+/// [`boundary_width`].
 pub fn boundary_items(
     x: f32,
     end: Option<&Barline>,
@@ -177,8 +179,8 @@ fn number_label(numbers: &[u32]) -> String {
     format!("{}.", joined.join(", "))
 }
 
-/// Draw one bracket part with its horizontal line at local `y` (above the staff, negative),
-/// hooks 1.5 staff spaces long, and the numbers as a text item at its left.
+/// Draws one bracket part with its horizontal line at local `y` (above the staff, so negative)
+/// and the numbers as a text item at its left.
 pub fn ending_items(part: &EndingPart, y: f32, b: &mut SysBuilder) {
     let tag = ItemTag::owned(TagKind::Ending, part.measure, usize::MAX);
     b.line(
@@ -230,6 +232,7 @@ mod tests {
     use crate::Item;
     use hindsight_core::{RepeatDirection, RepeatMark};
 
+    /// A barline with the given style.
     fn style(s: &str) -> Barline {
         Barline {
             style: Some(s.to_string()),
@@ -237,6 +240,7 @@ mod tests {
         }
     }
 
+    /// A barline with a repeat sign.
     fn repeat(direction: RepeatDirection) -> Barline {
         Barline {
             repeat: Some(RepeatMark {
@@ -250,6 +254,7 @@ mod tests {
     /// Bars as (centre x, thickness), dots as (left edge x, y), and the width.
     type Drawn = (Vec<(f32, f32)>, Vec<(f32, f32)>, f32);
 
+    /// Draws the boundary at x = 10 and returns what was drawn, after checking tags and width.
     fn draw(end: Option<&Barline>, start: Option<&Barline>) -> Drawn {
         let mut b = SysBuilder::default();
         let w = boundary_items(10.0, end, start, 4, &mut b);
@@ -281,6 +286,7 @@ mod tests {
         (bars, dots, w)
     }
 
+    /// Whether two numbers are equal within float noise.
     fn close(a: f32, b: f32) -> bool {
         (a - b).abs() < 1e-5
     }
@@ -323,6 +329,7 @@ mod tests {
         assert_eq!(w2, w);
     }
 
+    /// Draws only the end side and returns the width in the shape of [`Drawn`].
     fn end_items_width(end: &Barline) -> ((), (), f32) {
         let mut b = SysBuilder::default();
         ((), (), end_items(0.0, Some(end), 0, &mut b))
@@ -379,6 +386,7 @@ mod tests {
         assert_eq!(start_width(None), 0.0);
     }
 
+    /// An ending bracket part in measure 3 with the numbers 1 and 2.
     fn part(starts_here: bool, ends_here: bool, end_kind: EndingType) -> EndingPart {
         EndingPart {
             x0: 5.0,
@@ -392,6 +400,7 @@ mod tests {
         }
     }
 
+    /// The (x1, y1, x2, y2) of every line item.
     fn lines(b: &SysBuilder) -> Vec<(f32, f32, f32, f32)> {
         b.items
             .iter()

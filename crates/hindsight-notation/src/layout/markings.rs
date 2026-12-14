@@ -1,5 +1,5 @@
-//! Fingerings and string numerals above their heads (FR-004): beyond the skyline of what is
-//! already drawn, below the room reserved for marks. System-local staff spaces.
+//! Fingerings and string numerals above their heads: beyond the skyline of what is already
+//! drawn, below the room reserved for marks. System-local staff spaces.
 
 use super::skyline::Skyline;
 use super::text;
@@ -14,6 +14,7 @@ const GAP: f32 = 0.3;
 /// Widest fingering glyph, for the skyline range.
 const FINGER_W: f32 = 0.9;
 
+/// The Roman numeral of a cello string, or `None` for a string number outside the four strings.
 fn numeral(string: u8) -> Option<&'static str> {
     match string {
         1 => Some("I"),
@@ -24,6 +25,7 @@ fn numeral(string: u8) -> Option<&'static str> {
     }
 }
 
+/// The glyph of a fingering, or `None` for a finger number that has none.
 fn finger_glyph(f: Fingering) -> Option<Glyph> {
     match f {
         Fingering::Finger(0) => Some(Glyph::Fingering0),
@@ -56,7 +58,7 @@ pub(super) struct MarkReq {
     pub fingering: Option<Fingering>,
 }
 
-/// Place the markings of one head: the fingering nearest the head, the string numeral above it.
+/// Places the markings of one head: the fingering nearest the head, the string numeral above it.
 pub(super) fn place(r: &MarkReq, sky: &mut Skyline, b: &mut SysBuilder) {
     let mut tag = ItemTag::owned(TagKind::Marking, r.measure, r.element);
     tag.head = r.head;

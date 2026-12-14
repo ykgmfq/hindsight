@@ -1,4 +1,4 @@
-//! `draw_marks` (research R12).
+//! Mark placement.
 //!
 //! Everything is placed in system-local staff spaces (x from the system's left edge, top staff
 //! line at y = 0, y down) and converted to logical px once at the end. Items are built in the
@@ -30,10 +30,15 @@ const CHEV_ARM: f32 = 0.35;
 const MIN_PLUS_SCALE: f32 = 0.5;
 /// Ring padding and stroke. Padding plus half the stroke equals [`GAP`], so a ring never reaches
 /// into the gap of an above or below mark of the same note.
-const RING_PAD: f32 = 0.25;
+pub(crate) const RING_PAD: f32 = 0.25;
 const RING_THICKNESS: f32 = 0.1;
 const DASH: f32 = 0.4;
 const RING_CLEAR: f32 = 0.01;
+/// Half a ring's stroke plus the clearance `draw_marks` keeps; the room `layout` reserves around a ring.
+pub(crate) const RING_HALF: f32 = RING_THICKNESS / 2.0 + RING_CLEAR;
+/// Room `layout` reserves per head above (a tier-4 triangle) and below (a tier-4 chevron), each with its gap.
+pub(crate) const RESERVE_ABOVE: f32 = TRI_H + GAP;
+pub(crate) const RESERVE_BELOW: f32 = CHEV_H + GAP;
 /// Jump arrow.
 const ARROW_LEN: f32 = 3.0;
 const ARROW_HEAD_LEN: f32 = 0.8;
@@ -47,8 +52,9 @@ const EPS: f32 = 1e-3;
 /// Slack around a barline when looking for one inside a "+".
 const BARLINE_PAD: f32 = 0.1;
 
-/// Never changes the layout and never panics. Linear in the number of marks (jump lanes and ring
-/// avoidance scan only the jumps and rings of one system).
+/// Places `marks` on `layout` without changing it, and never panics.
+/// Cost is linear in the number of marks: jump lanes and ring avoidance scan only the jumps and
+/// rings of one system.
 pub fn draw_marks(layout: &Layout, marks: &[Mark]) -> MarkLayer {
     let n = layout.systems.len();
     let mut cx = Ctx {
@@ -64,6 +70,7 @@ pub fn draw_marks(layout: &Layout, marks: &[Mark]) -> MarkLayer {
     cx.finish()
 }
 
+/// A slot on a note; a later mark in the same slot of the same note supersedes an earlier one.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Place {
     Above,
@@ -71,12 +78,15 @@ enum Place {
     Head,
 }
 
+/// Shape of a mark in a stack above or below a column.
 #[derive(Clone, Copy)]
 enum StackShape {
     Tri { up: bool },
     Chev { left: bool },
 }
 
+/// A triangle or chevron waiting to be stacked; `idx` is its position in the request, which
+/// keeps the stacking order stable.
 struct Stacked<'a> {
     idx: usize,
     note: &'a NotePrivate,
@@ -85,6 +95,7 @@ struct Stacked<'a> {
     role: Role,
 }
 
+/// The marks stacked on one side of one column.
 struct Bucket<'a> {
     sys: usize,
     column: usize,
@@ -92,12 +103,14 @@ struct Bucket<'a> {
     marks: Vec<Stacked<'a>>,
 }
 
+/// The "+" marks that share one gap, with their roles in request order.
 struct PlusGroup {
     sys: usize,
     gap: (f32, f32),
     roles: Vec<Role>,
 }
 
+/// A jump with its start position and direction resolved; `left` means the arrow points left.
 struct JumpReq<'a> {
     sys: usize,
     x: f32,
@@ -123,6 +136,7 @@ struct RingBox {
     y1: f32,
 }
 
+/// State of one `draw_marks` call.
 struct Ctx<'a> {
     layout: &'a Layout,
     out: Vec<SysBuilder>,
@@ -134,14 +148,17 @@ struct Ctx<'a> {
     overflowed: usize,
 }
 
+/// The tag of an item that belongs to a mark but to no note.
 fn mark_tag() -> ItemTag {
     ItemTag::new(TagKind::Mark)
 }
 
+/// Shorthand for building a [`Point`].
 fn pt(x: f32, y: f32) -> Point {
     Point { x, y }
 }
 
+/// A closed path through `points`.
 fn polygon(points: &[Point]) -> Vec<PathCmd> {
     let mut path = Vec::with_capacity(points.len() + 1);
     for (i, p) in points.iter().enumerate() {
@@ -221,6 +238,7 @@ fn stack_size(shape: StackShape, scale: f32) -> (f32, f32) {
     }
 }
 
+/// Whether all four numbers of `r` are finite.
 fn finite_rect(r: &Rect) -> bool {
     r.x.is_finite() && r.y.is_finite() && r.width.is_finite() && r.height.is_finite()
 }
@@ -264,6 +282,7 @@ impl<'a> Ctx<'a> {
         (m.index == index && m.x0.is_finite()).then_some((s, m))
     }
 
+    /// Where one end of a jump lies, or `None` if its note or measure is unknown.
     fn end(&self, e: &JumpEnd) -> Option<End> {
         match e {
             JumpEnd::Note(id) => {
@@ -288,10 +307,12 @@ impl<'a> Ctx<'a> {
         }
     }
 
+    /// Adds an item with the plain mark tag to system `s`.
     fn put(&mut self, s: usize, item: Item) {
         self.out[s].push(item, mark_tag());
     }
 
+    /// Records that something was placed as high as `y` above the notation of system `s`.
     fn note_top(&mut self, s: usize, y: f32) {
         self.top_used[s] = self.top_used[s].min(y);
     }
@@ -307,14 +328,17 @@ impl<'a> Ctx<'a> {
         }
     }
 
+    /// Whether `r` intersects the box of any ring in system `s`.
     fn ring_hits(&self, s: usize, r: &Rect) -> bool {
         self.rings[s]
             .iter()
             .any(|g| g.x0 < r.x + r.width && r.x < g.x1 && g.y0 < r.y + r.height && r.y < g.y1)
     }
 
+    /// Places all marks: rings first, so that the others can avoid them, then stacks, "+" groups
+    /// and jumps.
     fn run(&mut self, marks: &[Mark]) {
-        // Pass 1: resolve notes and find the last mark per place and note.
+        // Resolve notes and find the last mark per place and note.
         let mut notes: Vec<Option<(usize, &NotePrivate)>> = vec![None; marks.len()];
         let mut last: HashMap<(Place, &str), usize> = HashMap::new();
         for (i, m) in marks.iter().enumerate() {
@@ -333,7 +357,6 @@ impl<'a> Ctx<'a> {
             }
         }
 
-        // Pass 2: sort the marks into rings, stacks, "+" groups and jumps.
         let mut rings = Vec::new();
         let mut buckets: Vec<Bucket> = Vec::new();
         let mut bucket_of: HashMap<(usize, usize, bool), usize> = HashMap::new();
@@ -472,6 +495,8 @@ impl<'a> Ctx<'a> {
         (gap.0.is_finite() && gap.1.is_finite()).then_some((s, gap))
     }
 
+    /// Draws a ring around the head and accidental of `np` and records its box, so that stacks,
+    /// "+" marks and jumps keep clear of it.
     fn place_ring(&mut self, s: usize, np: &NotePrivate, shape: HeadShape, role: Role) {
         let r = np.head_and_accidental;
         if !finite_rect(&r) {
@@ -502,7 +527,7 @@ impl<'a> Ctx<'a> {
         self.note_top(s, cy - ry - h);
     }
 
-    /// Stack the marks of one column and side outward, lowest head nearest the staff.
+    /// Stacks the marks of one column and side outward, the lowest head nearest the staff.
     fn place_stack(&mut self, mut b: Bucket) {
         let Some(sp) = self.sys(b.sys) else { return };
         let Some(col) = sp.columns.get(b.column) else {
@@ -566,7 +591,7 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    /// One "+" group: evenly spaced in its gap, shrunk together if needed.
+    /// Places one "+" group, evenly spaced in its gap and shrunk together if needed.
     fn place_plus(&mut self, g: &PlusGroup) {
         let Some(sp) = self.sys(g.sys) else { return };
         let n = g.roles.len();
@@ -622,6 +647,7 @@ impl<'a> Ctx<'a> {
         }
     }
 
+    /// Draws one jump arrow with its label in the first lane of `lanes` that has room.
     fn place_jump(&mut self, j: &JumpReq, lanes: &mut Vec<Vec<(f32, f32)>>) {
         let Some(sp) = self.sys(j.sys) else { return };
         let label_w = estimate_width(j.label, LABEL_SIZE);
@@ -699,7 +725,7 @@ impl<'a> Ctx<'a> {
         );
     }
 
-    /// Convert to logical px.
+    /// Converts the items to logical px and returns the finished layer.
     fn finish(self) -> MarkLayer {
         let layout = self.layout;
         let mut systems = Vec::with_capacity(self.out.len());
@@ -725,6 +751,7 @@ impl<'a> Ctx<'a> {
     }
 }
 
+/// Adds `st` to the bucket for its system, column and side, creating the bucket on first use.
 fn stack_into<'a>(
     buckets: &mut Vec<Bucket<'a>>,
     bucket_of: &mut HashMap<(usize, usize, bool), usize>,
@@ -759,6 +786,7 @@ mod tests {
     const OY1: f32 = 300.0;
     const TOL: f32 = 1e-3;
 
+    /// A rectangle.
     fn rect(x: f32, y: f32, width: f32, height: f32) -> Rect {
         Rect {
             x,
@@ -768,6 +796,7 @@ mod tests {
         }
     }
 
+    /// A column with room for `heads` stacked marks above and below.
     fn col(x0: f32, x1: f32, next_x0: f32, heads: usize) -> ColPrivate {
         ColPrivate {
             x0,
@@ -779,6 +808,7 @@ mod tests {
         }
     }
 
+    /// A one-staff-space-high note at `cx` whose head and accidental box is just its head.
     #[allow(clippy::too_many_arguments)]
     fn note(
         column: usize,
@@ -803,6 +833,7 @@ mod tests {
         }
     }
 
+    /// The public entry of a note whose hit area is its head.
     fn entry(id: &str, np: &NotePrivate, order: usize, system: usize) -> NoteEntry {
         NoteEntry {
             note_id: id.to_string(),
@@ -917,6 +948,7 @@ mod tests {
         }
     }
 
+    /// A triangle mark above a note.
     fn above(id: &str, up: bool, tier: u8) -> Mark {
         Mark::Above {
             note_id: id.into(),
@@ -930,6 +962,7 @@ mod tests {
         }
     }
 
+    /// A chevron mark below a note.
     fn below(id: &str, left: bool, tier: u8) -> Mark {
         Mark::Below {
             note_id: id.into(),
@@ -943,6 +976,7 @@ mod tests {
         }
     }
 
+    /// A ring mark around a head.
     fn head(id: &str, dashed: bool) -> Mark {
         Mark::Head {
             note_id: id.into(),
@@ -955,6 +989,7 @@ mod tests {
         }
     }
 
+    /// A "+" mark after a note, or before the first note for `None`.
     fn after(id: Option<&str>) -> Mark {
         Mark::After {
             note_id: id.map(String::from),
@@ -962,6 +997,7 @@ mod tests {
         }
     }
 
+    /// A jump mark.
     fn jump(from: JumpEnd, to: JumpEnd, label: &str) -> Mark {
         Mark::Jump {
             from,
@@ -971,14 +1007,17 @@ mod tests {
         }
     }
 
+    /// The bounds of an item.
     fn b(item: &Item) -> Rect {
         item_bounds(item).unwrap()
     }
 
+    /// Asserts that two numbers are equal within [`TOL`].
     fn near(a: f32, b: f32) {
         assert!((a - b).abs() < TOL, "{a} != {b}");
     }
 
+    /// Asserts that a rectangle has the given edges, within [`TOL`].
     fn near_rect(r: Rect, x0: f32, y0: f32, x1: f32, y1: f32) {
         near(r.x, x0);
         near(r.y, y0);

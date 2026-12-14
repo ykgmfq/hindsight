@@ -1,16 +1,18 @@
 //! Geometry primitives shared by layout and SVG output.
 
-/// Control-point offset of a quarter-circle cubic (research R13).
+/// Control-point offset of a quarter-circle cubic.
 pub const ELLIPSE_KAPPA: f32 = 0.5523;
 /// Segments per flattened cubic. Fixed, so output never depends on a tolerance.
 pub const FLATTEN_SEGMENTS: usize = 8;
 
+/// A position in layout px; y grows downwards.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Point {
     pub x: f32,
     pub y: f32,
 }
 
+/// An axis-aligned rectangle given by its top-left corner and its size.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rect {
     pub x: f32,
@@ -48,6 +50,7 @@ impl Rect {
     }
 }
 
+/// One command of a path, with the meaning of the SVG commands `M`, `L`, `C` and `Z`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PathCmd {
     MoveTo(Point),
@@ -56,6 +59,7 @@ pub enum PathCmd {
     Close,
 }
 
+/// The point at fraction `t` of the way from `a` to `b`.
 fn lerp(a: Point, b: Point, t: f32) -> Point {
     Point {
         x: a.x + (b.x - a.x) * t,
@@ -157,9 +161,12 @@ pub fn ellipse_path(cx: f32, cy: f32, rx: f32, ry: f32) -> Vec<PathCmd> {
 mod tests {
     use super::*;
 
+    /// A point.
     fn p(x: f32, y: f32) -> Point {
         Point { x, y }
     }
+
+    /// A rectangle.
     fn r(x: f32, y: f32, width: f32, height: f32) -> Rect {
         Rect {
             x,

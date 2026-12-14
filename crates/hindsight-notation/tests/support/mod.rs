@@ -23,7 +23,7 @@ pub fn test_engine() -> Engine {
     Engine::new(EngineConfig::default()).expect("engine")
 }
 
-/// `crates/hindsight-notation/tests/fixtures/scores`.
+/// The directory of this crate's focused fixtures.
 pub fn focused_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
@@ -31,7 +31,7 @@ pub fn focused_dir() -> PathBuf {
         .join("scores")
 }
 
-/// `crates/hindsight-core/tests/fixtures/scores`.
+/// The directory of the engine's own fixtures.
 pub fn engine_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
@@ -41,14 +41,14 @@ pub fn engine_dir() -> PathBuf {
         .join("scores")
 }
 
-/// `crates/hindsight-notation/tests/golden`.
+/// The directory of the goldens.
 pub fn golden_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
         .join("golden")
 }
 
-/// `crates/hindsight-notation/src`.
+/// The directory of this crate's sources.
 pub fn src_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src")
 }
@@ -82,6 +82,7 @@ fn score_files(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
+/// The file name of `path` without its extension.
 fn stem(path: &Path) -> String {
     path.file_stem()
         .and_then(|s| s.to_str())
@@ -108,8 +109,8 @@ pub fn fixture_files() -> Vec<FixtureFile> {
         } else {
             s.clone()
         };
-        // multipart.musicxml: the engine picks the cello part (P2) itself;
-        // ambiguous_parts.musicxml needs the part named, as the engine tests name it.
+        // The engine picks the cello part of a multi-part file itself, except when the parts are
+        // ambiguous: then the part is named, as the engine's own tests name it.
         let part_id = (s == "ambiguous_parts").then(|| "P2".to_string());
         out.push(FixtureFile {
             name,
@@ -136,13 +137,17 @@ impl Loaded {
         self.score.notes.as_deref().expect("score has notes")
     }
 
-    /// Lay the notation out.
+    /// Lays the notation out.
     pub fn layout(&self, request: &LayoutRequest) -> Layout {
         layout(&self.notation, request)
     }
 
     /// The unique note id at (measure, voice, offset as n/d, written name such as `C#4`,
-    /// grace or not). Panics when there is no such note or more than one.
+    /// grace or not).
+    ///
+    /// # Panics
+    ///
+    /// When there is no such note or more than one.
     pub fn id_of(
         &self,
         measure: usize,
@@ -203,7 +208,7 @@ fn import(file: &FixtureFile) -> Result<Loaded, String> {
 
 static CACHE: Mutex<BTreeMap<String, Result<Arc<Loaded>, String>>> = Mutex::new(BTreeMap::new());
 
-/// Import the fixture called `name` (cached per process).
+/// Imports the fixture called `name`, once per process.
 fn load(name: &str) -> Result<Arc<Loaded>, String> {
     let mut cache = CACHE.lock().unwrap_or_else(|p| p.into_inner());
     if let Some(hit) = cache.get(name) {
@@ -218,15 +223,17 @@ fn load(name: &str) -> Result<Arc<Loaded>, String> {
     result
 }
 
-/// The notation and note ids of a fixture, by name (`ties`, `scale_g_major`, `core-double_stops`).
-/// Panics when the file is missing or the engine rejects it.
+/// The notation and note ids of a fixture, by name.
+///
+/// # Panics
+///
+/// When the file is missing or the engine rejects it.
 pub fn notation_of(name: &str) -> Arc<Loaded> {
     load(name).unwrap_or_else(|e| panic!("fixture {name}: {e}"))
 }
 
 /// Names of every fixture the engine imports: all focused fixtures and every engine fixture it
-/// accepts (the others, such as `unfold_broken` and the sidecar JSON, are skipped), sorted
-/// focused first.
+/// accepts (the others are skipped), focused first.
 pub fn all_fixtures() -> Vec<String> {
     fixture_files()
         .into_iter()
@@ -275,8 +282,8 @@ pub fn plain_requests() -> Vec<LayoutRequest> {
 
 // ---- goldens ------------------------------------------------------------------------------
 
-/// Compare `svg` with `tests/golden/<name>.svg` byte for byte; with `HINDSIGHT_BLESS=1` rewrite
-/// the file instead. A missing golden is an error.
+/// Compares `svg` with the golden called `name` byte for byte; with `HINDSIGHT_BLESS=1` it
+/// rewrites the golden instead. A missing golden is an error.
 pub fn check_golden(name: &str, svg: &str) -> Result<(), String> {
     let path = golden_dir().join(format!("{name}.svg"));
     if std::env::var("HINDSIGHT_BLESS").as_deref() == Ok("1") {
@@ -320,7 +327,7 @@ pub fn assert_golden(name: &str, svg: &str) {
     }
 }
 
-/// Panic listing every failure of a batch of golden checks.
+/// Panics listing every failure of a batch of golden checks.
 pub fn assert_all_ok(what: &str, results: Vec<Result<(), String>>) {
     let failures: Vec<String> = results.into_iter().filter_map(Result::err).collect();
     assert!(
@@ -417,14 +424,17 @@ pub fn items_bounds(items: &[Item]) -> Rect {
     it.fold(first, |acc, r| acc.union(&r))
 }
 
+/// The right edge of `r`.
 pub fn right(r: &Rect) -> f32 {
     r.x + r.width
 }
 
+/// The bottom edge of `r`.
 pub fn bottom(r: &Rect) -> f32 {
     r.y + r.height
 }
 
+/// The centre of `r`.
 pub fn center(r: &Rect) -> Point {
     Point {
         x: r.x + r.width / 2.0,

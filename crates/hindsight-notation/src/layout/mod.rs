@@ -1,4 +1,4 @@
-//! `layout()`: the driver and the private data `draw_marks` reads.
+//! The layout driver and the private data `draw_marks` reads.
 //!
 //! Everything inside `layout` works in **system-local staff spaces** (see `items.rs`) and is
 //! converted to logical px once, when a system is finished.
@@ -111,7 +111,7 @@ pub(crate) struct MeasurePrivate {
     pub x1: f32,
 }
 
-/// Lay out the notation. Never fails and never panics.
+/// Lays out `notation` for `request`; never fails and never panics.
 pub fn layout(notation: &Notation, request: &LayoutRequest) -> Layout {
     let req = request.clamped();
     let ss = req.staff_space;

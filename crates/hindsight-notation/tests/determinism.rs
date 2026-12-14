@@ -1,13 +1,13 @@
-//! Determinism (FR-025, FR-026, SC-008): equal inputs give equal layouts, mark layers and SVG
-//! bytes; the source avoids platform-dependent maths and map iteration (research R13).
+//! Determinism: equal inputs give equal layouts, mark layers and SVG bytes; the source avoids
+//! platform-dependent maths and map iteration.
 mod support;
 
 use hindsight_notation::{SvgOptions, draw_marks, svg};
 use std::path::{Path, PathBuf};
 use support::*;
 
-/// US5 scenario 1, SC-008: every fixture, with and without marks, exported twice in one
-/// process gives identical strings. Earlier runs are covered by the goldens.
+/// Every fixture, with and without marks, exported twice in one process gives identical strings.
+/// Earlier runs are covered by the goldens.
 #[test]
 fn every_fixture_exports_identical_svg_twice_with_and_without_marks() {
     for name in all_fixtures() {
@@ -41,7 +41,7 @@ fn every_fixture_exports_identical_svg_twice_with_and_without_marks() {
     }
 }
 
-/// FR-025: two layouts of one request are equal, and so are two mark layers.
+/// Two layouts of one request are equal, and so are two mark layers.
 #[test]
 fn two_layouts_and_two_mark_layers_of_the_same_input_are_equal() {
     for name in all_fixtures() {
@@ -62,8 +62,8 @@ fn two_layouts_and_two_mark_layers_of_the_same_input_are_equal() {
 
 // ---- source scan ---------------------------------------------------------------------------
 
-/// Calls whose results may differ between platforms (research R13); `detmath.rs` implements the
-/// ones the renderer needs from basic operations.
+/// Calls whose results may differ between platforms; `detmath.rs` implements the ones the
+/// renderer needs from basic operations.
 const FORBIDDEN_CALLS: [&str; 9] = [
     ".ln(",
     ".log2(",
@@ -101,6 +101,7 @@ const ITERATING: [&str; 9] = [
     ".into_values(",
 ];
 
+/// Collects the `.rs` files under `dir` into `out`, in name order.
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)
         .unwrap()
@@ -162,6 +163,7 @@ fn code_lines(src: &str) -> Vec<String> {
     out
 }
 
+/// The path relative to the source directory, with `/` separators.
 fn rel(path: &Path) -> String {
     path.strip_prefix(src_dir())
         .unwrap()
@@ -207,8 +209,8 @@ fn ident_before(s: &str) -> String {
     rev.chars().rev().collect()
 }
 
-/// Research R13: no platform-dependent maths outside `detmath.rs`, and no iteration over a
-/// `HashMap` or `HashSet` (their order is random per process).
+/// No platform-dependent maths outside `detmath.rs`, and no iteration over a `HashMap` or
+/// `HashSet` (their order is random per process).
 #[test]
 fn the_source_has_no_platform_dependent_maths_and_no_map_iteration() {
     let mut files = Vec::new();

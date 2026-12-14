@@ -1,4 +1,5 @@
-//! Deterministic maths: only exactly rounded IEEE-754 operations (research R13).
+//! Deterministic maths: only exactly rounded IEEE-754 operations and bit manipulation, so
+//! results are identical on every platform.
 
 use std::f64::consts::{LOG2_E, SQRT_2};
 
@@ -72,7 +73,7 @@ mod tests {
         assert!(log2(1.0) < log2(1.000_000_000_000_001));
     }
 
-    // The hand-written reference for log2(10) is deliberately not `LOG2_10`: that is the std value under test's peer.
+    // The reference values are written out by hand instead of using `std::f64::consts`.
     #[allow(clippy::approx_constant)]
     #[test]
     fn agrees_with_reference_values() {

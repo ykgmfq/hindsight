@@ -1,4 +1,4 @@
-//! Per-system skylines in 0.1-staff-space bins (research R12), in system-local staff spaces.
+//! Per-system skylines in fixed-width bins, in system-local staff spaces.
 //!
 //! Built from the same outlines that are drawn, so placement and drawing agree.
 
@@ -26,6 +26,7 @@ impl Skyline {
         }
     }
 
+    /// The bin holding `x`, clamped to the skyline's range.
     fn bin(&self, x: f32) -> usize {
         ((x.max(0.0) / BIN).floor() as usize).min(self.top.len() - 1)
     }
@@ -39,7 +40,7 @@ impl Skyline {
         }
     }
 
-    /// Add one item's outline: every polygon edge is rasterised into the bins it spans.
+    /// Adds one item's outline, covering every bin that a polygon edge spans.
     pub fn add_item(&mut self, item: &Item) {
         for poly in item_outline(item) {
             let mut prev: Option<crate::Point> = None;
@@ -78,6 +79,7 @@ impl Skyline {
     }
 }
 
+/// The y of the edge from `a` to `b` at `x`, clamped to the edge's ends.
 fn edge_y(a: crate::Point, b: crate::Point, x: f32) -> f32 {
     if (b.x - a.x).abs() < 1e-6 {
         return a.y;
@@ -91,6 +93,7 @@ mod tests {
     use super::*;
     use crate::{Point, Role};
 
+    /// A thin ink line item.
     fn line(x0: f32, y0: f32, x1: f32, y1: f32) -> Item {
         Item::Line {
             from: Point { x: x0, y: y0 },

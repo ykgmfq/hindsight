@@ -60,7 +60,7 @@ impl ItemTag {
             group: usize::MAX,
         }
     }
-    /// With an owning measure and element.
+    /// A tag owned by a measure and an element.
     pub fn owned(kind: TagKind, measure: usize, element: usize) -> ItemTag {
         ItemTag {
             measure,
@@ -78,12 +78,12 @@ pub struct SysBuilder {
 }
 
 impl SysBuilder {
-    /// Append an item with its tag.
+    /// Appends an item with its tag, keeping `items` and `tags` the same length.
     pub fn push(&mut self, item: Item, tag: ItemTag) {
         self.items.push(item);
         self.tags.push(tag);
     }
-    /// A role-`Ink` glyph at `origin` with scale `scale`.
+    /// Appends an ink glyph at (`x`, `y`), scaled by `scale`.
     pub fn glyph(&mut self, glyph: crate::Glyph, x: f32, y: f32, scale: f32, tag: ItemTag) {
         self.push(
             Item::Glyph {
@@ -95,7 +95,7 @@ impl SysBuilder {
             tag,
         );
     }
-    /// A role-`Ink` solid line.
+    /// Appends an ink solid line.
     pub fn line(&mut self, from: Point, to: Point, thickness: f32, tag: ItemTag) {
         self.push(
             Item::Line {
@@ -108,7 +108,7 @@ impl SysBuilder {
             tag,
         );
     }
-    /// A role-`Ink` filled path.
+    /// Appends an ink filled path.
     pub fn fill(&mut self, path: Vec<PathCmd>, tag: ItemTag) {
         self.push(
             Item::Fill {
@@ -118,7 +118,7 @@ impl SysBuilder {
             tag,
         );
     }
-    /// A role-`Ink` stroked path.
+    /// Appends an ink stroked path.
     pub fn stroke(&mut self, path: Vec<PathCmd>, thickness: f32, tag: ItemTag) {
         self.push(
             Item::Stroke {
@@ -132,6 +132,7 @@ impl SysBuilder {
     }
 }
 
+/// `p` scaled by `k`, then moved by (`dx`, `dy`).
 fn map_pt(p: Point, k: f32, dx: f32, dy: f32) -> Point {
     Point {
         x: p.x * k + dx,
@@ -139,6 +140,7 @@ fn map_pt(p: Point, k: f32, dx: f32, dy: f32) -> Point {
     }
 }
 
+/// Every point of `path` mapped by [`map_pt`].
 fn map_path(path: &[PathCmd], k: f32, dx: f32, dy: f32) -> Vec<PathCmd> {
     path.iter()
         .map(|c| match *c {
@@ -154,8 +156,8 @@ fn map_path(path: &[PathCmd], k: f32, dx: f32, dy: f32) -> Vec<PathCmd> {
         .collect()
 }
 
-/// Convert a system-local item in staff spaces to logical px: multiply by `k` (px per staff
-/// space) and move by (`dx`, `dy`) px. A glyph's scale field becomes `scale * k`.
+/// Converts a system-local item in staff spaces to logical px: scales by `k` (px per staff
+/// space) and moves by (`dx`, `dy`) px.
 pub fn scale_item(item: &Item, k: f32, dx: f32, dy: f32) -> Item {
     match item {
         Item::Glyph {
@@ -218,8 +220,7 @@ pub fn scale_item(item: &Item, k: f32, dx: f32, dy: f32) -> Item {
     }
 }
 
-/// The extent of an item in its own units (a glyph's bounds scaled by its `staff_space` field
-/// and placed at its origin, a line widened by half its thickness, a text item's frame).
+/// The extent of an item in its own units, including stroke thickness; `None` for an empty path.
 pub fn item_bounds(item: &Item) -> Option<Rect> {
     match item {
         Item::Glyph {
@@ -265,9 +266,8 @@ pub fn item_bounds(item: &Item) -> Option<Rect> {
     }
 }
 
-/// The polylines that outline an item (for the skyline and the SVG): flattened glyph outlines
-/// placed and scaled, a line as a quad, fills and strokes flattened, a text frame as a box.
-/// Units are the item's own.
+/// The polylines that outline an item, in the item's own units.
+/// A line is outlined as a quad and a text item as its frame.
 pub fn item_outline(item: &Item) -> Vec<Vec<Point>> {
     match item {
         Item::Glyph {

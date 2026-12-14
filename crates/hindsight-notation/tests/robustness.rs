@@ -1,4 +1,4 @@
-//! SC-001, FR-012 and the spec's edge cases: layout never fails, whatever the score or request.
+//! Layout never fails, whatever the score or request.
 mod support;
 
 use hindsight_core::{ElementKind, Notation, NotationMeasure};
@@ -7,7 +7,7 @@ use hindsight_notation::{
 };
 use support::*;
 
-/// SC-001: every fixture lays out at both widths, with and without reserved room, and the
+/// Every fixture lays out at both widths, with and without reserved room, and the
 /// result is well formed (at least one system when there is a measure).
 #[test]
 fn every_fixture_lays_out_without_panicking_at_both_widths() {
@@ -25,8 +25,8 @@ fn every_fixture_lays_out_without_panicking_at_both_widths() {
     }
 }
 
-/// The attributes in force at the start of measure `index`, as the first measure of a notation
-/// of its own (index 0 always carries clef, key and time).
+/// A notation holding only measure `m` of `n` (at `index`) as its first measure, carrying the
+/// attributes in force at its start (index 0 always carries clef, key and time).
 fn single_measure(n: &Notation, index: usize, mut m: NotationMeasure) -> Notation {
     let mut clef = None;
     let mut key = None;
@@ -60,7 +60,7 @@ fn measure_length(beats: u32, beat_type: u32) -> f64 {
     f64::from(beats) * 4.0 / f64::from(beat_type)
 }
 
-/// FR-012: an overfull measure is spaced by its content, so it is wider than the same measure
+/// An overfull measure is spaced by its content, so it is wider than the same measure
 /// cut back to the time signature. Each measure sits alone in the layout, at the largest zoom
 /// and the smallest width, so the layout's width is that of its only system.
 #[test]
@@ -101,7 +101,7 @@ fn overfull_measure_is_wider_than_the_same_measure_trimmed_to_the_time_signature
     assert!(checked >= 2, "expected overfull measures, found {checked}");
 }
 
-/// `inconsistent` and the engine's `bad_measure` lay out and keep every note (FR-012).
+/// Fixtures with inconsistent measures lay out and keep every note.
 #[test]
 fn inconsistent_measures_lay_out_and_keep_every_note() {
     for name in ["inconsistent", "bad_measure"] {
@@ -118,7 +118,7 @@ fn inconsistent_measures_lay_out_and_keep_every_note() {
 }
 
 /// Zero, negative, NaN and infinite requests give the layout of the clamped request, and the
-/// layout reports the clamped staff space (data-model `LayoutRequest`).
+/// layout reports the clamped staff space.
 #[test]
 fn invalid_widths_and_staff_spaces_are_clamped() {
     let loaded = notation_of("scale_g_major");
@@ -168,6 +168,7 @@ fn invalid_widths_and_staff_spaces_are_clamped() {
     assert_eq!(l, loaded.layout(&request_at(MIN_WIDTH, MIN_STAFF_SPACE)));
 }
 
+/// A request without reserved room.
 fn request_at(width: f32, staff_space: f32) -> LayoutRequest {
     LayoutRequest {
         width,

@@ -1,4 +1,4 @@
-//! Beam groups, their geometry, and tuplets (research R8). System-local staff spaces.
+//! Beam groups, their geometry, and tuplets, in system-local staff spaces.
 
 use super::notes::{ElemPlan, natural_up};
 use super::skyline::Skyline;
@@ -170,7 +170,7 @@ pub(super) struct GroupGeom {
     pub polys: Vec<Vec<PathCmd>>,
 }
 
-/// Lay a group out. `xs[i]` is the origin x of element `i`.
+/// Computes the stem tips and beam polygons of a group. `xs[i]` is the origin x of element `i`.
 pub(super) fn layout_group(
     g: &BeamGroup,
     plans: &[ElemPlan],
@@ -271,7 +271,7 @@ pub(super) fn layout_group(
     GroupGeom { tips, polys }
 }
 
-/// Draw a beam group's polygons.
+/// Emits the polygons of a beam group, tagged with the group.
 pub(super) fn emit_beams(
     geom: &GroupGeom,
     first: usize,
@@ -286,7 +286,7 @@ pub(super) fn emit_beams(
     }
 }
 
-/// Draw a tuplet's number and bracket beyond the skyline on its stem side, and add them to the
+/// Draws a tuplet's number and bracket beyond the skyline on its stem side, and adds them to the
 /// skyline. `xs[i]` is the origin x of element `i`.
 pub(super) fn emit_tuplet(
     t: &TupletGroup,

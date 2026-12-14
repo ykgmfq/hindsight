@@ -1,5 +1,5 @@
-//! Ties (research R9): pairing across measures, and drawing as crescents. A tie that crosses a
-//! barline or a system break is drawn as two halves that stop short of the barline.
+//! Ties: pairing across measures, and drawing as crescents. A tie that crosses a barline or a
+//! system break is drawn as two halves that stop short of the barline.
 //! System-local staff spaces.
 
 use super::columns::MeasurePlan;
@@ -34,6 +34,7 @@ fn tie_up(p: &ElemPlan, k: usize) -> bool {
     }
 }
 
+/// The index of a step, C = 0.
 fn step_index(s: Step) -> u8 {
     match s {
         Step::C => 0,
@@ -46,8 +47,8 @@ fn step_index(s: Step) -> u8 {
     }
 }
 
-/// Pair tie starts with their stops across all measures (same voice, same written pitch), and
-/// set each tie's direction.
+/// Pairs tie starts with their stops across all measures (same voice, same written pitch), and
+/// sets each tie's direction.
 pub(super) fn pair(plans: &mut [MeasurePlan<'_>]) {
     for mp in plans.iter_mut() {
         for p in mp.elems.iter_mut() {
@@ -57,6 +58,7 @@ pub(super) fn pair(plans: &mut [MeasurePlan<'_>]) {
             }
         }
     }
+    /// Identifies a tied pitch: voice, step, alteration and octave.
     type Key<'a> = (&'a str, u8, i32, i32);
     // The pending start of each (voice, pitch).
     let mut pending: BTreeMap<Key<'_>, (usize, usize, usize)> = BTreeMap::new();
@@ -132,7 +134,7 @@ pub(super) fn tie_path(x0: f32, y0: f32, x1: f32, y1: f32, up: bool) -> Vec<Path
     ]
 }
 
-/// Draw the ties of one measure.
+/// Draws the ties that leave or arrive in one measure.
 pub(super) fn emit(mp: &MeasurePlan<'_>, g: &MeasureGeom, b: &mut SysBuilder) {
     for p in &mp.elems {
         let x = g.xs[p.idx];

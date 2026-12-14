@@ -1,4 +1,4 @@
-//! `draw_marks`: one test per US3 scenario and edge case (FR-016 to FR-022).
+//! `draw_marks`: one test per scenario and edge case.
 //!
 //! Marks are drawn on layouts with reserved room at 1000 px, the report views' setting. What a
 //! shape looks like is read from its geometry (vertices, extremes), never from its role.
@@ -11,13 +11,14 @@ use hindsight_notation::{
 };
 use support::*;
 
+/// A fixture and its layout at 1000 px with reserved room.
 fn room_layout(name: &str) -> (std::sync::Arc<Loaded>, Layout) {
     let loaded = notation_of(name);
     let layout = loaded.layout(&request(1000.0, true));
     (loaded, layout)
 }
 
-/// First head (not a tied continuation) of a fixture satisfying `pred`.
+/// The note id of the first head (not a tied continuation) of a fixture satisfying `pred`.
 fn find_head(loaded: &Loaded, pred: impl Fn(&hindsight_core::NoteHead) -> bool) -> String {
     loaded
         .notation
@@ -31,6 +32,7 @@ fn find_head(loaded: &Loaded, pred: impl Fn(&hindsight_core::NoteHead) -> bool) 
         .clone()
 }
 
+/// An `Above` mark at tier `t`.
 fn above(id: &str, shape: AboveShape, t: u8, role: Role) -> Mark {
     Mark::Above {
         note_id: id.into(),
@@ -40,6 +42,7 @@ fn above(id: &str, shape: AboveShape, t: u8, role: Role) -> Mark {
     }
 }
 
+/// A `Below` mark at tier `t`.
 fn below(id: &str, shape: BelowShape, t: u8, role: Role) -> Mark {
     Mark::Below {
         note_id: id.into(),
@@ -62,6 +65,7 @@ fn vertices(item: &Item) -> Vec<Point> {
     }
 }
 
+/// The first filled shape among `items`.
 fn fill_of(items: &[Item]) -> &Item {
     items
         .iter()
@@ -91,10 +95,12 @@ fn extremes(pts: &[Point], axis: fn(&Point) -> f32) -> (usize, usize) {
     (at_lo, at_hi)
 }
 
+/// The x of a point, as an axis for [`extremes`].
 fn x_of(p: &Point) -> f32 {
     p.x
 }
 
+/// The y of a point, as an axis for [`extremes`].
 fn y_of(p: &Point) -> f32 {
     p.y
 }
@@ -128,9 +134,9 @@ fn polygon_y_over(poly: &[Point], x0: f32, x1: f32) -> Option<(f32, f32)> {
     (!ys.is_empty()).then_some((lo, hi))
 }
 
-// ---- scenario 1 and 2 -----------------------------------------------------------------------
+// ---- triangles, chevrons and rings ---------------------------------------------------------
 
-/// Scenario 1: an `Above` triangle sits above the note's fingering and string marks, and points
+/// An `Above` triangle sits above the note's fingering and string marks, and points
 /// up or down by its shape.
 #[test]
 fn an_above_triangle_sits_above_fingering_and_string_marks_and_points_by_shape() {
@@ -192,7 +198,7 @@ fn an_above_triangle_sits_above_fingering_and_string_marks_and_points_by_shape()
     }
 }
 
-/// Scenario 2: a `Below` chevron sits below the stem and beam, pointing left or right.
+/// A `Below` chevron sits below the stem and beam, pointing left or right.
 #[test]
 fn a_below_chevron_sits_below_the_stem_and_beam_and_points_left_or_right() {
     // stems on a plain note
@@ -280,8 +286,7 @@ fn a_below_chevron_sits_below_the_stem_and_beam_and_points_left_or_right() {
     assert!(overlaps(&layout, Some(&layer)).is_empty());
 }
 
-/// Scenario 3, FR-017: tiers 1 to 4 are 0.4, 0.6, 0.8 and 1.0 of the tier-4 bounds, in both
-/// dimensions.
+/// Tiers 1 to 4 are 0.4, 0.6, 0.8 and 1.0 of the tier-4 bounds, in both dimensions.
 #[test]
 fn tier_bounds_are_04_06_08_and_10_of_tier_4() {
     let (loaded, layout) = room_layout("markings");
@@ -316,7 +321,7 @@ fn tier_bounds_are_04_06_08_and_10_of_tier_4() {
     }
 }
 
-/// Scenario 4: a ring's bounds contain the head and its accidental; a dashed ring has a dash.
+/// A ring's bounds contain the head and its accidental; a dashed ring has a dash.
 #[test]
 fn a_ring_contains_the_head_and_its_accidental_and_a_dashed_ring_has_a_dash() {
     let (loaded, layout) = room_layout("accidentals");
@@ -376,8 +381,9 @@ fn a_ring_contains_the_head_and_its_accidental_and_a_dashed_ring_has_a_dash() {
     assert!(rect_contains_rect(&items_bounds(items), &e.head, 0.01));
 }
 
-// ---- scenario 5: "+" -------------------------------------------------------------------------
+// ---- "+" -----------------------------------------------------------------------------------
 
+/// `times` "+" marks after a note, or before the first note for `None`.
 fn plus_after(id: Option<&str>, times: usize) -> Vec<Mark> {
     (0..times)
         .map(|_| Mark::After {
@@ -401,7 +407,7 @@ fn clusters(items: &[Item]) -> Vec<Rect> {
     out
 }
 
-/// Scenario 5, spec Edge Cases: a "+" sits at the top staff line halfway to the next column; with
+/// A "+" sits at the top staff line halfway to the next column; with
 /// no note before the first note it sits before it; several for one note are evenly spaced.
 #[test]
 fn a_plus_sits_at_the_top_staff_line_halfway_to_the_next_column() {
@@ -486,8 +492,9 @@ fn a_plus_sits_at_the_top_staff_line_halfway_to_the_next_column() {
     );
 }
 
-// ---- scenario 6: jumps -----------------------------------------------------------------------
+// ---- jumps ---------------------------------------------------------------------------------
 
+/// A jump mark.
 fn jump(from: JumpEnd, to: JumpEnd, label: &str) -> Mark {
     Mark::Jump {
         from,
@@ -525,6 +532,7 @@ fn arrow(items: &[Item]) -> (bool, f32) {
     (points_left, tail)
 }
 
+/// The index of the first system that has mark items.
 fn first_item_system(layer: &MarkLayer) -> usize {
     layer
         .systems
@@ -533,8 +541,8 @@ fn first_item_system(layer: &MarkLayer) -> usize {
         .expect("a mark was drawn")
 }
 
-/// Scenario 6, `data-model.md` `JumpEnd`: back for an earlier or equal target, forward for a
-/// later one; a measure end starts at the measure's start, a note end at the note.
+/// A jump points back for an earlier or equal target and forward for a later one; a measure end
+/// starts at the measure's start, a note end at the note.
 #[test]
 fn a_jump_points_back_or_forward_and_starts_at_its_measure_or_note() {
     // Wide enough for every measure of the scale in one system.
@@ -607,7 +615,7 @@ fn a_jump_points_back_or_forward_and_starts_at_its_measure_or_note() {
     assert!(!arrow(&layer.systems[first_item_system(&layer)]).0);
 }
 
-/// Scenario 6: a jump starting in an ending keeps clear of the ending brackets.
+/// A jump starting in an ending keeps clear of the ending brackets.
 #[test]
 fn a_jump_keeps_clear_of_ending_brackets_on_endings() {
     let (loaded, layout) = room_layout("endings");
@@ -653,9 +661,9 @@ fn a_jump_keeps_clear_of_ending_brackets_on_endings() {
     assert!(overlaps(&layout, Some(&layer)).is_empty());
 }
 
-// ---- scenario 7 and 8 ---------------------------------------------------------------------------
+// ---- purity and unknown targets ------------------------------------------------------------
 
-/// Scenario 7, FR-020, SC-007: the layout is equal before and after `draw_marks`, and equal
+/// The layout is equal before and after `draw_marks`, and equal
 /// between two layouts of the same request.
 #[test]
 fn the_layout_is_unchanged_by_marks_and_equal_between_two_layouts() {
@@ -680,7 +688,7 @@ fn the_layout_is_unchanged_by_marks_and_equal_between_two_layouts() {
     }
 }
 
-/// Scenario 8, FR-021: marks naming an unknown note or measure are skipped and counted; the
+/// Marks naming an unknown note or measure are skipped and counted; the
 /// rest are drawn.
 #[test]
 fn marks_naming_an_unknown_note_or_measure_are_skipped_and_counted() {
@@ -756,9 +764,9 @@ fn marks_naming_an_unknown_note_or_measure_are_skipped_and_counted() {
     assert!(only_bad.systems.iter().all(Vec::is_empty));
 }
 
-// ---- edge cases and scenario 9 and 10 -----------------------------------------------------------
+// ---- superseding, roles and layers ---------------------------------------------------------
 
-/// Spec Edge Cases: several above, below or head marks for one note: the last is drawn and the
+/// Several above, below or head marks for one note: the last is drawn and the
 /// others are counted.
 #[test]
 fn several_marks_for_one_place_draw_the_last_and_count_the_others_as_superseded() {
@@ -844,6 +852,7 @@ const ROLES: [Role; 6] = [
     Role::Attention,
 ];
 
+/// The role of an item.
 fn role_of(item: &Item) -> Role {
     match item {
         Item::Glyph { role, .. }
@@ -868,7 +877,7 @@ fn geometry(items: &[Item]) -> Vec<String> {
         .collect()
 }
 
-/// Scenario 9, FR-022: every mark item has the role it was given, and shapes of opposite
+/// Every mark item has the role it was given, and shapes of opposite
 /// directions differ in geometry, not only in role.
 #[test]
 fn mark_items_keep_their_role_and_opposite_shapes_differ_in_geometry() {
@@ -958,8 +967,8 @@ fn mark_items_keep_their_role_and_opposite_shapes_differ_in_geometry() {
     assert_ne!(geometry(&ring.systems[0]), geometry(&dashed.systems[0]));
 }
 
-/// `data-model.md` `MarkLayer.systems`: one item list per layout system, and a mark's items go
-/// to the system of its note.
+/// The mark layer has one item list per layout system, and a mark's items go to the system of
+/// its note.
 #[test]
 fn the_mark_layer_has_one_item_list_per_system() {
     let loaded = notation_of("endings");

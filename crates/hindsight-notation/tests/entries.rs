@@ -1,4 +1,4 @@
-//! Note entries: linking, reading order, hit areas and lookups (US2, FR-014, FR-014a, FR-015).
+//! Note entries: linking, reading order, hit areas and lookups.
 //!
 //! Orders for `grace` and `two_voices` are written out by hand from the fixture files, as lists
 //! of (measure index, voice, offset, written pitch), and turned into note ids through the
@@ -10,6 +10,7 @@ use hindsight_notation::{Layout, NoteEntry, Point};
 use std::collections::BTreeMap;
 use support::*;
 
+/// Runs `check` on the layout of every fixture at each plain request.
 fn for_every_layout(mut check: impl FnMut(&Loaded, &hindsight_notation::LayoutRequest, &Layout)) {
     for name in all_fixtures() {
         let loaded = notation_of(&name);
@@ -20,7 +21,7 @@ fn for_every_layout(mut check: impl FnMut(&Loaded, &hindsight_notation::LayoutRe
     }
 }
 
-/// SC-002, US2 scenario 1: the entries' note ids are the engine's, each exactly once.
+/// The entries' note ids are the engine's, each exactly once.
 #[test]
 fn every_engine_note_has_exactly_one_entry_and_no_entry_names_an_unknown_note() {
     for name in all_fixtures() {
@@ -52,8 +53,8 @@ fn every_engine_note_has_exactly_one_entry_and_no_entry_names_an_unknown_note() 
     }
 }
 
-/// `data-model.md` `NoteEntry.order`: 0, 1, 2, ... over `Layout::notes()`; each system's list
-/// is in the same order.
+/// `NoteEntry::order` counts 0, 1, 2, ... over `Layout::notes()`; each system's list is in the
+/// same order.
 #[test]
 fn order_counts_from_zero_over_the_layouts_notes() {
     for_every_layout(|loaded, req, layout| {
@@ -69,7 +70,7 @@ fn order_counts_from_zero_over_the_layouts_notes() {
     });
 }
 
-/// FR-015 in general: by measure, then position in the measure, grace notes first.
+/// Reading order is by measure, then position in the measure, grace notes first.
 #[test]
 fn reading_order_follows_measure_then_offset_with_grace_notes_first() {
     for_every_layout(|loaded, req, layout| {
@@ -95,7 +96,7 @@ fn reading_order_follows_measure_then_offset_with_grace_notes_first() {
     });
 }
 
-/// `data-model.md` `NoteEntry.measure_index`, `NoteEntry.system_index`; `Layout::note`.
+/// `Layout::note` finds every entry, and each entry's measure and system indexes are right.
 #[test]
 fn note_finds_every_entry_and_indexes_match_the_measure_and_system() {
     for_every_layout(|loaded, req, layout| {
@@ -125,7 +126,7 @@ fn note_finds_every_entry_and_indexes_match_the_measure_and_system() {
     });
 }
 
-/// FR-014a: a hit area contains its head, and no two hit areas overlap.
+/// A hit area contains its head, and no two hit areas overlap.
 #[test]
 fn every_hit_contains_its_head_and_no_two_hit_areas_overlap() {
     for_every_layout(|loaded, req, layout| {
@@ -154,15 +155,17 @@ fn every_hit_contains_its_head_and_no_two_hit_areas_overlap() {
     });
 }
 
+/// A point.
 fn point(x: f32, y: f32) -> Point {
     Point { x, y }
 }
 
+/// `r` shrunk by `d` on every side.
 fn shrunk(r: &hindsight_notation::Rect, d: f32) -> hindsight_notation::Rect {
     grow(r, -d)
 }
 
-/// US2 scenarios 5 and 6: `note_at` finds a note at its head's centre and anywhere else inside
+/// `note_at` finds a note at its head's centre and anywhere else inside
 /// its hit area, and nothing outside every system.
 #[test]
 fn note_at_returns_the_note_for_a_head_and_for_a_point_in_its_hit_area() {
@@ -255,7 +258,7 @@ fn note_at_returns_the_note_for_a_head_and_for_a_point_in_its_hit_area() {
 
 // ---- ties ----------------------------------------------------------------------------------
 
-/// US2 scenario 2: a tied note's entry is at its first head, including across a system break.
+/// A tied note's entry is at its first head, including across a system break.
 #[test]
 fn a_tied_note_has_its_entry_at_its_first_head_across_barlines_and_system_breaks() {
     for name in ["ties", "special_notes"] {
@@ -308,13 +311,14 @@ fn a_tied_note_has_its_entry_at_its_first_head_across_barlines_and_system_breaks
 
 // ---- double stops --------------------------------------------------------------------------
 
+/// A key that orders heads by sounding pitch, then by written step.
 fn pitch_key(h: &NoteHead) -> (i32, i32) {
     let w = h.written;
     let step = w.step.semitone();
     (12 * w.octave + step + w.alter, 7 * w.octave + w.step as i32)
 }
 
-/// US2 scenario 3: the heads of a chord are ordered from the lowest pitch to the highest.
+/// The heads of a chord are ordered from the lowest pitch to the highest.
 #[test]
 fn double_stop_heads_are_ordered_low_to_high() {
     for name in ["double_stops", "core-double_stops", "two_voices"] {
@@ -361,6 +365,7 @@ fn double_stop_heads_are_ordered_low_to_high() {
 /// (measure index, voice, offset n/d in quarter notes, written pitch, grace)
 type Spec = (usize, &'static str, (i64, i64), &'static str, bool);
 
+/// Asserts that the fixture's entries come in exactly the `expected` order, each note once.
 fn assert_order(name: &str, expected: &[Spec]) {
     let loaded = notation_of(name);
     let want: Vec<String> = expected
@@ -387,7 +392,7 @@ fn assert_order(name: &str, expected: &[Spec]) {
     }
 }
 
-/// FR-015: `grace.musicxml` (one voice): grace notes before the note they precede, several in
+/// `grace.musicxml` (one voice): grace notes before the note they precede, several in
 /// document order, a chord low to high, a grace note inside a beamed run and after a rest.
 #[test]
 fn grace_notes_come_before_their_main_note_in_reading_order() {
@@ -450,7 +455,7 @@ fn grace_notes_come_before_their_main_note_in_reading_order() {
     assert_order("grace", &expected);
 }
 
-/// FR-015: `two_voices.musicxml`: at a shared offset voice 1 (first to appear) comes before
+/// `two_voices.musicxml`: at a shared offset voice 1 (first to appear) comes before
 /// voice 2, a chord goes low to high, and rests and whole-measure rests have no entries.
 #[test]
 fn two_voices_are_ordered_by_offset_then_voice() {

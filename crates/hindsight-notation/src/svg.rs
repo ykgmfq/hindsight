@@ -1,4 +1,4 @@
-//! `svg()` (research R14).
+//! SVG export of a layout and its marks, with fixed number formatting so output is deterministic.
 
 use crate::geom::{PathCmd, Point};
 use crate::{Align, Glyph, Item, Layout, MarkLayer, Role, SvgOptions};
@@ -9,8 +9,7 @@ const FRAME_COLOUR: &str = "#b0b0b0";
 
 /// Fixed palette, ink first.
 fn colour(role: Role, greyscale: bool) -> &'static str {
-    // The greys differ by at least about 0.09 in relative luminance, so roles stay apart in
-    // the greyscale review (SC-010).
+    // The greys are spaced so that roles stay apart in the greyscale review.
     match (role, greyscale) {
         (Role::Ink, false) => "#000000",
         (Role::Sharp, false) => "#d9480f",
@@ -38,10 +37,12 @@ fn num(v: f32) -> String {
     if s == "-0.00" { "0.00".to_string() } else { s }
 }
 
+/// Appends `p` as "x y".
 fn pt(out: &mut String, p: Point) {
     let _ = write!(out, "{} {}", num(p.x), num(p.y));
 }
 
+/// The `d` attribute for `path`.
 fn path_data(path: &[PathCmd]) -> String {
     let mut d = String::new();
     for (i, cmd) in path.iter().enumerate() {
@@ -71,6 +72,7 @@ fn path_data(path: &[PathCmd]) -> String {
     d
 }
 
+/// `text` escaped for use as XML text or as an attribute value.
 fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
@@ -85,6 +87,7 @@ fn escape(text: &str) -> String {
     out
 }
 
+/// The id under which a glyph's outline is defined once and referenced by `<use>`.
 fn glyph_id(glyph: Glyph) -> String {
     format!("g-{}", glyph.smufl_name())
 }
@@ -100,6 +103,7 @@ fn all_items<'a>(
     })
 }
 
+/// Appends the SVG element for one item.
 fn write_item(out: &mut String, item: &Item, options: &SvgOptions) {
     let grey = options.greyscale;
     match item {
@@ -298,10 +302,12 @@ pub(crate) mod tests {
         }
     }
 
+    /// A point.
     fn p(x: f32, y: f32) -> Point {
         Point { x, y }
     }
 
+    /// One item of each kind.
     fn sample_items() -> Vec<Item> {
         vec![
             Item::Glyph {

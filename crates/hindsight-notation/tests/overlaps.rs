@@ -1,11 +1,11 @@
-//! No two drawn items overlap except where joined by design (FR-008, FR-019, SC-006).
+//! No two drawn items overlap except where joined by design.
 mod support;
 
 use hindsight_notation::check::overlaps;
 use hindsight_notation::draw_marks;
 use support::*;
 
-/// FR-008: the notation alone, at both widths, without reserved room.
+/// The notation alone, at both widths, without reserved room.
 #[test]
 fn notation_items_do_not_overlap_in_any_fixture() {
     let mut failures = Vec::new();
@@ -27,7 +27,7 @@ fn notation_items_do_not_overlap_in_any_fixture() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// FR-008: reserved room changes spacing, not the absence of overlaps.
+/// Reserved room changes spacing, not the absence of overlaps.
 #[test]
 fn notation_items_do_not_overlap_with_reserved_room() {
     let mut failures = Vec::new();
@@ -49,7 +49,7 @@ fn notation_items_do_not_overlap_with_reserved_room() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// FR-019, SC-006: an above, below and head mark on every note, "+" after every fourth note and
+/// An above, below and head mark on every note, "+" after every fourth note and
 /// two jumps per system, at every tier, with reserved room.
 #[test]
 fn marks_do_not_overlap_the_notation_or_each_other_and_never_overflow() {

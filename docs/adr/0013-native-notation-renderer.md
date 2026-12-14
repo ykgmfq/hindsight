@@ -18,11 +18,11 @@ The crate has no runtime dependency but `hindsight-core` (for the `Notation` typ
 - **Glyphs** are SMuFL outlines from Bravura (SIL OFL 1.1), extracted once by a build-time script into a checked-in table, with the licence text shipped alongside.
 - **Marks** are generic: shape, size tier, colour role and an optional label.
   The renderer places and draws them but never sees a report, cents or milliseconds (the app owns their meaning).
-- **API** names follow the spec's terms (`LayoutRequest`, `NoteEntry`, `Mark`, `draw_marks`); the changes against the handed-over contract are in [research R3](../../specs/004-notation-renderer/research.md#r3-public-api-refined-from-the-handed-over-contract).
+- **API** names follow the spec's terms (`LayoutRequest`, `NoteEntry`, `Mark`, `draw_marks`).
 - **Marks avoid the notation by skyline.**
   Layout records the top and bottom outline of every system, built from the same shapes that are drawn.
-  Marks sit a gap beyond it, and room for the largest marks is reserved from the notation alone, so drawing marks never moves a note (R12).
-- **Output is deterministic**, byte for byte, across platforms: no hash-map iteration in output, no `libm` functions, fixed number formatting in the SVG writer (R13).
+  Marks sit a gap beyond it, and room for the largest marks is reserved from the notation alone, so drawing marks never moves a note.
+- **Output is deterministic**, byte for byte, across platforms: no hash-map iteration in output, no `libm` functions, fixed number formatting in the SVG writer.
 
 ## Alternatives considered
 - **OpenSheetMusicDisplay in WebKitGTK**: it re-parses the MusicXML, its notes carry no MusicXML `id`, so marks would need a guessed mapping that breaks on tied and grace notes.

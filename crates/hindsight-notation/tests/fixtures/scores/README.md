@@ -1,10 +1,11 @@
 # Notation fixtures
 
-Focused MusicXML scores for the notation renderer's tests: one per element of FR-004 and per spec edge case.
+Focused MusicXML scores for the notation renderer's tests: one per notation element and per edge case.
 Every file is a single cello part with no OMR sidecar, so tests import it with provenance `hand_authored`.
 All are written by `gen_scores.py` (run with `uv run --no-project python gen_scores.py` in this directory).
-The generator only saves typing XML and checks that every measure adds up to its time signature (except where listed below); the expected drawing of each score is reviewed in its golden under `../../golden/`, never produced by the code under test.
-The engine's own fixtures in `crates/hindsight-core/tests/fixtures/scores` are laid out too.
+The generator only saves typing XML and checks that every measure adds up to its time signature (except where listed below).
+The expected drawing of each score is reviewed in its golden, never produced by the code under test.
+The engine's own score fixtures are laid out too.
 
 | File | Covers |
 |---|---|
@@ -23,9 +24,9 @@ The engine's own fixtures in `crates/hindsight-core/tests/fixtures/scores` are l
 | `endings.musicxml` | first and second endings, closed (`stop`) and open (`discontinue`), a first ending over six measures (a bracket over a system break), single-measure endings, a third ending |
 | `markings.musicxml` | string numerals I-IV and fingerings 0-4 and thumb, alone and together, on chords |
 | `ignored.musicxml` | dynamics, wedges, slurs, articulations, ornaments, lyrics and text, which must not be drawn |
-| `ignored_plain.musicxml` | `ignored` without those elements; both must give the same layout (FR-005) |
-| `rests_empty.musicxml` | whole-measure rests in 3/4, 4/4, 2/2 and 6/8, an empty measure (measure 5, no content), rest-only passages |
-| `inconsistent.musicxml` | under- and overfull measures (measures 2, 3 and 5 to 10), a short second voice, a short whole-measure rest; the only fixture with inconsistent measures besides the empty one in `rests_empty` |
+| `ignored_plain.musicxml` | `ignored` without those elements; both must give the same layout |
+| `rests_empty.musicxml` | whole-measure rests in 3/4, 4/4, 2/2 and 6/8, an empty measure (no content), rest-only passages |
+| `inconsistent.musicxml` | under- and overfull measures, a short second voice, a short whole-measure rest; the only fixture with inconsistent measures besides the empty one in `rests_empty` |
 | `wide_measure.musicxml` | a measure of 32 thirty-second notes and one of 16 sixteenth chords, all with accidentals, each wider than 360 px |
-| `narrow_eighths.musicxml` | measures of eight eighths with naturals and double sharps in a seven-sharp key (SC-005) |
+| `narrow_eighths.musicxml` | measures of eight eighths with naturals and double sharps in a seven-sharp key, each of which must fit a system at 360 px |
 | `dense_marks.musicxml` | dense passages with ledger lines, beams, fingerings, string marks and thumb, on notes and chord heads, for the mark goldens |

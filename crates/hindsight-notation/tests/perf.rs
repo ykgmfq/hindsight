@@ -1,5 +1,5 @@
-//! Time budgets (SC-003, SC-004). Run in release: `cargo test -p hindsight-notation --release
-//! -- --ignored perf`.
+//! Time budgets for layout and mark drawing. Run in release: `cargo test -p hindsight-notation
+//! --release -- --ignored perf`.
 mod support;
 
 use hindsight_core::{DeclaredProvenance, ImportScore, Include};
@@ -11,6 +11,7 @@ const MEASURES: usize = 375;
 const NOTES_PER_MEASURE: usize = 8;
 const RUNS: usize = 20;
 
+/// The MusicXML of one note.
 fn note(
     step: &str,
     alter: i32,
@@ -90,6 +91,7 @@ fn dense_measure(number: usize) -> String {
     m
 }
 
+/// A one-part score of `MEASURES` dense measures.
 fn dense_score() -> String {
     let mut s = String::from(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?><score-partwise version=\"4.0\"><work><work-title>Perf</work-title></work>\
@@ -102,12 +104,13 @@ fn dense_score() -> String {
     s
 }
 
+/// The middle value of the durations.
 fn median(mut v: Vec<Duration>) -> Duration {
     v.sort();
     v[v.len() / 2]
 }
 
-/// SC-003 and SC-004 on a 3,000-note score built by repeating a dense measure.
+/// Layout and mark drawing on a large score built by repeating a dense measure.
 #[test]
 #[ignore = "perf: run in release"]
 fn perf_layout_under_50_ms_and_3000_marks_under_5_ms() {

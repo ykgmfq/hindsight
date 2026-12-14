@@ -1,5 +1,5 @@
-//! Note and rest planning and drawing (research R8): heads, stems, flags, dots, chords with
-//! seconds, rests, grace notes. System-local staff spaces; see `items.rs`.
+//! Note and rest planning and drawing: heads, stems, flags, dots, chords with seconds, rests,
+//! grace notes. System-local staff spaces; see `items.rs`.
 //!
 //! Planning is independent of x: every x here is relative to the element's origin (the left edge
 //! of its leftmost head), and the column places the origin.
@@ -107,8 +107,9 @@ pub(super) struct ElemPlan {
     pub slash: bool,
     /// Explicit stem from the score.
     pub explicit: Option<Stem>,
-    /// The element's own stem direction rule says this (before groups override it).
+    /// Kind of the element's level-1 beam, if the score gives one.
     pub beam1: Option<hindsight_core::BeamKind>,
+    /// Vertical shift of a rest that overlaps another voice.
     pub rest_dy: f32,
     /// The note value has a stem (half note or shorter).
     pub has_stem_type: bool,
@@ -169,6 +170,7 @@ pub(super) fn note_type_of(el: &hindsight_core::NotationElement) -> NoteType {
     }
 }
 
+/// The rest glyph for a note value; a whole-measure rest always uses the whole rest.
 pub(super) fn rest_glyph(t: NoteType, whole_measure: bool) -> Glyph {
     if whole_measure {
         return Glyph::RestWhole;
@@ -186,6 +188,7 @@ pub(super) fn rest_glyph(t: NoteType, whole_measure: bool) -> Glyph {
     }
 }
 
+/// The flag glyph for a number of flags and a stem direction; `None` outside 1 to 5.
 fn flag_glyph(flags: u32, up: bool) -> Option<Glyph> {
     Some(match (flags, up) {
         (1, true) => Glyph::Flag8thUp,
@@ -222,7 +225,7 @@ impl ElemPlan {
     }
 }
 
-/// Lay out the glyph parts of a note element relative to its origin. `up` is the stem direction
+/// Lays out the glyph parts of a note element relative to its origin. `up` is the stem direction
 /// when the element has a stem; `extra_len` lengthens the stem for deep beams.
 pub(super) fn geometry(p: &mut ElemPlan, up: Option<bool>, extra_len: f32, slash_room: bool) {
     let scale = p.scale;
@@ -344,7 +347,7 @@ pub(super) fn geometry(p: &mut ElemPlan, up: Option<bool>, extra_len: f32, slash
 /// A rectangle (x0, y0, x1, y1) relative to the element origin.
 pub(super) type R4 = (f32, f32, f32, f32);
 
-/// Rectangles the element occupies, for voice collision tests. The last four are ledger lines.
+/// Rectangles the element occupies, for voice collision tests; ledger lines come last.
 pub(super) fn footprint(p: &ElemPlan) -> Vec<R4> {
     let mut out = Vec::new();
     let scale = p.scale;
@@ -402,7 +405,7 @@ pub(super) fn footprint(p: &ElemPlan) -> Vec<R4> {
     out
 }
 
-/// Draw an element with its origin at `x`. `tip` replaces the natural stem tip (beams); the
+/// Draws an element with its origin at `x`. `tip` replaces the natural stem tip (beams); the
 /// flag is drawn only for unbeamed notes. `col_x0` is the column's left edge (accidentals).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn emit(

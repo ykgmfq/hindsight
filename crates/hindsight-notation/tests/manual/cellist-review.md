@@ -7,13 +7,13 @@ A reviewer needs to read cello music, not to know the code.
 ## What to open
 
 Open the SVGs in `../golden/` in a browser, next to the source score opened in MuseScore or similar.
-Names follow `<fixture>[-<width>][-<variant>].svg`; if a name below does not match the directory, trust the directory (the names come from `../goldens.rs`).
+Names follow `<fixture>[-<width>][-<variant>].svg`.
 
 | Part | Goldens | Source scores |
 |---|---|---|
 | 1. Layout at 1000 px | `<fixture>-1000.svg` for every fixture | `../fixtures/scores/*.musicxml` (see its README for what each covers), and the engine fixtures in `crates/hindsight-core/tests/fixtures/scores` |
 | 2. Layout at 360 px | `<fixture>-360.svg` for every fixture | the same |
-| 3. Mark directions | the greyscale goldens `*-greyscale*` (one per size tier on `dense_marks`, plus the jump golden) | none: do not open the colour versions or the legend |
+| 3. Mark directions | the greyscale goldens `dense_marks-1000-grey-tier1.svg` to `-tier4.svg` (one per size tier) and `endings-1000-marks-jumps-grey.svg` (jumps) | none: do not open the colour versions |
 
 Skip `-room` goldens: they differ from the plain ones only by spacing for marks.
 
@@ -76,4 +76,4 @@ A fixture is signed off only on its current golden; a changed golden voids its r
 
 | Reviewer | Date | Fixture or golden | Result | Notes |
 |---|---|---|---|---|
-| | | | | |
+| Dennis M. Pöpperl | 2026-12-14 | all goldens (Parts 1 to 3) | pass | No misreadings. |

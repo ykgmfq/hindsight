@@ -1,4 +1,4 @@
-//! Raster overlap check (research R15), compiled only with `test-hooks`.
+//! Raster overlap check, compiled only with `test-hooks`.
 //!
 //! Every item is rasterised into its own mask at [`PX_PER_SPACE`] pixels per staff space,
 //! without anti-aliasing (pixel-centre coverage), so shapes that merely touch do not overlap.
@@ -32,6 +32,7 @@ pub enum ItemRef {
 }
 
 impl ItemRef {
+    /// Sort key: notation items before mark items, then by index.
     fn key(self) -> (u8, usize) {
         match self {
             ItemRef::Notation(i) => (0, i),
@@ -52,6 +53,7 @@ struct Raster {
 }
 
 impl Raster {
+    /// Width of the mask in pixels.
     fn width(&self) -> usize {
         (self.x1 - self.x0) as usize
     }
@@ -74,6 +76,7 @@ impl Raster {
     }
 }
 
+/// A closed polygon through `points`, or `None` if the path builder rejects it.
 fn polygon(points: impl IntoIterator<Item = (f32, f32)>) -> Option<Path> {
     let mut b = PathBuilder::new();
     for (i, (x, y)) in points.into_iter().enumerate() {
@@ -179,6 +182,7 @@ fn item_area(item: &Item, k: f32) -> Option<Path> {
     }
 }
 
+/// Rasterises `source`; `None` if it has no area, is not finite or its mask would be too large.
 fn rasterise(item: ItemRef, tag: ItemTag, source: &Item, k: f32) -> Option<Raster> {
     let path = item_area(source, k)?;
     let b = path.bounds();
@@ -242,7 +246,7 @@ fn joined_one_way(a: &ItemTag, b: &ItemTag, b_is_notation: bool) -> bool {
     }
 }
 
-/// Pairs that touch by design (the list is in the crate's research R15 and the task notes).
+/// Whether two items touch by design, so that sharing a pixel is not an overlap.
 fn joined(a: &Raster, b: &Raster) -> bool {
     use TagKind::*;
     let (ta, tb) = (&a.tag, &b.tag);
@@ -335,6 +339,7 @@ mod tests {
     use crate::svg::tests::layout_of;
     use crate::{Glyph, Role};
 
+    /// A point.
     fn p(x: f32, y: f32) -> Point {
         Point { x, y }
     }
@@ -353,6 +358,7 @@ mod tests {
         }
     }
 
+    /// A solid line item.
     fn line(x0: f32, y0: f32, x1: f32, y1: f32, thickness: f32) -> Item {
         Item::Line {
             from: p(x0, y0),
@@ -363,6 +369,7 @@ mod tests {
         }
     }
 
+    /// A tag owned by a measure and element, in a beam group.
     fn tag(kind: TagKind, measure: usize, element: usize, group: usize) -> ItemTag {
         ItemTag {
             group,
@@ -378,6 +385,7 @@ mod tests {
         l
     }
 
+    /// A tag that belongs to no element or group.
     fn plain(kind: TagKind) -> ItemTag {
         ItemTag::new(kind)
     }

@@ -1,4 +1,4 @@
-//! Note entries (research R11): reading order, notehead bounds and hit areas.
+//! Note entries: reading order, notehead bounds and hit areas.
 
 use super::systems::NoteDraw;
 use super::{ColPrivate, NotePrivate};
@@ -8,6 +8,7 @@ use crate::geom::Rect;
 /// (x0, y0, x1, y1) in staff spaces.
 type R4 = (f32, f32, f32, f32);
 
+/// `r` as edges.
 fn r4(r: &Rect) -> R4 {
     (r.x, r.y, r.x + r.width, r.y + r.height)
 }

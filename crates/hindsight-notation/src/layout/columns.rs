@@ -1,5 +1,5 @@
-//! Time columns and measure plans (research R6): what each measure needs in width, independent
-//! of where on the page it lands. System-local staff spaces; see `items.rs`.
+//! Time columns and measure plans: what each measure needs in width, independent of where on
+//! the page it lands. System-local staff spaces; see `items.rs`.
 
 use super::beams::{self, BeamGroup, TupletGroup};
 use super::context::Context;
@@ -19,7 +19,7 @@ const GAP_GRACE: f32 = 0.3;
 /// Gap after a column with a tie leaving it, and with an unfinished tie.
 const GAP_TIE: f32 = 1.4;
 const GAP_TIE_OPEN: f32 = 2.4;
-/// Gap that leaves room for a "+" (0.9 wide, 0.3 clear on each side), and the widest mark.
+/// Gap that leaves room for a "+" with clearance on both sides, and the width of the widest mark.
 const GAP_PLUS: f32 = 1.5;
 const MARK_WIDTH: f32 = 1.2;
 /// Space before the first column of a measure, and when a tie arrives from before.
@@ -38,6 +38,7 @@ const SPACE_16TH: f32 = 1.2;
 /// Duration of a sixteenth in quarter notes.
 const D_MIN: f64 = 0.25;
 
+/// What a time column holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ColKind {
     /// A clef, key or time change inside the measure.
@@ -56,9 +57,12 @@ pub(super) struct AttrChange {
 }
 
 impl AttrChange {
+    /// Whether nothing changes.
     pub fn is_empty(&self) -> bool {
         self.clef.is_none() && self.key.is_none() && self.time.is_none()
     }
+
+    /// Width of the signs that announce the change.
     pub fn width(&self) -> f32 {
         let mut w = 0.0;
         if let Some(c) = &self.clef {
@@ -97,6 +101,7 @@ pub(super) struct Col {
 }
 
 impl Col {
+    /// Least advance to the next column: content plus the least gap.
     pub fn min_adv(&self) -> f32 {
         self.cw + self.gap
     }
@@ -129,19 +134,23 @@ impl MeasurePlan<'_> {
     pub fn attr_w(&self) -> f32 {
         self.chg.width()
     }
+    /// The barline at the start of the measure, if the score gives one.
     pub fn left(&self) -> Option<&Barline> {
         self.m.barline_left.as_ref()
     }
+
+    /// The barline at the end of the measure, if the score gives one.
     pub fn right(&self) -> Option<&Barline> {
         self.m.barline_right.as_ref()
     }
 }
 
+/// A rational as a float.
 fn f64_of(r: Rational) -> f64 {
     r.to_f64()
 }
 
-/// Walk a measure with the context and plan its elements and columns.
+/// Plans the elements and columns of a measure, advancing `ctx` through its attributes.
 pub(super) fn plan_measure<'a>(
     m: &'a NotationMeasure,
     ctx: &mut Context,
@@ -376,12 +385,15 @@ fn draft(i: usize, el: &NotationElement, voice_order: usize, ctx: &mut Context) 
     }
 }
 
+/// A box as (left, top, right, bottom).
 type Rect4 = (f32, f32, f32, f32);
 
+/// Whether two boxes come closer than `margin`.
 fn overlap(a: &Rect4, b: &Rect4, margin: f32) -> bool {
     a.0 < b.2 + margin && b.0 < a.2 + margin && a.1 < b.3 + margin && b.1 < a.3 + margin
 }
 
+/// Groups the elements and mid-measure changes of a measure into time columns, in order.
 fn build_columns(
     m: &NotationMeasure,
     plans: &mut [ElemPlan],
@@ -440,6 +452,7 @@ fn build_columns(
     cols
 }
 
+/// Measures one column of elements: shifts colliding voices apart and stacks accidentals.
 fn element_column(
     m: &NotationMeasure,
     plans: &mut [ElemPlan],
@@ -475,6 +488,7 @@ fn element_column(
         .sum();
 
     // Accidentals in stacks, the topmost nearest the heads.
+    /// An accidental waiting for a stack.
     struct Acc {
         elem: usize,
         head: usize,

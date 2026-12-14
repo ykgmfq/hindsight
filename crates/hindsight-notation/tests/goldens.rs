@@ -1,13 +1,13 @@
-//! Reference images (FR-027): every fixture's SVG compared byte for byte with a reviewed golden.
+//! Reference images: every fixture's SVG compared byte for byte with a reviewed golden.
 //!
-//! A golden is blessed with `HINDSIGHT_BLESS=1 cargo test -p hindsight-notation --test goldens`
-//! and its SVG reviewed in a browser before it is committed; a missing golden fails.
+//! A new or changed golden is blessed as the failure message describes, and its SVG reviewed in
+//! a browser before it is committed; a missing golden fails.
 mod support;
 
 use hindsight_notation::{SvgOptions, draw_marks, svg};
 use support::*;
 
-/// Fixtures whose mark goldens exist (T037).
+/// Fixtures that have mark goldens.
 const MARK_FIXTURES: [&str; 3] = ["dense_marks", "double_stops", "endings"];
 
 #[test]
@@ -64,6 +64,14 @@ fn jump_arrows_clear_of_ending_brackets_match_their_golden() {
     let layer = draw_marks(&layout, &marks);
     let out = svg(&layout, Some(&layer), &SvgOptions::default());
     assert_golden("endings-1000-marks-jumps", &out);
+    let grey = SvgOptions {
+        greyscale: true,
+        show_text_frames: false,
+    };
+    assert_golden(
+        "endings-1000-marks-jumps-grey",
+        &svg(&layout, Some(&layer), &grey),
+    );
 }
 
 #[test]
