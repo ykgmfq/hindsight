@@ -6,6 +6,7 @@ use crate::score::model::{
     Consistency, Measure, PartInfo, Provenance, ReviewEntry, ScoreNote, ScoreSource, Section,
     Unfolded, Warning,
 };
+use crate::score::notation::Notation;
 use num_rational::Ratio;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt;
@@ -438,6 +439,15 @@ pub struct Score {
     /// Sections.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sections: Option<Vec<Section>>,
+}
+
+/// Output of `hindsight score --notation`: the score and its written notation.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ScoreWithNotation {
+    /// The score, as `Engine::score` returns it.
+    pub score: Score,
+    /// Its written notation.
+    pub notation: Notation,
 }
 
 /// Which parts of the structure `Engine::score` returns.
@@ -1198,6 +1208,53 @@ pub struct ReportNote {
     pub onset_deviation_ms: Option<f64>,
     /// After a shift.
     pub after_shift: bool,
+    /// Play-through of this note's unfolded event: 1 the first time, higher after a restart.
+    pub attempt: usize,
+}
+
+/// A score event in the aligned range that was not played.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReportMissed {
+    /// First note of the event.
+    pub note_id: String,
+    /// MusicXML measure number.
+    pub measure_number: String,
+    /// Beat from the start of the unfolded piece.
+    pub beat: Rational,
+    /// Section.
+    pub section_id: String,
+    /// Section pass, 1-based.
+    pub pass: usize,
+}
+
+/// A played note with no score note.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReportExtra {
+    /// Start of the note.
+    #[serde(serialize_with = "round::sec")]
+    pub onset_seconds: f64,
+    /// Nearest pitch name after removing the tuning offset, sharps only.
+    pub pitch: String,
+    /// The matched note with the latest onset before this one; `None` before the first match.
+    pub after_note_id: Option<String>,
+}
+
+/// A jump in the player's path, in score terms.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReportJump {
+    /// Kind.
+    pub kind: JumpKind,
+    /// Time of the first note after the jump.
+    #[serde(serialize_with = "round::sec")]
+    pub at_seconds: f64,
+    /// First note of the event before the jump.
+    pub from_note_id: Option<String>,
+    /// First note of the event after the jump.
+    pub to_note_id: Option<String>,
+    /// Measure number of the event before the jump.
+    pub from_measure_number: String,
+    /// Measure number of the event after the jump.
+    pub to_measure_number: String,
 }
 
 /// Alignment confidence in a take report.
@@ -1257,6 +1314,12 @@ pub struct TakeReport {
     pub counts: ReportCounts,
     /// Present only when ear training was on.
     pub rating: Option<SelfRating>,
+    /// Missed events; empty unless `analysed`, and as long as `counts.missed`.
+    pub missed: Vec<ReportMissed>,
+    /// Extra notes; empty unless `analysed`, and as long as `counts.extra`.
+    pub extra: Vec<ReportExtra>,
+    /// Jumps in analysis order; empty unless `analysed`.
+    pub jumps: Vec<ReportJump>,
 }
 
 /// A take included in an aggregate.

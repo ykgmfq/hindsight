@@ -37,10 +37,13 @@ fn the_rating_locks_with_the_first_returned_report_and_reports_never_change() {
     ear_training(&engine, true);
 
     // A refused report locks nothing, and a rating can be changed until a report is returned.
-    assert_eq!(
-        engine.take_report(&take).unwrap_err().kind,
-        ErrorKind::RatingRequired
-    );
+    // The refusal carries none of the itemised lists (FR-028).
+    let refused = engine.take_report(&take).unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::RatingRequired);
+    let shown = serde_json::to_string(&refused).unwrap();
+    for list in ["missed", "extra", "jumps"] {
+        assert!(!shown.contains(&format!("\"{list}\"")), "{shown}");
+    }
     let first = engine.set_rating(&take, "poor").unwrap();
     assert_eq!(first.value, Rating::Poor);
     assert!(!first.locked);
@@ -54,6 +57,10 @@ fn the_rating_locks_with_the_first_returned_report_and_reports_never_change() {
     assert_eq!(in_report.value, Rating::Average);
     assert!(in_report.locked);
     assert_eq!(in_report.rated_at, second.rated_at);
+    // The lists are there once the rating is, and agree with the counts.
+    assert_eq!(report.missed.len(), report.counts.missed);
+    assert_eq!(report.extra.len(), report.counts.extra);
+    assert!(report.notes.iter().all(|n| n.attempt == 1));
     assert_eq!(engine.take(&take).unwrap().rating, Some(in_report));
 
     // Locked: a change is refused (even to the same value) and nothing changes.
@@ -155,4 +162,25 @@ fn unrated_takes_are_excluded_from_the_aggregate() {
         engine.report(&on.common.id).unwrap(),
         Report::Aggregate(Box::new(on))
     );
+}
+
+#[test]
+fn the_aggregate_keeps_unrated_takes_out_and_has_no_itemised_lists() {
+    let engine = test_engine();
+    let score = import_full(&engine, "scale_g_major.musicxml");
+    let rated = analysed_take(&engine, &score, 5);
+    let _unrated = analysed_take(&engine, &score, 6);
+    ear_training(&engine, true);
+    engine.set_rating(&rated, "average").unwrap();
+
+    let aggregate = engine.aggregate_report(&score.summary.id).unwrap();
+    assert_eq!(aggregate.takes_total, 2);
+    assert_eq!(aggregate.excluded.unrated, 1);
+    assert_eq!(aggregate.included.len(), 1);
+    assert_eq!(aggregate.included[0].take_id, rated);
+    let json = serde_json::to_value(&aggregate).unwrap();
+    for list in ["missed", "extra", "jumps", "notes"] {
+        assert!(json.get(list).is_none(), "aggregate has `{list}`");
+    }
+    assert_serialises_valid("AggregateReport", &aggregate);
 }

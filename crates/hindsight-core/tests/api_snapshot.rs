@@ -28,6 +28,7 @@ fn pinned() -> Vec<(&'static str, &'static str)> {
         pin!(import_score: fn(&Engine, ImportScore) -> Result<ScoreSummary>),
         pin!(scores: fn(&Engine) -> Result<Vec<ScoreSummary>>),
         pin!(score: fn(&Engine, &ScoreId, Include) -> Result<Score>),
+        pin!(notation: fn(&Engine, &ScoreId) -> Result<Notation>),
         pin!(set_review_status: fn(&Engine, &ScoreId, ReviewStatus) -> Result<ScoreSummary>),
         pin!(create_take: fn(&Engine, &ScoreId, Option<String>) -> Result<Take>),
         pin!(attach_media: fn(&Engine, &TakeId, &Path) -> Result<Take>),
@@ -251,6 +252,10 @@ fn no_public_signature_takes_a_callback_channel_or_stream() {
         ("types.rs", include_str!("../src/types.rs")),
         ("error.rs", include_str!("../src/error.rs")),
         ("score/model.rs", include_str!("../src/score/model.rs")),
+        (
+            "score/notation.rs",
+            include_str!("../src/score/notation.rs"),
+        ),
     ];
     for (file, src) in files {
         let mut pending: Option<String> = None;

@@ -6,7 +6,7 @@ use clap::{Args, CommandFactory, Parser, Subcommand};
 use hindsight_core::{
     API_VERSION, AggregateReport, Analysis, AnalysisState, DeclaredProvenance, Engine,
     EngineConfig, Error, ErrorKind, ImportScore, Include, Progress, Rating, ReviewStatus,
-    ScoreSummary, SystemInfo, Take, TakeReport,
+    ScoreSummary, ScoreWithNotation, SystemInfo, Take, TakeReport,
 };
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -56,6 +56,9 @@ struct ScoreArgs {
     /// Part id, when the cello part cannot be identified.
     #[arg(long)]
     part: Option<String>,
+    /// Also print the written notation, as `{"score": ..., "notation": ...}`.
+    #[arg(long)]
+    notation: bool,
     /// Indent the JSON.
     #[arg(long)]
     pretty: bool,
@@ -165,7 +168,7 @@ fn import_request(
     req
 }
 
-/// The `score` subcommand: import only and print the score.
+/// The `score` subcommand: import only and print the score, with its notation on request.
 fn score(args: ScoreArgs) -> ExitCode {
     let engine = match Engine::new(EngineConfig::default()) {
         Ok(e) => e,
@@ -179,13 +182,19 @@ fn score(args: ScoreArgs) -> ExitCode {
         args.review_status,
         args.part,
     );
-    let result = engine
-        .import_score(req)
-        .and_then(|s| engine.score(&s.id, Include::ALL));
-    match result {
-        // `$defs/Score` is printed as the schema defines it.
-        Ok(score) => {
+    let imported = engine.import_score(req).and_then(|s| {
+        let score = engine.score(&s.id, Include::ALL)?;
+        let notation = args.notation.then(|| engine.notation(&s.id)).transpose()?;
+        Ok((score, notation))
+    });
+    match imported {
+        // Without the flag the bare `$defs/Score` is printed.
+        Ok((score, None)) => {
             print(&score, args.pretty);
+            ExitCode::SUCCESS
+        }
+        Ok((score, Some(notation))) => {
+            print(&ScoreWithNotation { score, notation }, args.pretty);
             ExitCode::SUCCESS
         }
         Err(e) => fail(&e, args.pretty),

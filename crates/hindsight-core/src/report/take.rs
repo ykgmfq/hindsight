@@ -12,8 +12,9 @@ use crate::error::{Error, Result};
 use crate::score::model::ScoreStructure;
 use crate::types::{
     Analysis, AnalysisResult, AnalysisState, ExcludedCounts, GroupingExclusions, Groups,
-    MatchStatus, Outcome, Reason, ReportAlignment, ReportCommon, ReportCounts, ReportId,
-    ReportKind, ReportNote, ReviewStatus, SelfRating, TakeReport, Timestamp,
+    MatchStatus, Outcome, Reason, ReportAlignment, ReportCommon, ReportCounts, ReportExtra,
+    ReportId, ReportJump, ReportKind, ReportMissed, ReportNote, ReviewStatus, SelfRating,
+    TakeReport, Timestamp,
 };
 use std::collections::HashMap;
 
@@ -29,8 +30,10 @@ use std::collections::HashMap;
 ///
 /// By outcome:
 ///
-/// - `analysed`: notes, groups, findings, tempo, tuning offset and counts.
-/// - `low_confidence`: no notes, groups or findings (FR-011a, `low_sample` is true), no tempo;
+/// - `analysed`: notes, missed and extra notes, jumps, groups, findings, tempo, tuning offset and
+///   counts.
+/// - `low_confidence`: no notes, missed or extra notes, jumps, groups or findings (FR-011a,
+///   `low_sample` is true), no tempo;
 ///   the tuning offset, the alignment summary and the counts are still given, and
 ///   `outcome_reason` explains why.
 /// - `not_analysable`: only the common fields, `outcome` and `outcome_reason`; counts are zero.
@@ -62,6 +65,7 @@ pub(crate) fn build(
     let threshold = result.map_or(THRESHOLD, |r| r.alignment.threshold);
 
     let mut notes = Vec::new();
+    let (mut missed, mut extra, mut jumps) = (Vec::new(), Vec::new(), Vec::new());
     let mut groups = Groups::default();
     let mut exclusions = GroupingExclusions::default();
     let mut found = findings::Found {
@@ -70,6 +74,9 @@ pub(crate) fn build(
     };
     if let (Outcome::Analysed, Some(r)) = (outcome, result) {
         notes = report_notes(r, score)?;
+        missed = report_missed(r, score)?;
+        extra = report_extra(r);
+        jumps = report_jumps(r, score)?;
         let samples: Vec<Sample<'_>> = notes.iter().map(|note| Sample { take: 0, note }).collect();
         let grouped = groups::compute(&samples);
         found = findings::derive(&grouped, Scope::Take, &section_labels(score));
@@ -134,6 +141,9 @@ pub(crate) fn build(
         notes,
         counts: result.map_or_else(zero_counts, counts_of),
         rating,
+        missed,
+        extra,
+        jumps,
     })
 }
 
@@ -177,18 +187,23 @@ pub(crate) fn section_labels(score: &ScoreStructure) -> HashMap<String, String> 
 
 /// The per-note list of an analysed result, in performed order: each match joined with the
 /// score's own data for its note (pitch spelling, measure number, beat, section pass, string,
-/// position and subdivision). A match whose note or event is missing from `score` means the
-/// analysis belongs to another score and is an internal error.
+/// position and subdivision). `attempt` counts the matches of the same event so far, which is
+/// onset order because matches are in performed order. A match whose note or event is missing
+/// from `score` means the analysis belongs to another score and is an internal error.
 pub(crate) fn report_notes(
     result: &AnalysisResult,
     score: &ScoreStructure,
 ) -> Result<Vec<ReportNote>> {
     let by_id: HashMap<&str, &crate::score::model::ScoreNote> =
         score.notes.iter().map(|n| (n.id.as_str(), n)).collect();
+    let mut seen: HashMap<usize, usize> = HashMap::new();
     result
         .matches
         .iter()
         .map(|m| {
+            let played = seen.entry(m.event_index).or_insert(0);
+            *played += 1;
+            let attempt = *played;
             let note = by_id.get(m.note_id.as_str()).copied().ok_or_else(|| {
                 Error::internal(format!(
                     "analysis refers to unknown score note {}",
@@ -219,6 +234,113 @@ pub(crate) fn report_notes(
                 deviation_cents: m.deviation_cents,
                 onset_deviation_ms: m.onset_deviation_ms,
                 after_shift: m.after_shift,
+                attempt,
+            })
+        })
+        .collect()
+}
+
+/// The unfolded event with this index, or an internal error for a foreign analysis.
+fn event_of(score: &ScoreStructure, index: usize) -> Result<&crate::score::model::UnfoldedEvent> {
+    score
+        .unfolded
+        .events
+        .get(index)
+        .ok_or_else(|| Error::internal(format!("analysis refers to unknown event {index}")))
+}
+
+/// MusicXML number of the measure an unfolded event lies in.
+fn event_measure_number(
+    score: &ScoreStructure,
+    event: &crate::score::model::UnfoldedEvent,
+) -> Result<String> {
+    score
+        .unfolded
+        .measure_order
+        .get(event.occurrence)
+        .and_then(|o| score.measures.get(o.measure_index))
+        .map(|m| m.number.clone())
+        .ok_or_else(|| Error::internal(format!("unfolded event {} has no measure", event.index)))
+}
+
+/// One entry per missed event, in the order of the analysis.
+pub(crate) fn report_missed(
+    result: &AnalysisResult,
+    score: &ScoreStructure,
+) -> Result<Vec<ReportMissed>> {
+    result
+        .missed_event_indices
+        .iter()
+        .map(|&i| {
+            let event = event_of(score, i)?;
+            let note_id = event
+                .note_ids
+                .first()
+                .cloned()
+                .ok_or_else(|| Error::internal(format!("unfolded event {i} has no notes")))?;
+            Ok(ReportMissed {
+                note_id,
+                measure_number: event_measure_number(score, event)?,
+                beat: event.beat,
+                section_id: event.section_pass.section_id.clone(),
+                pass: event.section_pass.pass,
+            })
+        })
+        .collect()
+}
+
+/// Sharps-only pitch name of a MIDI number, for example `F#3`.
+fn sharp_name(midi: i64) -> String {
+    const NAMES: [&str; 12] = [
+        "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
+    ];
+    format!(
+        "{}{}",
+        NAMES[midi.rem_euclid(12) as usize],
+        midi.div_euclid(12) - 1
+    )
+}
+
+/// One entry per extra note. A played note has no written spelling, so the name uses sharps.
+pub(crate) fn report_extra(result: &AnalysisResult) -> Vec<ReportExtra> {
+    result
+        .extra_notes
+        .iter()
+        .map(|e| {
+            let midi = ((e.measured_cents - result.tuning_offset_cents) / 100.0).round() as i64;
+            let after = result
+                .matches
+                .iter()
+                .filter(|m| m.onset_seconds < e.onset_seconds)
+                .max_by(|a, b| a.onset_seconds.total_cmp(&b.onset_seconds));
+            ReportExtra {
+                onset_seconds: e.onset_seconds,
+                pitch: sharp_name(midi),
+                after_note_id: after.map(|m| m.note_id.clone()),
+            }
+        })
+        .collect()
+}
+
+/// The jumps of the analysis, with the notes and measures of the events either side.
+pub(crate) fn report_jumps(
+    result: &AnalysisResult,
+    score: &ScoreStructure,
+) -> Result<Vec<ReportJump>> {
+    result
+        .alignment
+        .jumps
+        .iter()
+        .map(|j| {
+            let from = event_of(score, j.from_event)?;
+            let to = event_of(score, j.to_event)?;
+            Ok(ReportJump {
+                kind: j.kind,
+                at_seconds: j.at_seconds,
+                from_note_id: from.note_ids.first().cloned(),
+                to_note_id: to.note_ids.first().cloned(),
+                from_measure_number: event_measure_number(score, from)?,
+                to_measure_number: event_measure_number(score, to)?,
             })
         })
         .collect()
@@ -370,7 +492,7 @@ pub(crate) mod fixtures {
                 onset_seconds: 1.0,
                 measured_cents: 6100.0,
             }],
-            missed_event_indices: vec![40, 41],
+            missed_event_indices: vec![12, 13],
             excluded_counts: ExcludedCounts {
                 simultaneous: 3,
                 ..Default::default()
@@ -444,21 +566,21 @@ mod tests {
     use super::fixtures::*;
     use super::*;
     use crate::score::model::{Fingering, Pitch, Step};
-    use crate::types::{Rating, ScoreId, TakeId};
+    use crate::types::{ExtraNote, Jump, JumpKind, Rating, ScoreId, TakeId};
 
     /// The pitch C#4.
     fn cs4() -> Pitch {
         Pitch::new(Step::C, 1, 4)
     }
 
-    /// 12 notes: C#4 on the A string with finger 1 after a shift (every note marked), then
-    /// two unmarked D4s.
+    /// 14 notes: C#4 on the A string with finger 1 after a shift (every note marked), then
+    /// four unmarked D4s. The first 12 are matched; events 12 and 13 are missed.
     fn setup() -> (ScoreStructure, Vec<crate::types::Match>) {
         let mut notes = Vec::new();
         for _ in 0..10 {
             notes.push((cs4(), Some(1u8), Some(Fingering::Finger(1)), "s1"));
         }
-        for _ in 0..2 {
+        for _ in 0..4 {
             notes.push((Pitch::new(Step::D, 0, 4), None, None, "s1"));
         }
         let devs = [
@@ -520,6 +642,9 @@ mod tests {
         assert_eq!((r.notes[0].section_id.as_str(), r.notes[0].pass), ("s1", 1));
         assert_eq!(r.notes[11].status, MatchStatus::WrongPitch);
         assert_eq!(r.notes[11].deviation_cents, None);
+        assert!(r.notes.iter().all(|n| n.attempt == 1));
+        assert_eq!((r.missed.len(), r.extra.len(), r.jumps.len()), (2, 1, 0));
+        assert_eq!(r.missed[0].note_id, "n12");
         // Counts come from the result.
         let c = r.counts;
         assert_eq!(
@@ -600,6 +725,12 @@ mod tests {
         let (sc, matches) = setup();
         let (take, score_id) = ids();
         let mut res = result(matches, 0.31);
+        res.alignment.jumps = vec![Jump {
+            kind: JumpKind::Restart,
+            at_seconds: 1.0,
+            from_event: 3,
+            to_event: 0,
+        }];
         for m in &mut res.matches {
             m.deviation_cents = None;
             m.onset_deviation_ms = None;
@@ -616,6 +747,7 @@ mod tests {
         assert_eq!(r.outcome, Outcome::LowConfidence);
         assert_eq!(r.outcome_reason, Some(reason));
         assert!(r.notes.is_empty());
+        assert!(r.missed.is_empty() && r.extra.is_empty() && r.jumps.is_empty());
         assert_eq!(r.common.groups, Groups::default());
         assert!(r.common.findings.is_empty());
         assert!(r.common.low_sample);
@@ -657,6 +789,7 @@ mod tests {
         assert_eq!(r.outcome, Outcome::NotAnalysable);
         assert_eq!(r.outcome_reason, Some(reason));
         assert!(r.notes.is_empty() && r.common.findings.is_empty());
+        assert!(r.missed.is_empty() && r.extra.is_empty() && r.jumps.is_empty());
         assert_eq!(r.common.groups, Groups::default());
         assert!(r.tuning_offset_cents.is_none() && r.alignment.is_none() && r.tempo.is_none());
         assert_eq!(r.counts, zero_counts());
@@ -723,5 +856,173 @@ mod tests {
         assert_eq!(r1.common.groups, r2.common.groups);
         assert_eq!(r1.common.findings, r2.common.findings);
         assert_eq!(r1.notes, r2.notes);
+        assert_eq!(r1.missed, r2.missed);
+        assert_eq!(r1.extra, r2.extra);
+        assert_eq!(r1.jumps, r2.jumps);
+        assert!(!r1.missed.is_empty() && !r1.extra.is_empty());
+    }
+
+    /// `matched(event, ..)` at the given onset.
+    fn at(event: usize, onset: f64) -> crate::types::Match {
+        let mut m = matched(event, Some(0.0), Some(0.0), false);
+        m.onset_seconds = onset;
+        m
+    }
+
+    /// The report of an analysed take with this result, and the score it was built against.
+    fn analysed(res: AnalysisResult) -> (TakeReport, ScoreStructure) {
+        let (sc, _) = setup();
+        let (take, score_id) = ids();
+        let a = analysis(&take, &score_id, Outcome::Analysed, Some(res), None);
+        (build(&a, &sc, ReviewStatus::Checked, None).unwrap(), sc)
+    }
+
+    #[test]
+    fn attempt_counts_earlier_matches_of_the_same_event() {
+        // Events 0 to 2, a restart to 0 and 1, a second restart to 0.
+        let order = [0, 1, 2, 0, 1, 0, 3];
+        let matches = order
+            .iter()
+            .enumerate()
+            .map(|(i, e)| at(*e, i as f64))
+            .collect();
+        let (r, _) = analysed(result(matches, 0.95));
+        let attempts: Vec<usize> = r.notes.iter().map(|n| n.attempt).collect();
+        assert_eq!(attempts, [1, 1, 1, 2, 2, 3, 1]);
+    }
+
+    #[test]
+    fn the_missed_list_has_the_event_data_and_the_first_note_of_a_chord() {
+        let (mut sc, matches) = setup();
+        sc.unfolded.events[12].note_ids = vec!["n12".into(), "n0".into()];
+        let missed = report_missed(&result(matches, 0.95), &sc).unwrap();
+        let got: Vec<(&str, &str, f64, &str, usize)> = missed
+            .iter()
+            .map(|m| {
+                (
+                    m.note_id.as_str(),
+                    m.measure_number.as_str(),
+                    m.beat.to_f64(),
+                    m.section_id.as_str(),
+                    m.pass,
+                )
+            })
+            .collect();
+        assert_eq!(
+            got,
+            [("n12", "4", 12.0, "s1", 1), ("n13", "4", 13.0, "s1", 1)]
+        );
+    }
+
+    #[test]
+    fn an_extra_note_is_named_after_removing_the_tuning_offset() {
+        // Written pitch MIDI 62 (D4) played 140 cents sharp, and MIDI 54 (F#3) played 20 cents
+        // flat by a player who is 35 cents flat; 5400 - 20 - 35 would round to F3 untreated.
+        for (offset, measured, name) in [
+            (140.0, 6200.0 + 140.0, "D4"),
+            (-35.0, 5400.0 - 20.0 - 35.0, "F#3"),
+            (0.0, 6100.0, "C#4"),
+            (0.0, 7000.0 + 10.0, "A#4"),
+            (0.0, 5999.0, "C4"),
+        ] {
+            let mut res = result(vec![at(0, 0.0)], 0.95);
+            res.tuning_offset_cents = offset;
+            res.extra_notes = vec![ExtraNote {
+                onset_seconds: 1.0,
+                measured_cents: measured,
+            }];
+            assert_eq!(report_extra(&res)[0].pitch, name, "offset {offset}");
+        }
+    }
+
+    #[test]
+    fn an_extra_note_follows_the_matched_note_with_the_latest_earlier_onset() {
+        // After a restart the latest onset is a replayed note, not the highest event.
+        let matches = vec![at(0, 0.5), at(1, 1.0), at(2, 1.5), at(0, 2.0)];
+        let mut res = result(matches, 0.95);
+        let extra = |onset_seconds| ExtraNote {
+            onset_seconds,
+            measured_cents: 6000.0,
+        };
+        res.extra_notes = vec![extra(0.25), extra(1.2), extra(1.9), extra(2.5), extra(9.0)];
+        let after: Vec<Option<String>> = report_extra(&res)
+            .into_iter()
+            .map(|e| e.after_note_id)
+            .collect();
+        let n = |s: &str| Some(s.to_string());
+        assert_eq!(after, [None, n("n1"), n("n2"), n("n0"), n("n0")]);
+        // Without any match every extra is before the first.
+        res.matches.clear();
+        assert!(report_extra(&res).iter().all(|e| e.after_note_id.is_none()));
+    }
+
+    #[test]
+    fn jumps_name_the_first_notes_and_measures_of_their_events() {
+        let (mut sc, matches) = setup();
+        sc.unfolded.events[8].note_ids = vec!["n8".into(), "n0".into()];
+        let mut res = result(matches, 0.95);
+        res.alignment.jumps = vec![
+            Jump {
+                kind: JumpKind::Restart,
+                at_seconds: 6.0,
+                from_event: 5,
+                to_event: 4,
+            },
+            Jump {
+                kind: JumpKind::SkipForward,
+                at_seconds: 9.0,
+                from_event: 5,
+                to_event: 8,
+            },
+        ];
+        let got = report_jumps(&res, &sc).unwrap();
+        let expected = [
+            (JumpKind::Restart, 6.0, "n5", "n4", "2", "2"),
+            (JumpKind::SkipForward, 9.0, "n5", "n8", "2", "3"),
+        ];
+        assert_eq!(got.len(), 2);
+        for (j, (kind, at, from, to, from_m, to_m)) in got.iter().zip(expected) {
+            assert_eq!((j.kind, j.at_seconds), (kind, at));
+            assert_eq!(j.from_note_id.as_deref(), Some(from));
+            assert_eq!(j.to_note_id.as_deref(), Some(to));
+            assert_eq!(
+                (j.from_measure_number.as_str(), j.to_measure_number.as_str()),
+                (from_m, to_m)
+            );
+        }
+    }
+
+    #[test]
+    fn a_jump_to_an_unknown_event_is_an_internal_error() {
+        let (sc, matches) = setup();
+        let mut res = result(matches, 0.95);
+        res.alignment.jumps = vec![Jump {
+            kind: JumpKind::Restart,
+            at_seconds: 1.0,
+            from_event: 99,
+            to_event: 0,
+        }];
+        assert!(report_jumps(&res, &sc).is_err());
+    }
+
+    #[test]
+    fn the_lists_of_an_analysed_take_follow_the_result() {
+        let (sc, matches) = setup();
+        let mut res = result(matches, 0.95);
+        res.alignment.jumps = vec![Jump {
+            kind: JumpKind::Restart,
+            at_seconds: 1.0,
+            from_event: 3,
+            to_event: 0,
+        }];
+        let (take, score_id) = ids();
+        let a = analysis(&take, &score_id, Outcome::Analysed, Some(res), None);
+        let r = build(&a, &sc, ReviewStatus::Checked, None).unwrap();
+        assert_eq!((r.missed.len(), r.extra.len(), r.jumps.len()), (2, 1, 1));
+        assert_eq!(r.extra[0].pitch, "C#4");
+        assert_eq!(r.extra[0].after_note_id.as_deref(), Some("n1"));
+        assert_eq!(r.counts.missed, r.missed.len());
+        assert_eq!(r.counts.extra, r.extra.len());
+        assert_schema_valid("TakeReport", &r);
     }
 }

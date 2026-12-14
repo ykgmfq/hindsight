@@ -367,6 +367,7 @@ pub(crate) mod tests {
             deviation_cents: dev,
             onset_deviation_ms: ms,
             after_shift: false,
+            attempt: 1,
         }
     }
 

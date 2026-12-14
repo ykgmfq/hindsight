@@ -521,3 +521,165 @@ fn the_etude_fixture_has_the_structure_the_report_tests_rely_on() {
             .all(|n| matches!(n.string, Some(1 | 2)))
     );
 }
+
+/// First event of a 1-based bar in the unfolded playing order.
+fn first_event_of_bar(score: &Score, bar: usize) -> usize {
+    score
+        .unfolded
+        .as_ref()
+        .unwrap()
+        .events
+        .iter()
+        .find(|e| e.occurrence >= bar - 1)
+        .unwrap()
+        .index
+}
+
+/// The first note id of an unfolded event.
+fn first_note_of_event(score: &Score, event: usize) -> String {
+    score.unfolded.as_ref().unwrap().events[event].note_ids[0].clone()
+}
+
+/// True for a pitch name of a letter, optional sharps and an octave, so never a flat.
+fn is_sharps_only_name(name: &str) -> bool {
+    let rest = name[1..].trim_start_matches('#');
+    name.starts_with(|c: char| ('A'..='G').contains(&c)) && rest.parse::<i32>().is_ok()
+}
+
+#[test]
+fn scenario_4_7_a_restart_take_lists_the_restart_and_numbers_the_replayed_notes() {
+    // The player takes bars 1 to 8 and two notes of bar 9, then starts bar 9 again.
+    let engine = test_engine();
+    let (id, score) = import(&engine, "scale_g_major.musicxml");
+    let perf = presets::restart_at_bar(22, 9, 2).perform(&score);
+    let (take, _) = analysed_take(&engine, &id, &perf, "restart");
+    let r = report_of(&engine, &take);
+    assert_eq!(r.outcome, Outcome::Analysed);
+
+    // The lists agree with the counts.
+    assert_eq!(r.missed.len(), r.counts.missed);
+    assert_eq!(r.extra.len(), r.counts.extra);
+    assert_eq!(r.notes.len(), 64 + 2);
+
+    // One restart, from the second note of bar 9 back to its first.
+    let bar9 = first_event_of_bar(&score, 9);
+    assert_eq!(r.jumps.len(), 1, "{:?}", r.jumps);
+    let j = &r.jumps[0];
+    assert_eq!(j.kind, JumpKind::Restart);
+    assert_eq!(
+        (j.from_measure_number.as_str(), j.to_measure_number.as_str()),
+        ("9", "9")
+    );
+    assert_eq!(
+        j.from_note_id.as_deref(),
+        Some(first_note_of_event(&score, bar9 + 1).as_str())
+    );
+    assert_eq!(
+        j.to_note_id.as_deref(),
+        Some(first_note_of_event(&score, bar9).as_str())
+    );
+    assert!((j.at_seconds - perf.truth.jumps[0].at_s).abs() <= ONSET_TOLERANCE_S);
+
+    // Every note is attempt 1, except the two notes of bar 9 played a second time.
+    let replayed = [
+        first_note_of_event(&score, bar9),
+        first_note_of_event(&score, bar9 + 1),
+    ];
+    let attempts_of = |note_id: &str| -> Vec<usize> {
+        r.notes
+            .iter()
+            .filter(|n| n.note_id == note_id)
+            .map(|n| n.attempt)
+            .collect()
+    };
+    for note_id in &replayed {
+        assert_eq!(attempts_of(note_id), [1, 2], "{note_id}");
+    }
+    let twice = r.notes.iter().filter(|n| n.attempt == 2).count();
+    assert_eq!(twice, 2);
+    assert!(
+        r.notes
+            .iter()
+            .all(|n| n.attempt == 1 || replayed.contains(&n.note_id))
+    );
+
+    // Each extra has a time, a sharps-only name, and a note it follows (null only before the
+    // first match).
+    let first_onset = perf.truth.notes[0].onset_s;
+    for e in &r.extra {
+        assert!(e.onset_seconds >= 0.0 && e.onset_seconds <= perf.duration_s());
+        assert!(is_sharps_only_name(&e.pitch), "{}", e.pitch);
+        if e.after_note_id.is_none() {
+            assert!(e.onset_seconds < first_onset, "{e:?}");
+        } else {
+            assert!(
+                r.notes
+                    .iter()
+                    .any(|n| Some(&n.note_id) == e.after_note_id.as_ref())
+            );
+        }
+    }
+    assert_serialises_valid("TakeReport", &r);
+}
+
+#[test]
+fn scenario_4_7_a_skip_take_lists_the_missed_notes_and_the_skip() {
+    // Bars 10 to 13 are not played: bar 14 follows bar 9.
+    let engine = test_engine();
+    let (id, score) = import(&engine, "scale_g_major.musicxml");
+    let perf = presets::skip_bars(1, 10, 13).perform(&score);
+    let (take, _) = analysed_take(&engine, &id, &perf, "skip");
+    let r = report_of(&engine, &take);
+    assert_eq!(r.outcome, Outcome::Analysed);
+
+    assert_eq!(r.counts.missed, 16);
+    assert_eq!(r.missed.len(), r.counts.missed);
+    assert_eq!(r.extra.len(), r.counts.extra);
+    let want: Vec<String> = (10..=13)
+        .flat_map(|bar| {
+            let first = first_event_of_bar(&score, bar);
+            (first..first + 4)
+                .map(|e| first_note_of_event(&score, e))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let mut got: Vec<&str> = r.missed.iter().map(|m| m.note_id.as_str()).collect();
+    got.sort_unstable();
+    let mut want_sorted: Vec<&str> = want.iter().map(String::as_str).collect();
+    want_sorted.sort_unstable();
+    assert_eq!(got, want_sorted);
+    for m in &r.missed {
+        assert!(
+            ["10", "11", "12", "13"].contains(&m.measure_number.as_str()),
+            "{m:?}"
+        );
+        assert_eq!((m.section_id.as_str(), m.pass), ("s1", 1));
+    }
+
+    assert_eq!(r.jumps.len(), 1, "{:?}", r.jumps);
+    let j = &r.jumps[0];
+    assert_eq!(j.kind, JumpKind::SkipForward);
+    assert_eq!(
+        (j.from_measure_number.as_str(), j.to_measure_number.as_str()),
+        ("9", "14")
+    );
+    assert_eq!(
+        j.from_note_id.as_deref(),
+        Some(first_note_of_event(&score, first_event_of_bar(&score, 10) - 1).as_str())
+    );
+    assert_eq!(
+        j.to_note_id.as_deref(),
+        Some(first_note_of_event(&score, first_event_of_bar(&score, 14)).as_str())
+    );
+    assert!(r.notes.iter().all(|n| n.attempt == 1));
+    assert_serialises_valid("TakeReport", &r);
+}
+
+#[test]
+fn a_clean_take_has_empty_jumps_and_every_attempt_is_1() {
+    let (engine, id, score) = etude_engine();
+    let (take, _) = etude_take(&engine, &id, &score, 5);
+    let r = report_of(&engine, &take);
+    assert!(r.jumps.is_empty() && r.missed.is_empty() && r.extra.is_empty());
+    assert!(r.notes.iter().all(|n| n.attempt == 1));
+}

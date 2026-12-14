@@ -272,6 +272,35 @@ fn scores_takes_and_analyses_validate() {
 }
 
 #[test]
+fn notation_validates_for_several_fixtures_and_with_its_score() {
+    // Notation, ScoreWithNotation (FR-027): the structure and the written part side by side.
+    let engine = test_engine();
+    for name in [
+        "scale_g_major.musicxml",
+        "notation_elements.musicxml",
+        "special_notes.musicxml",
+        "double_stops.musicxml",
+        "repeats_endings.musicxml",
+        "etude_marked.musicxml",
+        "bad_measure.musicxml",
+    ] {
+        let id = import_hand(&engine, name).id;
+        let notation = engine.notation(&id).unwrap();
+        check("Notation", &notation);
+        let both = ScoreWithNotation {
+            score: engine.score(&id, Include::ALL).unwrap(),
+            notation,
+        };
+        let json = check("ScoreWithNotation", &both);
+        assert_eq!(json["notation"]["score_id"], json["score"]["id"], "{name}");
+    }
+    let omr = engine
+        .import_score(ImportScore::new(score_fixture("omr_piece.mxl")))
+        .unwrap();
+    check("Notation", &engine.notation(&omr.id).unwrap());
+}
+
+#[test]
 fn system_info_settings_and_every_kind_of_error_validate() {
     let engine = test_engine();
     let info = check("SystemInfo", &engine.info());
@@ -429,4 +458,48 @@ fn system_info_settings_and_every_kind_of_error_validate() {
             "no `{expected}` error was produced: {reasons:?}"
         );
     }
+}
+
+#[test]
+fn take_report_itemisation_validates_and_the_old_shape_does_not() {
+    let engine = test_engine();
+    let (id, score) = import(&engine, "scale_g_major.musicxml");
+    let perf = presets::skip_bars(1, 10, 13).perform(&score);
+    let (take, _) = analysed_take(&engine, &id, &perf, "skip");
+    let mut report = report_of(&engine, &take);
+    assert!(!report.missed.is_empty() && !report.jumps.is_empty());
+
+    // An extra note has no counterpart in a clean skip take, so add one by hand.
+    report.extra.push(ReportExtra {
+        onset_seconds: 1.25,
+        pitch: "F#3".into(),
+        after_note_id: Some(report.notes[0].note_id.clone()),
+    });
+    report.extra.push(ReportExtra {
+        onset_seconds: 0.1,
+        pitch: "C#4".into(),
+        after_note_id: None,
+    });
+    report.notes[1].attempt = 2;
+    let json = check("TakeReport", &report);
+    assert_eq!(json["notes"][1]["attempt"], 2);
+    assert!(json["missed"][0]["note_id"].is_string());
+    assert_eq!(json["jumps"][0]["kind"], "skip_forward");
+    assert!(json["extra"][1]["after_note_id"].is_null());
+
+    // A report in the 1.0 shape no longer validates.
+    for key in ["missed", "extra", "jumps"] {
+        let mut old = json.clone();
+        old.as_object_mut().unwrap().remove(key);
+        assert!(
+            std::panic::catch_unwind(|| assert_valid("TakeReport", &old)).is_err(),
+            "a report without {key} validated"
+        );
+    }
+    let mut old = json.clone();
+    old["notes"][0].as_object_mut().unwrap().remove("attempt");
+    assert!(std::panic::catch_unwind(|| assert_valid("TakeReport", &old)).is_err());
+    let mut zero = json.clone();
+    zero["notes"][0]["attempt"] = 0.into();
+    assert!(std::panic::catch_unwind(|| assert_valid("TakeReport", &zero)).is_err());
 }

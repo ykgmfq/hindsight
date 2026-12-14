@@ -44,6 +44,7 @@ F=crates/hindsight-core/tests/fixtures
 
 $B info --pretty                                      # versions and reference
 $B score $F/scores/scale_g_major.musicxml --pretty    # import only: structure, status, consistency
+$B score $F/scores/scale_g_major.musicxml --notation --pretty   # also the written notation, as {score, notation}
 $B run --score $F/scores/scale_g_major.musicxml --provenance hand_authored \
        --take $F/media/scale_g_major.m4a --take $F/media/scale_g_major_restart.webm \
        --pretty > run.json                            # one report per take, plus an aggregate

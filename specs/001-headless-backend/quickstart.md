@@ -30,7 +30,7 @@ $B score $F/scores/scale_g_major.musicxml --pretty > score.json     # unchanged:
 
 Expected:
 
-- `notation.json` has `score` and `notation` at the top level, and `score` equals `score.json`.
+- `notation.json` has `score` and `notation` at the top level, and `score` equals `score.json` apart from `id`, `imported_at` and `status_history[].changed_at`, which are new on every import.
 - `notation.measures` has as many entries as `score.measures`, with equal `index` and `number`.
 - Measure 0 has `attributes.clef` (bass: `F`, line 4), a key and a time signature.
 - Every `score.notes[].id` appears exactly once as a head `note_id` with `continuation: false`:
