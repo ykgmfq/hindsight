@@ -4,7 +4,8 @@
 
 This guide proves that the feature works end to end.
 Commands run from the repository root.
-The fixture files are the engine's, in `crates/hindsight-core/tests/fixtures/`.
+The fixture media are in `crates/hindsight-io/tests/fixtures/media/` and the scores in `crates/hindsight-core/tests/fixtures/scores/`.
+The scenario table names them as `media/…` and `scores/…`.
 
 ## Prerequisites
 
@@ -17,7 +18,7 @@ The fixture files are the engine's, in `crates/hindsight-core/tests/fixtures/`.
   ```
 
   GTK ≥ 4.16 and libadwaita ≥ 1.6 are required (research R18).
-- For the sandbox check only: the Flatpak runtimes `org.gnome.Sdk//51` and `org.gnome.Platform//51`, the `org.freedesktop.Sdk.Extension.rust-stable` extension, and `flatpak-builder`.
+- For the sandbox check only: the Flatpak runtimes `org.gnome.Sdk//50` and `org.gnome.Platform//50`, the `org.freedesktop.Sdk.Extension.rust-stable` extension, and `flatpak-builder`.
 
 ## 1. Build and automated tests
 
@@ -84,6 +85,9 @@ flatpak-builder --user --force-clean --install build-sandbox \
   crates/hindsight-app/tests/sandbox/io.github.ykgmfq.Hindsight.Devel.json
 flatpak run io.github.ykgmfq.Hindsight.Devel
 ```
+
+The manifest links the SDK's own FFmpeg (its headers are present in `org.gnome.Sdk//50`) and takes libclang for the bindings from the `llvm21` SDK extension.
+If scenario 9 fails to decode the AAC or H.264 fixtures there, the manifest needs its own LGPL FFmpeg module (research R15).
 
 Repeat scenarios 1, 2, 9 and 14 with files from your home folder.
 Expect them to work through the portal file chooser, and expect no other file access (`flatpak info --show-permissions` lists no filesystem).

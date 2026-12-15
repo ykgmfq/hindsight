@@ -1,0 +1,50 @@
+{
+    "id": "io.github.ykgmfq.Hindsight.Devel",
+    "runtime": "org.gnome.Platform",
+    "runtime-version": "50",
+    "sdk": "org.gnome.Sdk",
+    "sdk-extensions": [
+        "org.freedesktop.Sdk.Extension.rust-stable",
+        "org.freedesktop.Sdk.Extension.llvm21"
+    ],
+    "command": "hindsight-app",
+    "finish-args": [
+        "--socket=wayland",
+        "--socket=fallback-x11",
+        "--share=ipc",
+        "--device=dri"
+    ],
+    "build-options": {
+        "append-path": "/usr/lib/sdk/rust-stable/bin",
+        "env": {
+            "CARGO_HOME": "/run/build/hindsight-app/cargo",
+            "LIBCLANG_PATH": "/usr/lib/sdk/llvm21/lib"
+        }
+    },
+    "modules": [
+        {
+            "name": "hindsight-app",
+            "buildsystem": "simple",
+            "build-options": {
+                "build-args": [
+                    "--share=network"
+                ]
+            },
+            "build-commands": [
+                "cargo build --release -p hindsight-app",
+                "install -Dm755 target/release/hindsight-app /app/bin/hindsight-app"
+            ],
+            "sources": [
+                {
+                    "type": "dir",
+                    "path": "../../../..",
+                    "skip": [
+                        "target",
+                        ".git",
+                        ".venv"
+                    ]
+                }
+            ]
+        }
+    ]
+}

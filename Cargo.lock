@@ -901,6 +901,7 @@ dependencies = [
  "hindsight-io",
  "hindsight-notation",
  "libadwaita",
+ "serde_json",
 ]
 
 [[package]]
