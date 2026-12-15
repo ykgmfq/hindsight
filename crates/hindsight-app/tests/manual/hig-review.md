@@ -111,4 +111,4 @@ Passes: ___ of 10.
 
 ### Tuning
 If fewer than 9 pass, change the tier cut-offs in `crates/hindsight-app/src/present/marks.rs`, or the mark shapes, and repeat with new players.
-Record the final cut-offs in the contract (`contracts/ui.md`, Deviation marks).
+Record the final cut-offs in the spec (`specs/002-desktop-app/spec.md`, Deviation marks).

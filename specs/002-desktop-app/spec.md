@@ -1,41 +1,39 @@
-# Feature Specification: Desktop App
+# Desktop App
 
-**Feature Branch**: `002-desktop-app`
-
-**Created**: 2026-12-13
-
-**Status**: Draft
-
-**Input**: User description: "desktop app"
+**Status**: Living spec (delivered 2026-12-15)
+**Origin**: 002-desktop-app
 
 ## Overview
 
 The desktop app is the cellist's way into Hindsight.
-It puts a window around the engine delivered by [001-headless-backend](../001-headless-backend/spec.md): the player opens a score, adds a recording of their playing as a take, and reads what the engine found.
+It puts a window around the engine of [001-headless-backend](../001-headless-backend/spec.md): the player opens a score, adds a recording of their playing as a take, and reads what the engine found.
 It runs as one process on the player's own machine.
 
-Everything the product decides (what is analysed, which reference is used, what counts as a finding) already belongs to the engine.
-This feature is about presenting it.
+Everything the product decides (what is analysed, which reference is used, what counts as a finding) belongs to the engine.
+The app presents it.
 The app does not record: the player records with a tool of their choice and gives the app the finished audio or video file.
-Recording inside the app is a later feature.
 
-## Clarifications
+The app is a native executable built from source for the GNOME desktop on Linux.
 
-### Session 2026-12-13
+## Screens and navigation
 
-- Q: How faithful must the score display be? → A: One cello staff with clefs, key and time signatures, notes, rests, ties, accidentals, barlines, repeats, endings, and string and fingering marks, in systems that wrap with the window; other MusicXML elements (dynamics, slurs, articulations, text) are not drawn.
-- Q: How does the app get the provenance of a score without an OMR sidecar? → A: It asks when the score is opened, in one dialog with provenance (hand-authored preselected, or publisher MusicXML) and initial review status (`unreviewed` preselected); confirming imports the score, cancelling adds nothing.
-- Q: Which languages must the interface ship in? → A: English only, with all user-facing text prepared for translation so other languages can be added without code changes.
-- Q: How are per-note deviations shown on the notation? → A: Each analysed note carries a mark whose shape and colour give the direction (sharp/flat, early/late) and whose size gives the amount; selecting the note by mouse or keyboard shows its exact cents and milliseconds.
-- Q: How must the app be delivered for this feature to be done? → A: As a native executable built from source; packaging (Flatpak, desktop entry, icon, app metadata, Flathub) is a later feature, and working sandboxed (FR-031) is still tested.
+- **Window**: a list of scores beside the selected score.
+  Below a medium width the list and the score become two navigation levels.
+  With no score yet, an empty state reads "Open a MusicXML score to begin" and offers **Open Score…**.
+- **Score list**: each score shows its title, provenance, review status and an "inconsistent" badge where it applies.
+- **Score page** (one per score), with three views: **Score** (the notation, the consistency banner, the provenance and review row, the playing order), **Takes** (each take with its label, state in plain words and, while analysing, stage and progress fraction) and **Overview** (the overall report).
+  The view switcher sits in the header when the window is wide and at the bottom when it is narrow.
+- **Take page**, opened from the take list, with three views: **Notation** (the score with deviation marks), **Summary** (the figures) and **Notes** (a table of every analysed note with the same values as the notation shows).
+  Its header has **Analyse Again**.
+- **Dialogs**:
+  - *Score Origin* appears when a score without an OMR sidecar is opened (FR-006).
+  - *Choose Part* appears when the cello part is ambiguous.
+  - *Change Review Status* is reached from the review row of the Score page.
+  - *Quit?* appears when quitting would lose work (FR-027).
+  - *Preferences* holds the ear-training switch.
+- File choosers are the system's, filtered to MusicXML (`.musicxml`, `.xml`, `.mxl`) for scores, and to audio and video for takes, with several files selectable.
 
-### Session 2026-12-14
-
-- Q: When the player played a written note more than once in a take (a repeat pass, or a restarted passage), which playing does the notation's mark show? → A: The latest pass or attempt by default, with a switch to the others, and the selected note's details list every playing.
-- Q: When the player re-runs analysis on a stored take, what must the app show so they can tell whether the result changed? → A: The new report next to the previous one, each naming the analysis version, intonation reference and version, and decoder version that produced it, with a statement of whether the tuning offset and the per-note deviations differ (or that nothing differs).
-- Q: Should the player be able to change the size of the notation (zoom), beyond the window width and the system's text scale? → A: No, for now: the notation has one fixed size that follows the system's text scale; zoom is a later feature.
-
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing
 
 ### User Story 1 - Open a score and trust it (Priority: P1)
 
@@ -43,7 +41,6 @@ The player picks a MusicXML file (with its OMR sidecar, if it was converted from
 The app imports it, shows it as notation, and shows where it came from and whether anyone has checked it.
 The player can mark a score as checked or corrected after proofreading it against the paper original.
 
-**Why this priority**: Every other step needs a score on screen.
 A wrong score turns correct playing into "mistakes", so the score's status must be visible from the start.
 
 **Independent Test**: Open a hand-authored score, an OMR score with a sidecar, and a score whose measures do not fit the time signature.
@@ -55,11 +52,11 @@ Each shows its provenance and status, and no take can be added to the inconsiste
 2. **Given** a score converted by OMR with a sidecar next to it, **When** it is opened, **Then** the tool, version and status `unreviewed` are shown, and the status is visible wherever the score is shown.
 3. **Given** a score whose measures do not add up to the time signature, **When** it is opened, **Then** the app flags it, lists the issues (measure, voice, expected and actual length), and offers no way to add a take to it.
 4. **Given** a score with repeats and endings, **When** it is shown, **Then** the written structure is shown and the playing order is available.
-5. **Given** a score file already in the list, **When** the player opens it again, **Then** the app says so and names the existing score.
+5. **Given** a score file already in the list, **When** the player opens it again, **Then** the app says so, naming the existing score, and selects it.
    **Given** a changed file with the same title, **Then** it is added as a new score with a warning about the name clash.
 6. **Given** an `unreviewed` score, **When** the player marks it `checked` or `corrected`, **Then** the status changes everywhere it is shown, and reports made earlier keep the status they were made with.
 7. **Given** a file that is not valid MusicXML, or a sidecar that is invalid, **When** it is opened, **Then** the app says what is wrong in plain words and nothing is added.
-8. **Given** a score with several parts where the cello part is ambiguous, **When** it is opened, **Then** the player is asked which part to use.
+8. **Given** a score with several parts where the cello part is ambiguous, **When** it is opened, **Then** the player is asked which part to use, and cancelling adds nothing.
 
 ---
 
@@ -68,7 +65,6 @@ Each shows its provenance and status, and no take can be added to the inconsiste
 The player selects a score, chooses an audio or video file with a recording of their playing, and the app hands the whole file to the engine and starts analysis.
 The player may choose several files at once.
 
-**Why this priority**: Without a take there is nothing to analyse.
 Taking only finished files keeps the silence rule by construction: the app never listens while the player plays.
 
 **Independent Test**: Add an audio file and a video file as takes of a fixture score.
@@ -79,8 +75,8 @@ Each becomes a take, is analysed, and shows which audio track was used.
 1. **Given** a usable score is selected, **When** the player chooses an audio file, **Then** a take is stored with the score, labelled with the file's name, and analysis starts without further steps.
 2. **Given** a video file, **When** it is chosen, **Then** only its audio is used, and the take says so.
 3. **Given** a file with several audio tracks, **When** it is chosen, **Then** the take shows which track was used and why.
-4. **Given** several files chosen at once, **When** they are added, **Then** each becomes its own take, and analyses run one after another with queued takes shown as queued.
-5. **Given** a file that cannot be decoded, a video without an audio track, or a file over the size or duration limit, **When** it is chosen, **Then** it is rejected with a specific reason in plain words, the take stays incomplete, and the player can try another file.
+4. **Given** several files chosen at once, **When** they are added, **Then** each becomes its own take, and analyses run one after another with waiting takes shown as queued.
+5. **Given** a file that cannot be decoded, a video without an audio track, or a file over the size or duration limit, **When** it is chosen, **Then** it is rejected with a specific reason in plain words, the take stays incomplete, and the player can choose another file for it.
 6. **Given** a file that is still being written, or changes while it is being copied, **When** it is chosen, **Then** the attempt fails with a "source changed" message, the take stays incomplete, and the player can try again later.
 7. **Given** a take is not yet complete, **When** the player opens it, **Then** the app shows its state and no analysis, position or performance data.
 8. **Given** the player's original file, **When** it is added, **Then** it is only read and is not modified, renamed or moved.
@@ -94,7 +90,7 @@ Each becomes a take, is analysed, and shows which audio track was used.
 After a take is added, the app shows analysis progress and, when it is done, the take's report: intonation and rhythm against the score, with the reference named.
 The player can keep working while analysis runs.
 
-**Why this priority**: The report is what the recording is for; without it there is nothing to practise from.
+The report is what the recording is for; without it there is nothing to practise from.
 
 **Independent Test**: Add a take of a fixture score, wait for analysis, and read a report that shows the tuning offset, per-note deviations on the notation, the reference name, and the score's review status.
 
@@ -118,13 +114,13 @@ The player can keep working while analysis runs.
 
 For one score, the app shows the combined report over all of its analysed takes: deviations grouped by pitch, string, position, section and subdivision, each with its sample count, and findings phrased as patterns the player can act on.
 
-**Why this priority**: Single takes are noisy; the patterns that repeat across takes are what the player can actually fix.
+Single takes are noisy; the patterns that repeat across takes are what the player can actually fix.
 
 **Independent Test**: With three or more analysed takes on one score, open the score's overall report and see grouped figures with n, and at least one finding when the samples support it.
 
 **Acceptance Scenarios**:
 
-1. **Given** several analysed takes of one score, **When** the player opens the overall report, **Then** groups by pitch, string, position, section and subdivision are shown, each with n and the size of its spread.
+1. **Given** several analysed takes of one score, **When** the player opens the overall report, **Then** groups by pitch, string, position, section and subdivision are shown, each with mean, spread and n.
 2. **Given** enough samples for a pattern, **When** the report shows a finding, **Then** it reads as a concrete pattern with its n, for example "C#4 averages -18 cents, n=34".
 3. **Given** the overall report covers one take only, **When** it opens, **Then** it is marked low-sample, shows n and gives no findings.
 4. **Given** takes were left out (low confidence, not analysable, not analysed, unrated), **When** the report opens, **Then** it says how many and why.
@@ -137,13 +133,13 @@ For one score, the app shows the combined report over all of its analysed takes:
 
 When ear training is switched on, the app asks the player to rate the take (poor, average or above average) before it shows anything from the report, and then shows the report with the rating next to it.
 
-**Why this priority**: Comparing one's own judgement with the measured result trains the ear; the constitution requires this step wherever the feature is on.
+Comparing one's own judgement with the measured result trains the ear; the constitution requires this step wherever the feature is on.
 
 **Independent Test**: Switch ear training on, add a take, and verify that no figure from the report is reachable until a rating is given.
 
 **Acceptance Scenarios**:
 
-1. **Given** ear training is on and a take has no rating, **When** the player opens the take, **Then** the app asks for a rating and shows no report figure, finding or per-note mark, anywhere in the app.
+1. **Given** ear training is on and a take has no rating, **When** the player opens the take, **Then** the app asks for a rating and shows no report figure, finding, per-note mark or outcome, anywhere in the app.
 2. **Given** the player gives a rating, **When** the report is shown, **Then** it appears together with the rating, and the rating can no longer be changed.
 3. **Given** ear training is on, **When** the overall report is shown, **Then** unrated takes are left out and counted, so the overall report cannot reveal them.
 4. **Given** ear training is off (the default), **When** the player opens a take, **Then** the report is shown directly, without a rating.
@@ -154,6 +150,7 @@ When ear training is switched on, the app asks the player to rate the take (poor
 ### Edge Cases
 
 - The player quits or closes the window while takes, ratings or reports exist: the app warns that they will be lost (FR-027) and lets the player cancel.
+  Scores alone do not warn, because they are the player's own files and can be opened again.
 - The player quits while analysis is running: the warning also says that analysis will stop.
 - A take is long: the app refuses files over the engine's limits (default 4 GiB or 30 minutes) with the engine's specific reason, and says what the limits are.
 - The player adds a recording of a different piece from the one selected: the take is kept and shown as low confidence (User Story 3).
@@ -162,8 +159,9 @@ When ear training is switched on, the app asks the player to rate the take (poor
 - The system style changes while the app is open: the app follows it at once.
 - A take is analysed while another is already analysing: the second waits, and its state shows as queued.
 - The engine returns an error with a reason the app does not know (the set can grow): the app shows the engine's message and keeps working.
+- Where the sandbox does not reveal an OMR sidecar beside the score, the Score Origin dialog offers **Add OMR sidecar…**, which opens a second file chooser.
 
-## Requirements *(mandatory)*
+## Requirements
 
 ### Functional Requirements
 
@@ -192,8 +190,8 @@ When ear training is switched on, the app asks the player to rate the take (poor
 
 - **FR-010**: The player MUST be able to choose one or more audio or video files with the system's file chooser and add each as a take of the selected score.
 - **FR-011**: For a video file, or a file with several audio tracks, the app MUST show which audio track was used and why.
-- **FR-012**: The app MUST show each take's state (receiving, complete, queued, analysing, analysed, not analysable, low confidence, failed) in plain words.
-- **FR-013**: When a file is rejected (undecodable, no audio track, over the size or duration limit, or changed while being copied), the app MUST show the engine's specific reason, keep the take incomplete, and let the player try again.
+- **FR-012**: The app MUST show each take's state in plain words: copying the recording, waiting for the recording, recording not usable, queued, analysing (with the stage: decoding audio, tracking pitch, finding note starts, aligning to the score, building the report), analysis failed, analysis finished and awaiting a rating, analysed, low confidence, or not analysable.
+- **FR-013**: When a file is rejected (undecodable, no audio track, over the size or duration limit, or changed while being copied), the app MUST show the engine's specific reason, keep the take incomplete, and let the player try again with the same or another file.
 - **FR-014**: The app MUST only read the player's score, sidecar and recording files, and MUST NOT modify, rename, move or delete them.
 
 **Reports**
@@ -213,14 +211,15 @@ When ear training is switched on, the app asks the player to rate the take (poor
 **Ear training**
 
 - **FR-022**: The player MUST be able to switch ear training on and off in the app's settings; it is off by default.
-- **FR-023**: While ear training is on, the app MUST ask for a rating and MUST NOT show any figure, finding or mark from a take's report until the rating is given, nor reveal an unrated take's figures through the overall report.
+- **FR-023**: While ear training is on, the app MUST ask for a rating and MUST NOT show any figure, finding, mark or outcome from a take's report until the rating is given, nor reveal an unrated take's figures through the overall report.
 - **FR-024**: A rating MUST be shown together with its report and MUST be unchangeable once the report has been returned.
 
 **Privacy and platform**
 
-- **FR-025**: The app MUST run as one process that embeds the engine, on the player's machine, and MUST NOT send audio, scores or practice data anywhere, open a network listener, or emit telemetry.
+- **FR-025**: The app MUST run as one process that embeds the engine, on the player's machine.
 - **FR-026**: The app MUST run on the GNOME desktop on Linux, and show the engine's specific error message in plain words whenever an operation fails.
-- **FR-027**: The app MUST hold scores, takes, analyses, reports and ratings only for the life of the session, as the engine does, and MUST warn the player before quitting whenever any take, rating or report would be lost, saying what will be lost.
+- **FR-027**: The app MUST hold scores, takes, analyses, reports and ratings only for the life of the session, as the engine does, and MUST warn the player before quitting whenever any take, rating or report would be lost, saying what will be lost (for example "3 takes, 2 ratings and 4 reports will be lost. 1 analysis is still running and will stop.").
+  The warning offers Cancel (the default) and a destructive Quit.
 
 **Desktop integration**
 
@@ -229,10 +228,64 @@ When ear training is switched on, the app asks the player to rate the take (poor
 - **FR-030**: Every function MUST be reachable and usable by keyboard alone, with the usual GNOME shortcuts, and MUST expose its controls and states to screen readers.
   Reports MUST NOT rely on colour alone to tell sharp from flat or early from late.
 - **FR-031**: The app MUST work when sandboxed, reading only the files the player has chosen through the system's file chooser.
-  This is verified by running the built executable in a sandbox; packaging the app is not part of this feature.
 - **FR-032**: The app MUST ship in English, and all user-facing text, including plain-word states and engine reasons, MUST go through the system's standard translation mechanism, so that a language can be added without changing code.
 
-### Key Entities *(include if feature involves data)*
+### Deviation marks
+
+- Every analysed note carries up to two marks.
+  Intonation sits above the note: a triangle pointing up for sharp and down for flat.
+  Onset sits below the note: a chevron pointing left for early and right for late.
+  Sharp and flat, and early and late, also differ by colour hue, but direction is never carried by colour alone.
+- Size shows the amount in four tiers.
+  The first tier stays within the engine's finding threshold.
+  The tier cut-offs are tuning, adjustable from the usability test (SC-008).
+- A note played with the wrong pitch has its notehead circled and no intonation mark.
+  A missed note has a dashed ring around its notehead.
+  An extra note is marked with a small `+` after the nearest preceding matched note.
+  A jump is a labelled arrow at the measure it starts from, naming the target ("Restart to m. 9", "Skip to m. 9").
+- Notes left out of the analysis (double stops, grace notes, ornaments, harmonics) carry no mark; their counts appear in the report.
+- Mark colours follow the system's light, dark and high-contrast styles, with a contrast of at least 3:1 against the notation's background.
+- A low-confidence or not-analysable take shows no marks, and the Notation view shows a banner with the reason (FR-018).
+- When any note was played more than once, the Notation view shows a switcher between passes and attempts (default: latest).
+- Selecting a note shows its pitch, measure, beat, string and position, then each playing's cents (to 0.1) and milliseconds (to 1) and status.
+  The same text is announced to screen readers, and the Notes view lists the same values for every analysed note.
+
+### Reports
+
+- Every report (take and overall) shows at its top the intonation reference as "Reference: {name} (version {version})", the score's review status at report time, the unreviewed notice where it applies, and the n beside each figure.
+- The take **Summary** shows the tuning offset from A4 = 440 Hz in cents, tempo by section pass with drift in percent, counts of correct, wrong-pitch, extra and missed notes, left-out counts with reasons (double stops, grace notes, ornaments, harmonics, rhythm not fitted), and the rating when present.
+- **Analyse Again** names each report's versions ("Analysis {analysis version} · Reference {name} {version} · Decoder {decoder}") and states either "Same result as before" or "Result changed: tuning offset {a} → {b} cents, {n} of {m} notes differ".
+  Earlier reports stay reachable from a "Previous reports" list.
+- The **Overview** shows groups with mean, spread and n, findings with their n, a "Low sample" banner where it applies, left-out takes by reason, and the count of notes left out of the string and position groups.
+
+### Error and state wording
+
+Each engine error gets a plain-word sentence with the file name and limits filled in.
+These cover an invalid score or sidecar, an inconsistent score, an undecodable file, a video without audio, a file over the size or duration limit, a file that changed while being copied, and a read that stopped part-way.
+A stored copy that is missing or changed reads "The saved copy of this recording is missing or has changed, so it cannot be analysed again. The earlier report is kept."
+Any reason the app does not know is shown as the engine's own message.
+
+### Keyboard
+
+| Keys | Action |
+|---|---|
+| Ctrl+O | Open Score… |
+| Ctrl+Shift+O | Add Takes… (selected score) |
+| Ctrl+R | Analyse Again (open take) |
+| Ctrl+, | Preferences |
+| Ctrl+? | Keyboard Shortcuts |
+| Ctrl+W / Ctrl+Q | Close window / Quit (with the Quit? dialog when needed) |
+| F10 | Main menu |
+| Alt+1 … Alt+3 | Switch view in the current view stack |
+| Score notation: ← → | Previous / next note |
+| Score notation: ↑ ↓ | Previous / next system |
+| Score notation: Home / End, Page Up / Page Down | First / last note, scroll by a screen |
+| Score notation: Enter | Move focus to the note details |
+| Score notation: Escape | Clear the selection |
+
+Every control can be reached with Tab and Shift+Tab, and every dialog has a default and a cancel response.
+
+### Key Entities
 
 - **Score**: A piece as the engine holds it: notation, provenance, review status, consistency flag with issues, unfolded order, sections.
   Shown in the score list and score view.
@@ -243,9 +296,7 @@ When ear training is switched on, the app asks the player to rate the take (poor
 - **Self-rating**: The player's own assessment of a take, given before seeing its report.
 - **App settings**: Ear training on or off.
 
-## Success Criteria *(mandatory)*
-
-### Measurable Outcomes
+## Success Criteria
 
 - **SC-001**: In 100% of test sessions, the app opens no audio or video input device, and no performance-derived figure, mark or sound is available for a take before its file is complete.
 - **SC-002**: A player who has a MusicXML file and a recording can go from launching the app to reading a first take report in under 3 minutes, plus the time needed to analyse.
@@ -253,7 +304,6 @@ When ear training is switched on, the app asks the player to rate the take (poor
 - **SC-004**: While analysis runs, every interaction (scrolling a score, opening a take, switching scores) responds in under 100 ms.
 - **SC-005**: 100% of reports shown state their intonation reference, their sample counts and the review status of their score, and 100% of reports on unreviewed scores show the notice.
 - **SC-006**: With ear training on, in 100% of test cases no figure, finding or mark of an unrated take can be reached anywhere in the app before it is rated.
-- **SC-007**: In 100% of test sessions, the app opens no network connection and sends no data off the machine.
 - **SC-008**: In usability testing, at least 9 of 10 players find a given note's deviation on the notation and say whether it was sharp or flat, early or late, without help.
 - **SC-009**: In 100% of test cases where a score is inconsistent, adding takes and analysis are unavailable for it and the player is told why.
 - **SC-010**: In 100% of test cases, a file that cannot be used is rejected with a specific reason in plain words, and produces no report.
@@ -264,7 +314,7 @@ When ear training is switched on, the app asks the player to rate the take (poor
 
 - A single player uses the app on their own machine, so there are no accounts or sign-in.
 - The instrument is the cello, as in the engine.
-- The app builds on the engine as delivered by 001-headless-backend and does not change what the engine analyses or reports.
+- The app builds on the engine and does not change what the engine analyses or reports.
   Where the app needs something the engine lacks, that is a separate engine change.
 - The player records with a tool of their choice and hands over one finished audio or video file per take, as the engine requires.
   Recording inside the app is a later feature and must then keep the silence rule of constitution Principle I.
@@ -273,15 +323,35 @@ When ear training is switched on, the app asks the player to rate the take (poor
   The player's own score and recording files are never touched, so the player can open them again next session.
 - The player may read the score from the screen while playing.
   The notation does not move by itself, since automatic page turns would follow the player's position.
-- Recording in the app, listening back to a take, editing scores, converting PDFs, showing a live tuner and zooming the notation are out of scope for this feature.
-- The feature delivers a native executable built from source.
-  Packaging and distribution (Flatpak, desktop entry, icon, app metadata, Flathub) belong to a later feature.
-- The target is the GNOME desktop on Linux (x86_64 and aarch64).
-  macOS and Windows are not targeted by this feature, although the engine itself runs on macOS.
+- The interface is English only; all text is prepared for translation.
+- Recording in the app, listening back to a take, editing scores, converting PDFs, showing a live tuner and zooming the notation are out of scope.
+  Zoom is a later feature; until then the system's text scale is the way to enlarge the notation.
+- The app is delivered as a native executable built from source.
+  Packaging and distribution (Flatpak, desktop entry, icon, app metadata, Flathub) belong to a later feature; working sandboxed (FR-031) is still tested.
+- The target is the GNOME desktop on Linux (x86_64 and aarch64), GNOME 47 or later.
+  macOS and Windows are not targeted, although the engine itself runs on macOS.
 - Design scale: one user, pieces of up to about 3,000 unfolded notes, takes of up to 30 minutes, a few dozen takes per score.
+
+## Known gaps
+
+- Ending the app with SIGTERM or SIGINT does not shut the engine down, so the stored copies of the player's recordings stay in a `/tmp/hindsight-*` directory.
+  This falls short of FR-027 (nothing outlives the session) and needs a signal handler.
+- The checks that need a person are not automated: Orca speech output, the portal file chooser inside the sandbox, the HIG review (SC-011) and the usability test (SC-008).
+  The file-choosing actions are tested from the paths they hand over, not through the chooser itself.
 
 ## Constitution Check (Principle I)
 
-This feature has no capture, so the app cannot give live feedback: it uses no input device (FR-001), obtains nothing derived from a take before the file is complete (FR-002), and shows only static notation (FR-003).
+The app has no capture, so it cannot give live feedback: it uses no input device (FR-001), obtains nothing derived from a take before the file is complete (FR-002), and shows only static notation (FR-003).
 Reports are reachable only for a complete, analysed take (FR-021), and with ear training on only after rating (FR-023).
-The check is repeated in the plan, and again in the later feature that adds recording.
+The check is repeated in the later feature that adds recording.
+
+## Related decisions
+
+- [ADR 0020: GTK 4 with libadwaita, widgets built in code](../../docs/adr/0020-gtk4-libadwaita-gui.md)
+- [ADR 0021: reports only, and polling for progress](../../docs/adr/0021-reports-only-and-polling.md)
+- [ADR 0022: a Notes table is the screen-reader view of the notation](../../docs/adr/0022-notes-table-is-the-screen-reader-view-of-the-notation.md)
+- [ADR 0023: sandbox behaviour is verified with a test-only Flatpak](../../docs/adr/0023-sandbox-is-verified-with-a-test-only-flatpak.md)
+- [ADR 0024: UI tests run against a private headless compositor](../../docs/adr/0024-ui-tests-run-in-a-private-headless-compositor.md)
+- [ADR 0013: a native, GTK-free notation renderer](../../docs/adr/0013-native-notation-renderer.md) and [ADR 0014](../../docs/adr/0014-text-in-renderer-reserved-frames.md)
+- [ADR 0002: in-process library API, no IPC](../../docs/adr/0002-in-process-library-api-no-ipc.md)
+- Engine contract: [engine API](../001-headless-backend/contracts/engine-api.md)
