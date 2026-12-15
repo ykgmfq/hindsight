@@ -13,8 +13,12 @@ mod ui;
 #[path = "../support/mod.rs"]
 mod support;
 
+mod canvas;
 mod compositor;
+#[path = "session.rs"]
+mod session_tests;
 mod smoke;
+mod widgets;
 
 use std::panic::{self, AssertUnwindSafe};
 use std::process::ExitCode;
@@ -38,7 +42,10 @@ impl Test {
 
 fn all_tests() -> Vec<Test> {
     let mut tests = Vec::new();
+    tests.extend(canvas::tests());
     tests.extend(smoke::tests());
+    tests.extend(session_tests::tests());
+    tests.extend(widgets::tests());
     tests
 }
 
