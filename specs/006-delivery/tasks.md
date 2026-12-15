@@ -1,0 +1,130 @@
+---
+description: "Task list for the Flatpak delivery feature"
+---
+
+# Tasks: Delivery
+
+**Input**: Design documents from `/specs/006-delivery/`
+
+**Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/release-artifacts.md](contracts/release-artifacts.md), [quickstart.md](quickstart.md)
+
+**Tests**: The checks are the deliverable here (`tools/check-bundle.sh`, the version and metadata checks, the workflows), so each story ends with a task that runs them, including seeded failures. No Rust code changes, so no unit tests.
+
+**Organization**: Tasks are grouped by user story. Paths are relative to the repository root. The application id is `io.github.ykgmfq.Hindsight`, and `<id>` below stands for it.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: can run in parallel (different files, no dependency on an unfinished task)
+- **[Story]**: the user story of the spec
+
+## Phase 1: Setup
+
+- [ ] T001 [P] Add `.flatpak-builder/`, `build-dir/`, `repo/` and `*.flatpak` to `.gitignore`, so builder state and bundles are never committed
+- [ ] T002 [P] Create the directories `packaging/flatpak/icons/` and `packaging/flatpak/screenshots/`
+
+---
+
+## Phase 2: Foundational (blocks every story)
+
+**Purpose**: one manifest that builds the app in the GNOME 50 SDK with the permission list that may not widen.
+
+- [ ] T003 Write `packaging/flatpak/<id>.json` starting from `crates/hindsight-app/tests/sandbox/io.github.ykgmfq.Hindsight.Devel.json`: application id `<id>` (so drop the `.Devel` id and the `--own-name` argument), runtime and SDK `org.gnome.Platform` and `org.gnome.Sdk` branch 50, SDK extensions `rust-stable` and `llvm21` (branch 25.08), command `hindsight-app`, the finish arguments `--socket=wayland`, `--socket=fallback-x11`, `--share=ipc`, `--device=dri` and no others, one module that runs `cargo build --release --locked -p hindsight-app` with `--share=network` in its build arguments only, and installs `target/release/hindsight-app` to `/app/bin`. Source is a `dir` source of the repository root skipping `target`, `.git`, `.flatpak-builder`, `build-dir` and `repo` (research R3 and R4)
+- [ ] T004 [P] Write `packaging/flatpak/permissions.expected` with exactly the `[Context]` section in the "Permission set" of [data-model.md](data-model.md)
+- [ ] T005 Build the manifest locally with `flatpak-builder --force-clean --user --install build-dir packaging/flatpak/<id>.json`, run `flatpak run <id>`, and confirm the main window opens and that `flatpak info --show-permissions <id>` matches `packaging/flatpak/permissions.expected`
+
+**Checkpoint**: the app builds and runs from the new manifest.
+
+---
+
+## Phase 3: User Story 1 - Install and start Hindsight from a release (Priority: P1)
+
+**Goal**: a cellist downloads one file per machine type, installs it, finds Hindsight in the menu with its icon, starts it, and sees the release version.
+
+**Independent Test**: build a bundle with `tools/build-bundle.sh`, install it into an empty `FLATPAK_USER_DIR`, start the app from its menu entry, open About, and uninstall.
+
+- [ ] T006 [P] [US1] Create `tools/third-party.sh`, a POSIX shell script that prints crate name, version and licence for every package in `Cargo.lock` using `cargo metadata --locked --format-version 1` and `jq`, one line each, sorted. It exits non-zero if a package has no licence field (FR-004)
+- [ ] T007 [P] [US1] Write `packaging/flatpak/<id>.desktop`: `Name=Hindsight`, `Exec=hindsight-app`, `Icon=<id>`, `Type=Application`, `Categories=AudioVideo;Audio;Music;GTK;GNOME;`, `Keywords=cello;practice;intonation;`, `StartupNotify=true`, and a one-line `Comment`. No `MimeType` entry (research R7)
+- [ ] T008 [P] [US1] Draw `packaging/flatpak/icons/<id>.svg` (full colour, 128x128 viewBox, GNOME icon style) and `packaging/flatpak/icons/<id>-symbolic.svg` (16x16, single colour, symbolic naming). The About dialog already asks for the icon by the application id (`crates/hindsight-app/src/ui/window.rs`)
+- [ ] T009 [P] [US1] Write the first version of `packaging/flatpak/<id>.metainfo.xml`: `<id>`, `<name>`, `<summary>`, `<project_license>GPL-3.0-or-later</project_license>`, `<metadata_license>CC0-1.0</metadata_license>`, `<launchable type="desktop-id">`, `<provides>` and one `<release version="0.1.0" date="…">` with notes. The newest release version equals `[workspace.package].version` in `Cargo.toml` ([data-model.md](data-model.md), `Release.version`)
+- [ ] T010 [US1] Extend `packaging/flatpak/<id>.json` to install the desktop entry to `/app/share/applications`, the two icons to `/app/share/icons/hicolor/scalable/apps` and `.../symbolic/apps`, the metainfo to `/app/share/metainfo`, `LICENSE` and the output of `tools/third-party.sh` to `/app/share/licenses/<id>/` (depends on T003, T006 to T009)
+- [ ] T011 [US1] Write `tools/release-version.sh <tag>`: exits non-zero with a message naming the mismatch unless the tag is `v` plus the workspace version in `Cargo.toml` and the newest `<release>` in `packaging/flatpak/<id>.metainfo.xml` has that version (`Release.tag`, `Release.version` in [data-model.md](data-model.md))
+- [ ] T012 [US1] Write `tools/build-bundle.sh <arch> <version>`: runs `flatpak-builder --force-clean --run-tests --arch=<arch> --repo=repo build-dir packaging/flatpak/<id>.json`, then `flatpak build-bundle --arch=<arch> --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo repo hindsight-<version>-<arch>.flatpak <id>`, then writes `hindsight-<version>-<arch>.flatpak.sha256` in `sha256sum -c` format. File names follow `Bundle.name` and `Bundle.checksum` in [data-model.md](data-model.md); the runtime hint is research R2
+- [ ] T013 [US1] Verify by hand, following [quickstart.md](quickstart.md) step 1: build with T012, install into `FLATPAK_USER_DIR=$(mktemp -d)` from the file only, find Hindsight with its icon in the application menu, start it, check About shows the same version as `Cargo.toml`, install a second bundle of a higher version over it (replaced, one installed), uninstall (menu entry gone, a fixture score file untouched). If `org.freedesktop.Platform.codecs-extra` is not pulled in by the install, record that in [research.md](research.md) R1 and add the extension install to the install instructions in T022
+
+**Checkpoint**: a bundle exists that installs and starts on an empty Flatpak installation.
+
+---
+
+## Phase 4: User Story 2 - The installed app does real work, in its sandbox (Priority: P1)
+
+**Goal**: the installed app reads only what the player chooses, has no network, decodes the supported media kinds, and shows nothing live.
+
+**Independent Test**: run `tools/check-bundle.sh` against the installed bundle, then the manual walkthrough.
+
+- [ ] T014 [US2] Add a `test-commands` entry to the module in `packaging/flatpak/<id>.json` that runs `cargo test --release --locked -p hindsight-io`, so `flatpak-builder --run-tests` decodes the committed audio and video fixtures with the runtime's FFmpeg (research R6). Confirm it passes in the SDK sandbox, and that the codec versions it records are those of the `codecs-extra` libraries
+- [ ] T015 [US2] Write `tools/check-bundle.sh <app id>`: against the installed app, (1) compares `flatpak info --show-permissions` with `packaging/flatpak/permissions.expected`; (2) runs `flatpak run --command=sh <id> -c` to check that only the loopback interface exists in `/proc/net/dev`; (3) creates a marker file in the host home and checks it is invisible inside the sandbox; (4) starts a private session bus and headless `mutter` (as in `crates/hindsight-app/tests/support/` and [ADR 0024](../../docs/adr/0024-ui-tests-run-in-a-private-headless-compositor.md)), runs the app, waits up to 20 seconds for it to own the bus name `<id>`, calls the `app.quit` action through `org.gtk.Actions`, and expects exit status 0. Each step prints its name from the `Check result` list in [data-model.md](data-model.md) (`permissions`, `sandbox`, `start`) and the script stops at the first failure
+- [ ] T016 [P] [US2] Write `crates/hindsight-app/tests/manual/flatpak-bundle.md`: the per-release-candidate walkthrough of [quickstart.md](quickstart.md) step 5 (open a fixture score and add the audio, video and multi-track fixtures through the file chooser, read each report, confirm no filesystem permission and nothing shown or sounded while playing), with a table for the date, version, machine type, tester and result
+- [ ] T017 [US2] Run `tools/check-bundle.sh <id>` against the bundle installed in T013 and fix what fails. Then seed each failure of [quickstart.md](quickstart.md) step 4 that this script covers (`--share=network` added, `--filesystem=home` added, executable not installed) in the manifest on a scratch branch, and confirm the script fails at the named step each time. Do the walkthrough of T016 once and record the result in that file
+
+**Checkpoint**: the installed bundle is verified for permissions, network, file access, start and decode.
+
+---
+
+## Phase 5: User Story 3 - A release produces its bundle without manual work (Priority: P2)
+
+**Goal**: pushing a version tag attaches verified bundles and checksums for both machine types to a release, and a proposed change that breaks the bundle fails before merge.
+
+**Independent Test**: push a release-candidate tag on a scratch branch or fork and look at the release page; open a pull request with a seeded failure and see the check fail.
+
+- [ ] T018 [US3] Write `.github/workflows/bundle.yml`, a reusable workflow (`workflow_call` with an input `version`) with a matrix of the two machine types, each on a runner of its own type (research R5; check the label of the arm64 runner of the Ubuntu image used in `ci.yml`). Each job: checks out; installs `flatpak`, `flatpak-builder`, `appstream`, `desktop-file-utils`, `jq`, `mutter` and a session bus tool; adds Flathub; installs the GNOME 50 platform and SDK and the `rust-stable` and `llvm21` extensions (branch 25.08); runs `tools/build-bundle.sh`; installs the bundle into an empty `FLATPAK_USER_DIR` from the file only; runs `tools/check-bundle.sh <id>`; uploads the bundle and checksum as a run artifact. `permissions: contents: read`. Action versions are pinned by commit hash as in `ci.yml`
+- [ ] T019 [P] [US3] Write `tools/release-notes.sh <version>`: prints the release page text in plain words: the covered machine types, the install command `flatpak install --user hindsight-<version>-<arch>.flatpak`, a sentence that the first install fetches the GNOME runtime from Flathub, how to check the checksum, and the notes of that version taken from the metainfo (FR-015, [contracts/release-artifacts.md](contracts/release-artifacts.md))
+- [ ] T020 [US3] Write `.github/workflows/release.yml`: on `push` of tags `v*`, one job runs `tools/release-version.sh "$GITHUB_REF_NAME"`; a second job calls `bundle.yml`; a third job, which needs both and is the only one with `permissions: contents: write`, downloads the artifacts, creates the release with the text from `tools/release-notes.sh`, and uploads exactly the four files of [contracts/release-artifacts.md](contracts/release-artifacts.md). It never runs when an earlier job failed, so nothing is attached on failure (spec User Story 3 scenarios 4 and 5)
+- [ ] T021 [US3] Add a job to `.github/workflows/ci.yml` that calls `bundle.yml` with `needs: changes` and `if: needs.changes.outputs.code == 'true'`. Check that `packaging/` and `tools/` are not matched by the `INERT` pattern, so a packaging change always builds the bundle (FR-014)
+- [ ] T022 [US3] Run [quickstart.md](quickstart.md) step 4 in full on a scratch branch through the pull-request check: each seeded change (no executable, `--share=network`, `--filesystem=home`, version bump without a metainfo entry, missing icon) fails at the step named there. Then push a `v0.1.0-rc` style tag on a fork or scratch repository and confirm the release page lists both bundles and checksums with the text of T019, and that a deliberately failed check attaches nothing
+
+**Checkpoint**: both machine types build, check and publish without hand-made files.
+
+---
+
+## Phase 6: User Story 4 - The app looks like a proper desktop application (Priority: P3)
+
+**Goal**: name, icon, summary, description, licence, screenshots and release notes show in the menu, the window switcher and software centres, and validate.
+
+**Independent Test**: the validators report no error and no warning, and the installed app shows the same name and icon in the menu and the window switcher.
+
+- [ ] T023 [P] [US4] Capture two screenshots of the running app (a score with deviation marks, and a take report) at a normal desktop width with the GNOME default style, save as `packaging/flatpak/screenshots/score.png` and `.../report.png`, using fixture data from `crates/hindsight-core/tests/fixtures/` only
+- [ ] T024 [US4] Complete `packaging/flatpak/<id>.metainfo.xml`: a `<description>` that states that Hindsight speaks only after the player has played, that everything stays on the machine, and that it takes audio and video files and MusicXML scores; `<screenshots>` with the two images of T023, referenced by the raw URL of the tagged file in the repository; `<content_rating type="oars-1.1"/>`; `<url type="homepage">` and `bugtracker`; `<developer>`; `<branding>` colours; `<categories>` equal to those of the desktop entry
+- [ ] T025 [US4] Add the validation step to `tools/build-bundle.sh` before the build: `appstreamcli validate --no-net --pedantic packaging/flatpak/<id>.metainfo.xml` and `desktop-file-validate packaging/flatpak/<id>.desktop`, exit non-zero on any error or warning, naming the step `metadata` as in the `Check result` list of [data-model.md](data-model.md)
+- [ ] T026 [US4] Install the final bundle, check the name and icon in the application menu and the window switcher on a real GNOME session, look at the app in GNOME Software if available, and note the result in `crates/hindsight-app/tests/manual/flatpak-bundle.md`. Seed a missing icon and confirm `tools/build-bundle.sh` fails at `metadata`
+
+---
+
+## Phase 7: Polish and cross-cutting
+
+- [ ] T027 Write `docs/adr/0025-one-flatpak-manifest-for-release-and-sandbox-check.md` that supersedes [ADR 0023](../../docs/adr/0023-sandbox-is-verified-with-a-test-only-flatpak.md): the single manifest, the real application id, the unchanged permission list, FFmpeg from the runtime, crates fetched at build time, the manual file-chooser step. Set the status of ADR 0023 to "Superseded by 0025"
+- [ ] T028 Delete `crates/hindsight-app/tests/sandbox/io.github.ykgmfq.Hindsight.Devel.json` and its directory, and replace the sandbox section of `README.md` with the build, install and check commands of [quickstart.md](quickstart.md) pointing at `packaging/flatpak/<id>.json`, plus a download and install section for players. Update the packaging lines of `specs/002-desktop-app/spec.md` that say packaging is a later feature so they point at `specs/006-delivery/spec.md`
+- [ ] T029 Run the complete [quickstart.md](quickstart.md) once from a clean checkout, including `cargo fmt --all --check`, `cargo clippy --workspace -- -D warnings` and `cargo test --workspace` (nothing in them should change), and confirm every success criterion SC-001 to SC-007 of [spec.md](spec.md) with the evidence
+- [ ] T030 Wrap up the spec as the living spec, as done for the earlier features: set its status and origin, remove the clarification and checklist scaffolding that no longer applies, and run the docs-curator agent over the changed prose, scripts and workflow comments
+
+---
+
+## Dependencies and order
+
+- Setup (T001, T002) first. Foundational (T003 to T005) blocks everything: T005 needs T003 and T004.
+- US1 needs the foundation. T010 needs T003 and T006 to T009. T012 needs T010. T013 needs T011 and T012.
+- US2 needs US1's installed bundle for T017. T014 and T015 only need T003 and the T005 build, so they can start earlier.
+- US3 needs T011, T012 and T015. US3 can start once US1 and US2's scripts exist.
+- US4's T024 and T025 need T009. T026 needs a bundle with them.
+- Polish after the stories it documents. T028 needs T022, since the old manifest is the fallback until CI is proven.
+
+## Parallel examples
+
+- After T005: T006, T007, T008 and T009 touch four different files.
+- T014 and T016 can run beside T012, and T019 beside T018.
+- T023 (screenshots) can run any time after T005.
+
+## Implementation strategy
+
+- **MVP**: Setup, Foundational, User Story 1 and User Story 2 give a bundle that installs, starts and is verified by hand and by `tools/check-bundle.sh`. That already lets a person publish the first release by hand, but it fails FR-012 and FR-013 until US3.
+- **Then**: US3 (automation), which is the delivery promise. US4 can be done in parallel with US3 and must finish before the first public release for a clean store entry.
+- **Before the first tag**: T026, T017's walkthrough, and T022's tag run on a scratch repository.
