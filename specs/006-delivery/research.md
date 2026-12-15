@@ -1,0 +1,81 @@
+# Research: Delivery
+
+All findings marked "checked" were observed on this machine on 2026-12-15 with the installed GNOME 50 runtime and the test-only `Devel` build of the app.
+
+## R1. Which runtime and which FFmpeg
+
+- **Decision**: build and run on `org.gnome.Platform//50` and `org.gnome.Sdk//50`, as the sandbox check already does ([ADR 0023](../../docs/adr/0023-sandbox-is-verified-with-a-test-only-flatpak.md)). Take FFmpeg from the runtime, not from the bundle.
+- **Checked**: the installed app resolves `libavformat.so.61`, `libavcodec.so.61`, `libavutil.so.59` and `libswresample.so.5` from `/usr/lib/x86_64-linux-gnu/codecs-extra/lib/`, which is the `org.freedesktop.Platform.codecs-extra` extension (branch `25.08-extra`) that the runtime mounts.
+  The runtime also holds the base `libavcodec.so.61`, but the extension wins on the loader path, and ADR 0023 says the AAC and H.264 fixtures need it.
+- **Checked**: the extension is declared in the runtime metadata without `no-autodownload`, so installing an app that uses the runtime pulls it in.
+- **Rationale**: the bundle then ships no FFmpeg, so there is nothing to relicense or patch-audit (ADR 0003 deferred "bundling a static FFmpeg" to packaging; this settles it by not bundling). The app decodes audio only.
+- **Alternatives**: a bundled LGPL FFmpeg module with demuxers and decoders only (ADR 0023's fallback) costs a long extra build per machine type and a version to track. Choose it only if a later runtime drops the decoders the fixtures use.
+- **Risk to confirm in implementation**: whether the extension is pulled in when installing from a single-file bundle onto a machine that has never had the runtime. The quickstart's clean-install step tests this, and the fallback is `flatpak install` of the extension in the install instructions.
+- **Risk to confirm**: GNOME 51 is already out. Staying on 50 is the tested choice. Moving to 51 changes the SDK extension branch to 26.08 and the FFmpeg major version, so it is a separate change with its own run of the decode tests.
+
+## R2. How a single-file bundle gets its runtime
+
+- **Decision**: build the bundle with `--runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo`.
+- **Rationale**: a bundle holds only the app. Without the runtime repository hint, `flatpak install --bundle` fails on a machine without Flathub configured, which would break the "nothing else by hand" promise (FR-002). With it, Flatpak offers to add the remote and fetch the runtime.
+- **Consequence**: installation needs network once, for the runtime. The release page says so. The installed app still has none.
+
+## R3. Build offline or with network
+
+- **Decision**: build with `cargo build --release --locked` and `--share=network` in the module's build arguments, as the test-only manifest does today.
+- **Rationale**: `--locked` makes `Cargo.lock` the source of what is built. The app has 254 locked packages in the workspace, and a generated vendoring list would have to be regenerated and reviewed on each lock change (renovate does lockfile maintenance weekly).
+- **Alternatives**: `flatpak-cargo-generator` for a hermetic build. It is the route to Flathub and can be added then without changing the permission list.
+
+## R4. One manifest, not two
+
+- **Decision**: the release manifest also serves the sandbox check. It uses the real application id, so the `--own-name` workaround and the `.Devel` id of ADR 0023 disappear. The source is the checked-out tree (`dir` source), so the same file builds a tag, a proposed change and a local working copy.
+- **Rationale**: one permission list cannot drift from itself. ADR 0023 says packaging "starts from this manifest's permission list and must not widen it": the list is copied unchanged (Wayland, fallback X11, IPC, DRI) and written to `permissions.expected`.
+- **Consequence**: a new ADR supersedes 0023, and the README's sandbox section points at the new manifest.
+
+## R5. Native build per machine type
+
+- **Decision**: a matrix of two jobs, each on a runner of that machine type, with `flatpak-builder --arch`.
+- **Checked**: the repository is public, so GitHub-hosted arm64 runners are available to it. The CI uses `ubuntu-26.04`, and the arm runner of the same image is the expected counterpart (confirm the label when writing the workflow).
+- **Alternatives**: QEMU emulation on one runner, which is several times slower for a Rust and bindgen build. Keep it only as a fallback.
+
+## R6. What the automated check can prove, and what stays manual
+
+- **Automated (in CI, against the installed bundle)**:
+  - install into an empty `FLATPAK_USER_DIR` from the file, with no other remote set up by hand;
+  - `flatpak info --show-permissions` equals `permissions.expected`;
+  - inside the sandbox, only the loopback interface exists, and a marker file in the host home is invisible;
+  - the app starts under a private session bus and headless `mutter` ([ADR 0024](../../docs/adr/0024-ui-tests-run-in-a-private-headless-compositor.md)), owns its bus name, and exits with status 0 on the `app.quit` action;
+  - the version the app reports, the file name, the metainfo and the tag agree.
+- **Automated (in the SDK build, via `test-commands` and `flatpak-builder --run-tests`)**: `cargo test --release --locked -p hindsight-io`, which decodes the committed audio and video fixtures with the runtime's FFmpeg. This is the decode check in the real library set without adding a command to the app.
+- **Manual, per release candidate**: the portal file-chooser walkthrough (open a fixture score, add a fixture take, read the report). ADR 0023 already records that this step needs a person at the window.
+- **Rejected**: an "open this file" command-line path, or a hidden self-test switch, in the app. Either is product code that exists only for the check.
+
+## R7. Metadata, icon, licences
+
+- **Decision**: one `.desktop` file (categories `AudioVideo;Audio;Music;`, keywords for practice and intonation), one AppStream metainfo file with `OARS 1.1` content rating, `project_license` `GPL-3.0-or-later`, `metadata_license` `CC0-1.0`, release entries by hand-written notes, a full-colour icon and a symbolic icon. The About dialog already asks for the icon by the application id, so installing it in the icon theme under that name is all it needs.
+- **Decision**: the project is licensed `GPL-3.0-or-later`, set once in the workspace `Cargo.toml` and inherited by every crate, with the GNU GPL v3 text in `LICENSE`.
+  The repository had no licence file before, and the crates declared `MIT OR Apache-2.0`.
+  The Bravura glyph data in `hindsight-notation` stays under its own SIL OFL 1.1 text.
+- **Third-party list (FR-004)**: `tools/third-party.sh` writes crate, version and licence from `cargo metadata --locked` with `jq`, and the manifest installs it with the licence texts under `/app/share/licenses/io.github.ykgmfq.Hindsight/`. The runtime and the codecs extension are not shipped, so they are named on the release page, not listed as contents.
+- **Screenshots**: metainfo needs image URLs. They point at the files in the repository at the tagged version, and the validation runs offline (`appstreamcli validate --no-net`) so a missing remote file does not fail the build.
+
+## R8. Version agreement
+
+- **Decision**: the workspace version in `Cargo.toml` is the single source. The About dialog already shows it. `tools/release-version.sh` fails the release run unless the tag is `v<workspace version>` and the newest `<release>` entry of the metainfo has the same version. The bundle file names are built from the checked version.
+- **Rationale**: FR-011 with the fewest places to edit by hand (the metainfo entry and the version bump).
+
+## R9. Release trigger and attachment
+
+- **Decision**: the workflow starts on a pushed tag `v*`, builds and checks both machine types, and only then a separate job with write permission creates the release (or adds to an existing one) and uploads the bundles and checksums.
+- **Rationale**: the job that holds `contents: write` does no building, and a failed check leaves no partial release (FR-013, scenario 4). Existing workflows set `permissions: contents: read` at the top, and the new ones follow it.
+- **Alternatives**: attaching from the build job (simpler, but then write permission is present while building untrusted-by-comparison code).
+
+## R10. Pull-request check cost
+
+- **Decision**: the proposed-change job builds both machine types when `changes` reports code, and runs the same checks as a release except the attachment.
+- **Rationale**: a break specific to aarch64 would otherwise surface only at release (SC-005). Cost is bounded by caching the SDK build directory with `flatpak-builder`'s state keyed on `Cargo.lock` and the manifest.
+- **Alternative**: x86_64 only on proposed changes. Rejected because of SC-005.
+
+## R11. Translations
+
+- **Checked**: `po/LINGUAS` is empty, so no `.mo` file exists and the bundle ships English only (spec 002). `i18n::init` reads `HINDSIGHT_LOCALEDIR` when set.
+- **Decision**: ship nothing for translations now. When the first language arrives, install the `.mo` files under `/app/share/locale` and set that variable in the manifest's `finish-args`. Not done now because it is unused.

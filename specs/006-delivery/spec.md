@@ -84,7 +84,7 @@ Its page gets the bundles and checksums for every supported machine type, and ea
 2. **Given** the same tagged source, **When** the release run is repeated, **Then** it produces a bundle of the same version with the same contents (same files, same declared permissions, same app metadata).
 3. **Given** a change that breaks the bundle (the app no longer starts, a needed library is missing, a permission is added that was not meant), **When** it is proposed, **Then** the check that builds and smoke-tests the bundle fails before it can be merged, not at release time.
 4. **Given** the bundle build fails during a release, **When** the maintainer looks at the release page, **Then** it carries no partial or unverified bundle, and the failure says which step failed.
-5. **Given** a bundle was built, **When** the release run finishes, **Then** the bundle has been installed in a clean environment and the app has been started and has completed one fixture workflow before the bundle is attached to the release.
+5. **Given** a bundle was built, **When** the release run finishes, **Then** the bundle has been installed in a clean environment, the app has started and quit normally, and the fixture recordings have decoded in the same runtime, before the bundle is attached to the release.
 
 ---
 
@@ -145,7 +145,8 @@ In the application menu, in software centres and in the window switcher, Hindsig
 **Building and checking**
 
 - **FR-012**: Bundles MUST be built by an automated run from the tagged source of a release, with no hand-made input, and the same source MUST produce a bundle with the same contents.
-- **FR-013**: Before a bundle is attached to a release, the run MUST install it in a clean environment, start the app, and complete one fixture workflow (open a score, add a take through the file chooser path, read the report), and it MUST attach nothing if any step fails.
+- **FR-013**: Before a bundle is attached to a release, the run MUST install it in a clean environment, start the app, and decode the fixture recordings in the same runtime, and it MUST attach nothing if any step fails.
+  The walkthrough through the system file chooser (open a score, add a take, read the report) cannot be driven by automation, so it is a manual check on each release candidate.
 - **FR-014**: The same build and smoke test MUST also run on proposed changes that touch the app or its packaging, so that a broken bundle is found before merge.
 - **FR-015**: The release page MUST state which machine types are covered and how to install the bundle, in plain words.
 
@@ -154,14 +155,14 @@ In the application menu, in software centres and in the window switcher, Hindsig
 - **Release**: A tagged version of Hindsight, with a version number, release notes, and the files attached to it.
 - **Bundle**: The single installable file for one release and one machine type. It has a version, a machine type, a checksum and a list of shipped components with licences.
 - **App identity**: The identifier, name, icon, category, summary, description, licence and release notes by which the desktop shows the app.
-- **Permission set**: The documented list of what the installed app may reach, which is the file chooser only.
+- **Permission set**: The documented list of what the installed app may reach: the display, the graphics device and the file chooser, and nothing else.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
 - **SC-001**: A cellist with Flatpak already on their machine goes from the release page to a running Hindsight window in under 5 minutes, with no step beyond download, install and start.
-- **SC-002**: 100 % of releases published after this feature lands carry a bundle and checksum for each supported machine type, and every one of them has passed the install, start and fixture-workflow check before publishing.
+- **SC-002**: 100 % of releases published after this feature lands carry a bundle and checksum for each supported machine type, and every one of them has passed the install, start and fixture-decoding check before publishing, and each release candidate has had the manual file-chooser walkthrough.
 - **SC-003**: Every supported media kind in the fixture set yields the same take and report in the installed app as in the app built from source, in 100 % of fixture cases.
 - **SC-004**: The installed app can open zero files the player did not choose, and has zero network access, as confirmed by inspecting its declared permissions and by an automated attempt on each build.
 - **SC-005**: A broken bundle is caught by the check on a proposed change in 100 % of seeded failures (app does not start, a needed library missing, an unintended permission added), before it reaches a release.
@@ -172,7 +173,8 @@ In the application menu, in software centres and in the window switcher, Hindsig
 
 - **Silence rule check (Principle I)**: Packaging adds no capture and no playback feature, so it cannot show real-time feedback; FR-008 and User Story 2 scenario 5 keep it that way.
 - **What the bundle ships**: only the desktop app of [002-desktop-app](../002-desktop-app/spec.md), as clarified above. No release file carries the command-line tool.
-  This feature needs that app to be merged and building on the main branch, and it begins once that is the case.
+  That app is merged on the main branch.
+- **Licence**: the app is licensed under the GNU GPL, version 3 or later, and the bundle carries the licence text.
 - **Channel**: a downloadable file on the project's release page. Flathub, a project-hosted repository and any auto-update mechanism are out of scope and may follow as a later feature.
 - **Machine types**: x86_64 and aarch64 Linux, the machine types that 002-desktop-app targets. macOS and Windows are not targeted.
 - **Signing**: the checksum protects against corruption; cryptographic signing of the bundle is not required for the first delivery. A player who needs stronger assurance can build from source.
