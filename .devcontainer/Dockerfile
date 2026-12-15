@@ -1,11 +1,13 @@
 # The base Debian release must ship an FFmpeg inside the range hindsight-io supports (ADR 0003).
 FROM mcr.microsoft.com/devcontainers/rust:2-trixie
 
+# GTK 4.18 and libadwaita 1.7 (trixie) satisfy the app's minimums, GTK 4.16 and libadwaita 1.6.
 # Keep the native libraries in sync with .github/actions/setup.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         pkg-config clang libclang-dev \
         libavcodec-dev libavformat-dev libavutil-dev libswresample-dev \
+        libgtk-4-dev libadwaita-1-dev gettext mutter strace \
         python3 python3-venv python3-pip \
     && rm -rf /var/lib/apt/lists/*
 
