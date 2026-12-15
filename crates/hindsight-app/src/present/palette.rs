@@ -2,6 +2,7 @@
 
 use hindsight_notation::Role;
 
+/// A colour with channels from 0 to 1.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rgba {
     pub r: f32,
@@ -10,6 +11,7 @@ pub struct Rgba {
     pub a: f32,
 }
 
+/// The system appearance the notation is drawn in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Style {
     Light,

@@ -12,6 +12,7 @@ const TAKE: &str = "tak_00000000000000000000000000000001";
 const ANALYSIS: &str = "ana_00000000000000000000000000000001";
 const REPORT: &str = "rep_00000000000000000000000000000001";
 
+/// A played note with the given figures and fixed values for the rest.
 pub fn note(
     id: &str,
     measure: &str,
@@ -44,6 +45,7 @@ pub fn correct(id: &str, cents: f64, ms: f64) -> ReportNote {
     note(id, "1", 1, 1, MatchStatus::Correct, Some(cents), Some(ms))
 }
 
+/// A note the player skipped in `pass`.
 pub fn missed(id: &str, measure: &str, pass: usize) -> ReportMissed {
     ReportMissed {
         note_id: id.into(),
@@ -54,6 +56,7 @@ pub fn missed(id: &str, measure: &str, pass: usize) -> ReportMissed {
     }
 }
 
+/// A note the score does not have, placed after `after`.
 pub fn extra(after: Option<&str>) -> ReportExtra {
     ReportExtra {
         onset_seconds: 1.0,
@@ -62,6 +65,7 @@ pub fn extra(after: Option<&str>) -> ReportExtra {
     }
 }
 
+/// A jump between the given notes, or measures where a note is `None`.
 pub fn jump(
     kind: JumpKind,
     from_note: Option<&str>,

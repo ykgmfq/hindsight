@@ -1,9 +1,12 @@
+//! `present::errors`: the sentences for engine errors and reason codes.
+
 use hindsight_app::present::errors::{
     ErrorContext, duration_limit, error_sentence, reason_sentence, size_limit,
 };
 use hindsight_core::{Error, ErrorKind};
 use serde_json::json;
 
+/// A context that names the file the player chose.
 fn with_file(file: &str) -> ErrorContext<'_> {
     ErrorContext {
         file: Some(file),
@@ -11,6 +14,7 @@ fn with_file(file: &str) -> ErrorContext<'_> {
     }
 }
 
+/// A media error whose detail names `path` and carries the `extra` fields.
 fn media(kind: ErrorKind, path: &str, extra: serde_json::Value) -> Error {
     let mut detail = json!({ "path": path });
     detail

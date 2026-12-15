@@ -5,10 +5,12 @@ use crate::i18n::{ptr, tr};
 
 const MISSING: &str = "\u{2013}";
 
+/// `v` scaled and rounded to a whole number, or `None` for a value that is not finite.
 fn fixed(v: f64, scale: f64) -> Option<i64> {
     v.is_finite().then(|| (v * scale).round() as i64)
 }
 
+/// Tenths as a decimal; a zero never carries a sign.
 fn tenths_text(t: i64, signed: bool) -> String {
     let sign = if t < 0 {
         "-"
@@ -20,6 +22,7 @@ fn tenths_text(t: i64, signed: bool) -> String {
     format!("{sign}{}.{}", t.abs() / 10, t.abs() % 10)
 }
 
+/// A whole number; a zero never carries a sign.
 fn whole_text(n: i64, signed: bool) -> String {
     match n {
         0 => "0".to_string(),
@@ -29,6 +32,7 @@ fn whole_text(n: i64, signed: bool) -> String {
     }
 }
 
+/// Puts `text` into the `{value}` placeholder of a translated unit template.
 fn with_unit(text: String, template: String) -> String {
     template.replace("{value}", &text)
 }

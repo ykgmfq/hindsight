@@ -16,6 +16,7 @@ pub struct ErrorContext<'a> {
     pub inconsistent_measures: Option<usize>,
 }
 
+/// The last component of `path`, or `path` itself when it has none.
 fn base_name(path: &str) -> &str {
     Path::new(path)
         .file_name()
@@ -23,10 +24,12 @@ fn base_name(path: &str) -> &str {
         .unwrap_or(path)
 }
 
+/// The path the engine put in the error's detail.
 fn detail_path(err: &Error) -> Option<&str> {
     err.detail.get("path").and_then(|v| v.as_str())
 }
 
+/// The file the error is about: the engine's own path first, else the one the caller chose.
 fn file_name(err: &Error, ctx: &ErrorContext) -> Option<String> {
     detail_path(err)
         .map(base_name)
@@ -46,12 +49,14 @@ fn problem(err: &Error, ctx: &ErrorContext) -> String {
     rest.trim_end_matches('.').to_string()
 }
 
+/// Replaces each placeholder of a translated template with its value.
 fn fill(template: String, values: &[(&str, &str)]) -> String {
     values
         .iter()
         .fold(template, |text, (key, value)| text.replace(key, value))
 }
 
+/// `value` to one decimal place, without a trailing `.0`.
 fn trimmed(value: f64) -> String {
     let tenths = (value * 10.0).round() as u64;
     if tenths.is_multiple_of(10) {
@@ -92,6 +97,7 @@ pub fn duration_limit(seconds: u32) -> String {
     }
 }
 
+/// A numeric limit from the error's detail, formatted by `format`.
 fn limit_text(err: &Error, key: &str, format: impl Fn(u64) -> String) -> Option<String> {
     err.detail.get(key)?.as_u64().map(format)
 }

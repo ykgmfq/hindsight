@@ -4,6 +4,7 @@ use hindsight_core::{Analysis, AnalysisState, Engine, Result, Take};
 
 use crate::i18n::{ntr, tr};
 
+/// Counts of what the player would lose by quitting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LossSummary {
     pub takes: usize,
@@ -31,6 +32,7 @@ impl LossSummary {
         self.takes > 0
     }
 
+    /// The dialog text, naming only the counts that are not zero.
     pub fn sentence(&self) -> String {
         let mut parts = vec![count(
             self.takes,
@@ -74,10 +76,12 @@ impl LossSummary {
     }
 }
 
+/// Fills the `{n}` placeholder of a translated template.
 fn count(n: usize, template: &str) -> String {
     template.replace("{n}", &n.to_string())
 }
 
+/// What quitting now would lose, read from the engine; `reports` is the number the session holds.
 pub fn loss_summary(engine: &Engine, reports: usize) -> Result<LossSummary> {
     let mut takes = Vec::new();
     let mut analyses = Vec::new();

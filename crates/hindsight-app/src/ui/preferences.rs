@@ -11,6 +11,7 @@ use libadwaita::prelude::*;
 
 use crate::i18n::tr;
 
+/// Widget names, so tests can find widgets by name.
 pub mod names {
     pub const DIALOG: &str = "preferences-dialog";
     pub const EAR_TRAINING: &str = "ear-training-switch";

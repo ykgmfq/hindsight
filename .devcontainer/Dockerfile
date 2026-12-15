@@ -7,7 +7,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         pkg-config clang libclang-dev \
         libavcodec-dev libavformat-dev libavutil-dev libswresample-dev \
-        libgtk-4-dev libadwaita-1-dev gettext mutter strace \
+        libgtk-4-dev libadwaita-1-dev gettext mutter \
         python3 python3-venv python3-pip \
     && rm -rf /var/lib/apt/lists/*
 

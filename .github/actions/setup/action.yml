@@ -15,9 +15,9 @@ runs:
         sudo apt-get install -y --no-install-recommends \
           pkg-config clang libclang-dev \
           libavcodec-dev libavformat-dev libavutil-dev libswresample-dev \
-          libgtk-4-dev libadwaita-1-dev gettext mutter strace
+          libgtk-4-dev libadwaita-1-dev gettext mutter
         pkg-config --modversion libavformat libavcodec libswresample
-        # hindsight-app needs GTK >= 4.16 and libadwaita >= 1.6 (research R18).
+        # The versions checked below are the minimum hindsight-app needs.
         # If the runner image ships older ones, run the clippy and test jobs in a container image that has them.
         pkg-config --atleast-version=4.16 gtk4 && pkg-config --atleast-version=1.6 libadwaita-1
         echo "ffmpeg=$(pkg-config --modversion libavcodec)" >> "$GITHUB_OUTPUT"

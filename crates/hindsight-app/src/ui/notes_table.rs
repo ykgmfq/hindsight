@@ -12,6 +12,7 @@ use hindsight_core::{MatchStatus, ReportNote, TakeReport};
 use crate::i18n::tr;
 use hindsight_app::present::format;
 
+/// Widget names, so tests can find widgets by name.
 pub mod names {
     pub const TABLE: &str = "notes-table";
 }
@@ -23,6 +24,7 @@ fn or_missing(v: Option<f64>, f: fn(f64) -> String) -> String {
     v.map_or_else(|| MISSING.to_string(), f)
 }
 
+/// The translated match status of a note.
 pub fn status_text(status: MatchStatus) -> String {
     match status {
         MatchStatus::Correct => tr("Correct"),
@@ -30,16 +32,19 @@ pub fn status_text(status: MatchStatus) -> String {
     }
 }
 
+/// Which pass and attempt a note was played in.
 pub fn occurrence_text(note: &ReportNote) -> String {
     tr("Pass {pass} · Attempt {attempt}")
         .replace("{pass}", &note.pass.to_string())
         .replace("{attempt}", &note.attempt.to_string())
 }
 
+/// The pitch deviation as the details panel shows it.
 pub fn cents_text(note: &ReportNote) -> String {
     or_missing(note.deviation_cents, format::cents)
 }
 
+/// The onset deviation as the details panel shows it.
 pub fn ms_text(note: &ReportNote) -> String {
     or_missing(note.onset_deviation_ms, format::ms)
 }
@@ -62,6 +67,7 @@ fn cells(note: &ReportNote) -> [String; COLUMNS.len()] {
     ]
 }
 
+/// A column's title and whether its values are right-aligned numbers.
 struct Column {
     title: fn() -> String,
     numeric: bool,
@@ -106,6 +112,7 @@ const COLUMNS: [Column; 9] = [
     },
 ];
 
+/// One played occurrence of a note, with its cell texts.
 struct Row {
     note_id: String,
     pass: usize,
@@ -113,6 +120,7 @@ struct Row {
     cells: [String; COLUMNS.len()],
 }
 
+/// A callback that gets the id of the note the player selected.
 type Handler = Box<dyn Fn(&str)>;
 
 /// A `GtkColumnView` of a take report's notes. Clones share the widgets.
@@ -134,6 +142,7 @@ impl Default for NotesTable {
 }
 
 impl NotesTable {
+    /// An empty table.
     pub fn new() -> NotesTable {
         let store = gtk::gio::ListStore::new::<glib::BoxedAnyObject>();
         let selection = gtk::SingleSelection::builder()
@@ -185,10 +194,12 @@ impl NotesTable {
         table
     }
 
+    /// The scrolled window to put into a container.
     pub fn widget(&self) -> &gtk::ScrolledWindow {
         &self.scroller
     }
 
+    /// The column view inside the scrolled window.
     pub fn column_view(&self) -> &gtk::ColumnView {
         &self.view
     }
@@ -217,12 +228,14 @@ impl NotesTable {
         }
     }
 
+    /// Removes every row without calling the handlers.
     pub fn clear(&self) {
         self.quiet.set(true);
         self.store.remove_all();
         self.quiet.set(false);
     }
 
+    /// The number of rows.
     pub fn n_rows(&self) -> u32 {
         self.store.n_items()
     }
@@ -293,6 +306,7 @@ impl NotesTable {
     }
 }
 
+/// The view column that shows cell `index` of every row.
 fn make_column(index: usize, column: &Column) -> gtk::ColumnViewColumn {
     let factory = gtk::SignalListItemFactory::new();
     let numeric = column.numeric;

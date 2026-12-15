@@ -1,6 +1,6 @@
 # Manual review checklist: GNOME HIG, Orca and the deviation-mark usability test
 
-Run these against a release build (`cargo run --release -p hindsight-app`) with the scenarios of [quickstart.md](../../../../specs/002-desktop-app/quickstart.md) section 3.
+Run these against a release build (`cargo run --release -p hindsight-app`).
 Each item passes or is recorded as a finding.
 SC-011 is met when the HIG review ends with no open findings.
 
@@ -110,5 +110,5 @@ Target: at least 9 of 10 players answer all four questions correctly, without he
 Passes: ___ of 10.
 
 ### Tuning
-If fewer than 9 pass, change the tier cut-offs in `crates/hindsight-app/src/present/marks.rs` (initial 5, 15, 30 cents and 20, 50, 100 ms), or the mark shapes, and repeat with new players.
-Record the final cut-offs in the contract (`contracts/ui.md`, Deviation marks) and in research R6.
+If fewer than 9 pass, change the tier cut-offs in `crates/hindsight-app/src/present/marks.rs`, or the mark shapes, and repeat with new players.
+Record the final cut-offs in the contract (`contracts/ui.md`, Deviation marks).

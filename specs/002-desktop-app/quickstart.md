@@ -89,6 +89,14 @@ flatpak run io.github.ykgmfq.Hindsight.Devel
 The manifest links the SDK's own FFmpeg (its headers are present in `org.gnome.Sdk//50`) and takes libclang for the bindings from the `llvm21` SDK extension.
 If scenario 9 fails to decode the AAC or H.264 fixtures there, the manifest needs its own LGPL FFmpeg module (research R15).
 
+Result of the first run (flatpak-builder 1.4.12, Flatpak 1.18.4, 2026-12-15):
+
+- The build needs `org.freedesktop.Sdk.Extension.rust-stable` and `…llvm21` at 25.08, the branch the GNOME 50 SDK declares for its extensions.
+- bindgen needs `BINDGEN_EXTRA_CLANG_ARGS` for clang's resource headers, and the app needs `--own-name=io.github.ykgmfq.Hindsight`, because its GApplication id differs from the sandbox id `…Hindsight.Devel`. Without it, startup fails with `Failed to register: ServiceUnknown`. Both are in the manifest.
+- No FFmpeg module is needed for linking: the build links the runtime's `codecs-extra` libavformat 61, libavcodec 61 and libswresample 5.
+- `flatpak info --show-permissions` lists only `ipc`, `wayland`, `fallback-x11` and `dri`, and the window opens.
+- Not run: the portal file-chooser scenarios and AAC or H.264 decoding inside the sandbox, which need a person at the window.
+
 Repeat scenarios 1, 2, 9 and 14 with files from your home folder.
 Expect them to work through the portal file chooser, and expect no other file access (`flatpak info --show-permissions` lists no filesystem).
 For scenario 2 inside the sandbox, the sidecar is added through **Add OMR sidecar…** if the portal did not expose it (see the sidecar note in [data-model.md](./data-model.md#pendingimport)).
@@ -173,6 +181,6 @@ Deviations (follow-ups):
 - SIGTERM and SIGINT end the app with status 143 without `shutdown`, leaving `/tmp/hindsight-*` with the stored copies of the player's recordings.
   Needs a unix signal source (not bound in glib 0.22) or a signal crate, hence a Cargo change.
 - No test drives a `GtkFileDialog`, so **Open Score…**, **Add Takes…**, **Add OMR sidecar…** and **Choose Another File…** are covered from the paths they hand over.
-- Not automatable here: Orca speech output (scenario 15; the announced text is asserted), the Flatpak sandbox (§5), the HIG review and the usability test (§7), `tools/check-silence-and-network.sh`.
+- Not automatable here: Orca speech output (scenario 15; the announced text is asserted), the portal scenarios of the Flatpak sandbox (§5), the HIG review and the usability test (§7), `tools/check-silence-and-network.sh`.
 - Every `AdwAlertDialog` shown in the test compositor logs `Gtk-WARNING: Trying to measure GtkLabel for width of 324, but it needs at least 389`; the label is inside libadwaita's dialog and the cause is untraced, so check it on a real compositor.
 - The scroll latency in scenario 13 is about 45 ms (one frame under the cairo renderer), against the 100 ms budget of SC-004.

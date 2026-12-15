@@ -10,6 +10,7 @@ use libadwaita::prelude::*;
 
 use session::Session;
 
+/// Starts the engine session and runs the application until its last window closes.
 fn main() -> glib::ExitCode {
     i18n::init();
 

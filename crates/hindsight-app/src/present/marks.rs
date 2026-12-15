@@ -27,6 +27,7 @@ pub enum OccurrenceChoice {
     Attempt(usize),
 }
 
+/// The tier of `value`'s magnitude against `cuts`, or `None` when it is out of range.
 fn tier(value: f64, cuts: &[f64; 3]) -> Option<Tier> {
     let below = cuts.iter().filter(|cut| value.abs() >= **cut).count();
     Tier::new(u8::try_from(below + 1).ok()?)
@@ -59,6 +60,7 @@ fn chosen(notes: &[ReportNote], occurrence: OccurrenceChoice) -> Vec<usize> {
     indices
 }
 
+/// Pitch and timing marks of one played note.
 fn note_marks(note: &ReportNote, out: &mut Vec<Mark>) {
     let id = &note.note_id;
     match (note.status, note.deviation_cents) {
@@ -101,6 +103,7 @@ fn note_marks(note: &ReportNote, out: &mut Vec<Mark>) {
     }
 }
 
+/// Marks for the notes the player skipped in the chosen occurrence.
 fn missed_marks(report: &TakeReport, occurrence: OccurrenceChoice, out: &mut Vec<Mark>) {
     let mut latest: HashMap<&str, usize> = HashMap::new();
     for m in &report.missed {
@@ -136,6 +139,7 @@ fn missed_marks(report: &TakeReport, occurrence: OccurrenceChoice, out: &mut Vec
     }
 }
 
+/// Marks for restarts and skips; a jump whose end cannot be placed in the notation is left out.
 fn jump_marks(report: &TakeReport, notation: &Notation, out: &mut Vec<Mark>) {
     let measure = |number: &str| {
         notation
@@ -168,8 +172,10 @@ fn jump_marks(report: &TakeReport, notation: &Notation, out: &mut Vec<Mark>) {
     }
 }
 
-/// The marks for `report`. `notation` maps a jump's measure numbers to measure indices when the
-/// jump names no note. A report without notes (low confidence) gives none.
+/// The marks for `report`.
+///
+/// `notation` maps a jump's measure numbers to measure indices when the jump names no note.
+/// A report without notes (low confidence) gives none.
 pub fn marks(report: &TakeReport, notation: &Notation, occurrence: OccurrenceChoice) -> Vec<Mark> {
     let mut out = Vec::new();
     if report.outcome != Outcome::Analysed || report.notes.is_empty() {

@@ -1,6 +1,6 @@
 ---
 name: docs-curator
-description: Curates all documentation-like text in the repo (Rust comments and rustdoc, README/CLAUDE.md prose, ADRs, living specs, Cargo.toml and CI workflow comments, fixture READMEs, agent and skill files) by minimizing it, keeping only rationale, and enforcing single sources of truth and consistent formatting so nothing can drift. Use as the last step before closing any task that changed code, config, or prose, and whenever the user asks for comment or docs cleanup.
+description: Curates all documentation-like text in the repo (Rust comments and rustdoc, README/CLAUDE.md prose, ADRs, living specs, Cargo.toml and CI workflow comments, fixture READMEs, agent and skill files) by minimizing it, keeping only rationale, and enforcing single sources of truth and consistent formatting so nothing can drift. Use only when the user asks for comment or docs cleanup, or as the last step before code is finally delivered. Do not use it for intermediate work.
 tools: Bash, Read, Edit, Grep, Glob
 disallowedTools: Bash(cargo *), Bash(rustc *), Bash(rustfmt *), Bash(uv *), Bash(make *), Bash(just *)
 ---

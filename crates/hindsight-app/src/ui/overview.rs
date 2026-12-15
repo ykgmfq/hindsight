@@ -14,6 +14,7 @@ use crate::i18n::{ntr, tr};
 use hindsight_app::present::errors::unreviewed_notice_words;
 use hindsight_app::present::format;
 
+/// Widget names, so tests can find widgets by name.
 pub mod names {
     pub const OVERVIEW: &str = "overview";
     pub const UNREVIEWED_BANNER: &str = "overview-unreviewed-banner";
@@ -21,11 +22,13 @@ pub mod names {
     pub const REFERENCE_ROW: &str = "overview-reference";
 }
 
+/// Page names of the overview's stack.
 mod pages {
     pub const EMPTY: &str = "empty";
     pub const REPORT: &str = "report";
 }
 
+/// The translated name of a review status.
 pub fn review_status_text(status: ReviewStatus) -> String {
     match status {
         ReviewStatus::Unreviewed => tr("Unreviewed"),
@@ -89,14 +92,17 @@ impl Overview {
         }
     }
 
+    /// The stack to put into a container.
     pub fn widget(&self) -> &gtk::Stack {
         &self.root
     }
 
+    /// The banner that carries the engine's unreviewed-score notice.
     pub fn unreviewed_banner(&self) -> &adw::Banner {
         &self.unreviewed
     }
 
+    /// The banner shown when the report rests on few takes.
     pub fn low_sample_banner(&self) -> &adw::Banner {
         &self.low_sample
     }
@@ -150,11 +156,13 @@ impl Overview {
         self.root.set_visible_child_name(pages::REPORT);
     }
 
+    /// Adds a group to the page and remembers it for removal.
     fn add_group(&self, group: adw::PreferencesGroup) {
         self.page.add(&group);
         self.groups.borrow_mut().push(group);
     }
 
+    /// Removes every group added by [`add_group`](Overview::add_group).
     fn remove_groups(&self) {
         for group in self.groups.borrow_mut().drain(..) {
             self.page.remove(&group);
@@ -162,6 +170,7 @@ impl Overview {
     }
 }
 
+/// A plain row; an empty `subtitle` is left off.
 fn row(title: &str, subtitle: &str) -> adw::ActionRow {
     let row = adw::ActionRow::builder()
         .title(title)
@@ -174,11 +183,13 @@ fn row(title: &str, subtitle: &str) -> adw::ActionRow {
     row
 }
 
+/// A take count with its unit.
 fn takes_text(n: usize) -> String {
     let count = u32::try_from(n).unwrap_or(u32::MAX);
     ntr("{n} take", "{n} takes", count).replace("{n}", &n.to_string())
 }
 
+/// The reference, review status and take counts of the report.
 fn header_group(report: &AggregateReport) -> adw::PreferencesGroup {
     let common = &report.common;
     let group = adw::PreferencesGroup::new();
@@ -207,6 +218,7 @@ fn header_group(report: &AggregateReport) -> adw::PreferencesGroup {
     group
 }
 
+/// The report's findings, or a row saying there are none.
 fn findings_group(report: &AggregateReport) -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::builder()
         .title(tr("Findings"))
@@ -223,6 +235,7 @@ fn findings_group(report: &AggregateReport) -> adw::PreferencesGroup {
     group
 }
 
+/// Fills the `{mean}`, `{sd}` and `{n}` placeholders of `label`; a missing figure shows as a dash.
 fn stat_text(label: &str, stat: &Stat, mean: fn(f64) -> String, sd: fn(f64) -> String) -> String {
     label
         .replace("{mean}", &stat.mean.map_or_else(|| mean(f64::NAN), mean))
@@ -249,10 +262,12 @@ fn group_subtitle(stat: &GroupStat) -> String {
     .join("\n")
 }
 
+/// The key of a group that needs no translation.
 fn key_as_is(key: &str) -> String {
     key.to_string()
 }
 
+/// One row per key of a grouping, such as by pitch; `key` words the key.
 fn stats_group(title: &str, stats: &[GroupStat], key: fn(&str) -> String) -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::builder().title(title).build();
     for stat in stats {
@@ -261,6 +276,8 @@ fn stats_group(title: &str, stats: &[GroupStat], key: fn(&str) -> String) -> adw
     group
 }
 
+/// What the report left out: takes by reason, and notes missing from the string and position
+/// groups.
 fn left_out_group(report: &AggregateReport) -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::builder()
         .title(tr("Left out"))

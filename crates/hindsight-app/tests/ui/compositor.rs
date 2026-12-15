@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 const DISPLAY: &str = "hindsight-ui";
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// The running compositor, its session bus and their runtime directory; dropping it stops both.
 pub struct Compositor {
     dir: PathBuf,
     bus_address: String,
@@ -18,6 +19,7 @@ pub struct Compositor {
 }
 
 impl Compositor {
+    /// Starts the session bus and the compositor, and waits until both are listening.
     pub fn start() -> Result<Compositor, String> {
         let dir = std::env::temp_dir().join(format!("hindsight-ui-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -77,8 +79,7 @@ impl Compositor {
         Ok(())
     }
 
-    /// Runs `command` against the compositor and returns whether it succeeded. The tests run in
-    /// a child process because the environment of a running process cannot be changed safely.
+    /// Runs `command` against the compositor and returns whether it succeeded.
     pub fn run(&self, mut command: Command) -> Result<bool, String> {
         command
             .env("XDG_RUNTIME_DIR", &self.dir)
@@ -88,7 +89,8 @@ impl Compositor {
             // The compositor has no GPU.
             .env("GSK_RENDERER", "cairo")
             .env("GSETTINGS_BACKEND", "memory")
-            // There is no accessibility bus; the test backend keeps the properties set on widgets readable.
+            // There is no accessibility bus; the test backend keeps the properties set on
+            // widgets readable.
             .env("GTK_A11Y", "test")
             .env_remove("DISPLAY")
             .env_remove("HINDSIGHT_PSEUDO_LOCALE");

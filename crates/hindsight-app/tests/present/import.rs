@@ -1,3 +1,5 @@
+//! `present::import`: the import state machine.
+
 use hindsight_app::present::import::{ImportOutcome, ImportState, PendingImport};
 use hindsight_core::{DeclaredProvenance, ErrorKind, ReviewStatus};
 

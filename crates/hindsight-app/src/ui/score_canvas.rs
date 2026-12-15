@@ -33,6 +33,7 @@ const SCROLL_MARGIN: f32 = 2.0;
 const XFT_DPI_UNIT: f32 = 1024.0 * 96.0;
 
 glib::wrapper! {
+    /// The scrollable notation widget with its note selection.
     pub struct ScoreCanvas(ObjectSubclass<imp::ScoreCanvas>)
         @extends gtk::Widget,
         @implements gtk::Scrollable, gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
@@ -45,6 +46,7 @@ impl Default for ScoreCanvas {
 }
 
 impl ScoreCanvas {
+    /// An empty canvas.
     pub fn new() -> ScoreCanvas {
         glib::Object::new()
     }
@@ -70,6 +72,7 @@ impl ScoreCanvas {
         self.imp().select_id(note_id.map(str::to_owned));
     }
 
+    /// The engine note id of the selection.
     pub fn selected_note_id(&self) -> Option<String> {
         self.imp().state.borrow().selected_id.clone()
     }
@@ -79,10 +82,12 @@ impl ScoreCanvas {
         self.imp().state.borrow().selected
     }
 
+    /// The current layout, if a notation is shown and the canvas has a width.
     pub fn layout(&self) -> Option<Rc<Layout>> {
         self.imp().state.borrow().layout.clone()
     }
 
+    /// The request the current layout was made for.
     pub fn request(&self) -> LayoutRequest {
         self.imp().state.borrow().request
     }
@@ -123,6 +128,7 @@ impl ScoreCanvas {
             .flatten()
     }
 
+    /// `f` runs with the note id when the player selects a note.
     pub fn connect_note_selected<F: Fn(&Self, &str) + 'static>(
         &self,
         f: F,
@@ -134,6 +140,7 @@ impl ScoreCanvas {
         )
     }
 
+    /// `f` runs when the player clears the selection.
     pub fn connect_selection_cleared<F: Fn(&Self) + 'static>(&self, f: F) -> glib::SignalHandlerId {
         self.connect_closure(
             "selection-cleared",
@@ -152,18 +159,22 @@ impl ScoreCanvas {
     }
 }
 
+/// The GDK form of a palette colour.
 fn rgba(c: palette::Rgba) -> gdk::RGBA {
     gdk::RGBA::new(c.r, c.g, c.b, c.a)
 }
 
+/// The horizontal centre of the note head.
 fn centre_x(entry: &NoteEntry) -> f32 {
     entry.head.x + entry.head.width / 2.0
 }
 
+/// The vertical centre of the note head.
 fn centre_y(entry: &NoteEntry) -> f32 {
     entry.head.y + entry.head.height / 2.0
 }
 
+/// The widget implementation behind [`ScoreCanvas`].
 mod imp {
     use std::cell::{Cell, RefCell};
     use std::sync::OnceLock;
@@ -172,6 +183,7 @@ mod imp {
 
     use super::*;
 
+    /// What the canvas shows and has computed for it.
     #[derive(Default)]
     pub struct State {
         pub notation: Option<Notation>,
@@ -191,6 +203,7 @@ mod imp {
         pub height: i32,
     }
 
+    /// The canvas state, with counters the tests read.
     #[derive(glib::Properties)]
     #[properties(wrapper_type = super::ScoreCanvas)]
     pub struct ScoreCanvas {
@@ -338,14 +351,19 @@ mod imp {
     impl ScrollableImpl for ScoreCanvas {}
 
     impl ScoreCanvas {
+        /// Takes over the horizontal scroll adjustment.
         fn set_hadjustment(&self, adjustment: Option<gtk::Adjustment>) {
             self.install(&self.hadjustment, adjustment);
         }
 
+        /// Takes over the vertical scroll adjustment.
         fn set_vadjustment(&self, adjustment: Option<gtk::Adjustment>) {
             self.install(&self.vadjustment, adjustment);
         }
 
+        /// Stores `adjustment` in `slot` and repaints when it changes.
+        ///
+        /// The handler of the adjustment it replaces is disconnected.
         fn install(
             &self,
             slot: &RefCell<Option<gtk::Adjustment>>,
@@ -403,11 +421,13 @@ mod imp {
             handlers.push((settings.upcast(), id));
         }
 
+        /// Redraws with fresh nodes, because the cached ones carry the old colours.
         fn style_changed(&self) {
             self.invalidate_cache();
             self.obj().queue_draw();
         }
 
+        /// Lays out again for the new text scale.
         fn text_scale_changed(&self) {
             self.state.borrow_mut().dirty = true;
             self.update_layout();
@@ -415,6 +435,7 @@ mod imp {
             self.obj().queue_resize();
         }
 
+        /// Forgets every cached render node.
         fn invalidate_cache(&self) {
             let mut st = self.state.borrow_mut();
             let n = st.render_cache.len();
@@ -422,6 +443,7 @@ mod imp {
             st.cache_key = None;
         }
 
+        /// The height of the current layout, 0 without one.
         fn natural_height(&self) -> f32 {
             self.state
                 .borrow()
@@ -430,6 +452,7 @@ mod imp {
                 .map_or(0.0, |l| l.height)
         }
 
+        /// See [`ScoreCanvas::set_notation`](super::ScoreCanvas::set_notation).
         pub fn set_notation(&self, notation: Option<Notation>) {
             {
                 let mut st = self.state.borrow_mut();
@@ -441,6 +464,7 @@ mod imp {
             self.obj().queue_resize();
         }
 
+        /// See [`ScoreCanvas::set_reserve_mark_room`](super::ScoreCanvas::set_reserve_mark_room).
         pub fn set_reserve_mark_room(&self, reserve: bool) {
             {
                 let mut st = self.state.borrow_mut();
@@ -454,6 +478,7 @@ mod imp {
             self.obj().queue_resize();
         }
 
+        /// See [`ScoreCanvas::set_marks`](super::ScoreCanvas::set_marks).
         pub fn set_marks(&self, marks: Vec<Mark>) {
             {
                 let mut st = self.state.borrow_mut();
@@ -464,6 +489,7 @@ mod imp {
             self.obj().queue_draw();
         }
 
+        /// Places the marks on the current layout, or drops them without one.
         fn place_marks(st: &mut State) {
             st.marks = match (&st.layout, st.mark_list.is_empty()) {
                 (Some(layout), false) => Some(Rc::new(draw_marks(layout, &st.mark_list))),
@@ -523,6 +549,7 @@ mod imp {
             obj.queue_draw();
         }
 
+        /// Sizes both scroll ranges to the layout and the allocation.
         fn configure_adjustments(&self) {
             let st = self.state.borrow();
             let (w, h) = (f64::from(st.width), f64::from(st.height));
@@ -542,6 +569,7 @@ mod imp {
             }
         }
 
+        /// The horizontal and vertical scroll values.
         fn scroll_offset(&self) -> (f64, f64) {
             let value = |a: &RefCell<Option<gtk::Adjustment>>| {
                 a.borrow().as_ref().map_or(0.0, |a| a.value())
@@ -549,6 +577,7 @@ mod imp {
             (value(&self.hadjustment), value(&self.vadjustment))
         }
 
+        /// The palette style of the system appearance.
         fn current_style(&self) -> Style {
             let manager = adw::StyleManager::default();
             // High contrast on a dark scheme keeps the dark palette, whose roles are light.
@@ -561,6 +590,7 @@ mod imp {
             }
         }
 
+        /// Paints the systems that intersect the viewport from cached nodes, then the selection.
         fn paint(&self, snapshot: &gtk::Snapshot) {
             let obj = self.obj();
             let Some(layout) = self.state.borrow().layout.clone() else {
@@ -620,6 +650,7 @@ mod imp {
             *self.painted.borrow_mut() = painted;
         }
 
+        /// The render node of one system: its layout items, then its marks.
         fn build_node(&self, system: usize, style: Style, ink: &gdk::RGBA) -> gsk::RenderNode {
             self.nodes_built.set(self.nodes_built.get() + 1);
             let st = self.state.borrow();
@@ -639,6 +670,7 @@ mod imp {
                 .unwrap_or_else(|| gsk::ContainerNode::new(&[]).upcast())
         }
 
+        /// Draws one layout item; `ink` is the colour of the `Ink` role.
         fn paint_item(&self, snapshot: &gtk::Snapshot, item: &Item, style: Style, ink: &gdk::RGBA) {
             let colour = |role: Role| match role {
                 Role::Ink => *ink,
@@ -738,6 +770,7 @@ mod imp {
             snapshot.restore();
         }
 
+        /// Highlights the selected note head in the accent colour.
         fn paint_selection(&self, snapshot: &gtk::Snapshot) {
             let st = self.state.borrow();
             let Some(entry) = st.selected.and_then(|o| Self::entry_in(&st, o)) else {
@@ -762,18 +795,19 @@ mod imp {
             snapshot.append_stroke(&path, &outline, &accent);
         }
 
+        /// The note with this reading order in `st`'s layout.
         fn entry_in(st: &State, order: usize) -> Option<&NoteEntry> {
             let layout = st.layout.as_ref()?;
             let &(s, i) = st.order_index.get(order)?;
             layout.systems.get(s)?.notes.get(i)
         }
 
+        /// A copy of the note with this reading order.
         fn entry(&self, order: usize) -> Option<NoteEntry> {
             Self::entry_in(&self.state.borrow(), order).cloned()
         }
 
-        // Selection
-
+        /// See [`ScoreCanvas::select_note`](super::ScoreCanvas::select_note).
         pub fn select_id(&self, id: Option<String>) {
             {
                 let mut st = self.state.borrow_mut();
@@ -808,6 +842,7 @@ mod imp {
                 .emit_by_name::<()>("note-selected", &[&entry.note_id]);
         }
 
+        /// Clears the selection and emits `selection-cleared`; false when nothing was selected.
         fn clear_selection(&self) -> bool {
             {
                 let mut st = self.state.borrow_mut();
@@ -856,6 +891,7 @@ mod imp {
             );
         }
 
+        /// Focuses the canvas and selects the note under the click.
         fn clicked(&self, x: f64, y: f64) {
             let obj = self.obj();
             obj.grab_focus();
@@ -875,8 +911,7 @@ mod imp {
             }
         }
 
-        // Keyboard
-
+        /// Handles the navigation keys, leaving shortcuts with a command modifier to the window.
         fn key_pressed(&self, key: gdk::Key, state: gdk::ModifierType) -> glib::Propagation {
             let command = gdk::ModifierType::CONTROL_MASK
                 | gdk::ModifierType::ALT_MASK
@@ -911,6 +946,7 @@ mod imp {
             }
         }
 
+        /// Moves the selection; true when the key was handled.
         fn step(&self, movement: Move) -> bool {
             let (count, current) = {
                 let st = self.state.borrow();
@@ -985,6 +1021,7 @@ mod imp {
         }
     }
 
+    /// A keyboard move of the selection.
     #[derive(Clone, Copy)]
     enum Move {
         Previous,
@@ -1008,6 +1045,7 @@ mod imp {
         }
     }
 
+    /// A GSK path from outline commands, with every point passed through `map`.
     fn build_path(
         path: &[hindsight_notation::PathCmd],
         map: impl Fn(Point) -> (f32, f32),
@@ -1034,6 +1072,7 @@ mod imp {
         builder.to_path()
     }
 
+    /// Strokes `path`, dashed with equal dash and gap when `dash` is set.
     fn stroke(
         snapshot: &gtk::Snapshot,
         path: &gsk::Path,

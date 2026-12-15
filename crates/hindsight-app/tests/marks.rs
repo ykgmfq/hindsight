@@ -1,4 +1,4 @@
-//! `present::marks` against the table and tiers of the UI contract.
+//! `present::marks`: shapes, roles and tiers for each kind of deviation.
 
 #[path = "support/reports.rs"]
 mod reports;
@@ -8,15 +8,18 @@ use hindsight_core::{JumpKind, MatchStatus};
 use hindsight_notation::{AboveShape, BelowShape, HeadShape, JumpEnd, Mark, Role, Tier};
 use reports::{analysed, correct, extra, jump, low_confidence, missed, notation, note};
 
+/// The tier with number `n`.
 fn tier(n: u8) -> Tier {
     Tier::new(n).expect("tier")
 }
 
+/// The marks of a one-measure report holding `notes`.
 fn marks_of(notes: Vec<hindsight_core::ReportNote>) -> Vec<Mark> {
     let report = analysed(notes, vec![], vec![], vec![]);
     marks(&report, &notation(&["1"]), OccurrenceChoice::Latest)
 }
 
+/// The mark above a note.
 fn above(note_id: &str, shape: AboveShape, t: u8, role: Role) -> Mark {
     Mark::Above {
         note_id: note_id.into(),
@@ -26,6 +29,7 @@ fn above(note_id: &str, shape: AboveShape, t: u8, role: Role) -> Mark {
     }
 }
 
+/// The mark below a note.
 fn below(note_id: &str, shape: BelowShape, t: u8, role: Role) -> Mark {
     Mark::Below {
         note_id: note_id.into(),
@@ -312,9 +316,9 @@ fn a_report_that_is_not_analysed_gives_no_marks_even_with_notes() {
     assert!(marks(&report, &notation(&["1"]), OccurrenceChoice::Latest).is_empty());
 }
 
+/// A report where n1 is played in pass 1 (sharp), pass 2 attempt 1 (flat) and pass 2 attempt 2
+/// (late), and n2 once, in pass 1.
 fn repeated() -> hindsight_core::TakeReport {
-    // n1 is played in pass 1 (sharp), pass 2 attempt 1 (flat) and pass 2 attempt 2 (late).
-    // n2 is played once, in pass 1.
     analysed(
         vec![
             note("n1", "1", 1, 1, MatchStatus::Correct, Some(10.0), None),

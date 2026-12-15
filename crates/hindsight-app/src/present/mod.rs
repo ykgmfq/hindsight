@@ -1,4 +1,4 @@
-//! GTK-free presentation logic, unit-tested without a display.
+//! GTK-free presentation logic, testable without a display.
 
 pub mod compare;
 pub mod errors;

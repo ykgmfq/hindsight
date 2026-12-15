@@ -28,6 +28,7 @@ use crate::ui::score_canvas::ScoreCanvas;
 use crate::ui::take_page::{self, Content, TakePage};
 use crate::{Test, test_app};
 
+/// The tests of this module.
 pub fn tests() -> Vec<Test> {
     vec![
         Test::new(
@@ -68,9 +69,7 @@ pub fn tests() -> Vec<Test> {
     ]
 }
 
-// ---------------------------------------------------------------------------------------------
-// Helpers shared with the gate tests.
-
+/// Imports a hand-authored score fixture without sidecar detection.
 pub fn import(session: &Session, name: &str) -> ScoreId {
     let mut request = ImportScore::new(support::score(name));
     request.detect_sidecar = false;
@@ -78,6 +77,7 @@ pub fn import(session: &Session, name: &str) -> ScoreId {
     session.engine.import_score(request).expect("import").id
 }
 
+/// Adds one take made from the file at `path`.
 pub fn add_take(session: &Rc<Session>, score: &ScoreId, path: PathBuf) -> TakeId {
     session
         .add_takes(score, &[path])
@@ -86,6 +86,7 @@ pub fn add_take(session: &Rc<Session>, score: &ScoreId, path: PathBuf) -> TakeId
         .id
 }
 
+/// Whether the take's newest analysis has ended.
 fn settled(session: &Session, take: &TakeId) -> bool {
     session
         .engine
@@ -132,6 +133,7 @@ pub fn all_text(root: &impl IsA<gtk::Widget>) -> Vec<String> {
     out
 }
 
+/// Appends the texts of `widget` and everything below it to `out`.
 fn collect(widget: &gtk::Widget, out: &mut Vec<String>) {
     out.extend(widget.tooltip_text().map(String::from));
     out.extend(widget.tooltip_markup().map(String::from));
@@ -173,10 +175,12 @@ fn collect(widget: &gtk::Widget, out: &mut Vec<String>) {
     }
 }
 
+/// Whether some text contains `needle`.
 pub fn has(texts: &[String], needle: &str) -> bool {
     texts.iter().any(|t| t.contains(needle))
 }
 
+/// The first widget at or below `widget` with the given name.
 pub fn find_named(widget: &gtk::Widget, name: &str) -> Option<gtk::Widget> {
     if widget.widget_name() == name {
         return Some(widget.clone());
@@ -191,6 +195,7 @@ pub fn find_named(widget: &gtk::Widget, name: &str) -> Option<gtk::Widget> {
     None
 }
 
+/// A session with one analysed take and its page open.
 pub struct Setup {
     pub ts: TestSession,
     pub score: ScoreId,
@@ -200,6 +205,7 @@ pub struct Setup {
 }
 
 impl Setup {
+    /// The session behind the page.
     pub fn session(&self) -> &Rc<Session> {
         &self.ts.session
     }
@@ -215,6 +221,7 @@ pub fn analysed(score: &str, media: &str) -> Setup {
     analysed_with(TestSession::new(), score, support::media(media))
 }
 
+/// Like [`analysed`], over a session and a media file the caller chose.
 pub fn analysed_with(ts: TestSession, score: &str, media: PathBuf) -> Setup {
     let score = import(&ts.session, score);
     let take = add_take(&ts.session, &score, media);
@@ -233,6 +240,7 @@ pub fn analysed_with(ts: TestSession, score: &str, media: PathBuf) -> Setup {
     }
 }
 
+/// The canvas's event controller of type `T`.
 fn controller<T: IsA<gtk::EventController> + IsA<glib::Object>>(canvas: &ScoreCanvas) -> T {
     canvas
         .observe_controllers()
@@ -242,11 +250,13 @@ fn controller<T: IsA<gtk::EventController> + IsA<glib::Object>>(canvas: &ScoreCa
         .expect("controller installed")
 }
 
+/// Sends a key press without modifiers; true when the canvas handled it.
 fn press(canvas: &ScoreCanvas, key: gdk::Key) -> bool {
     let keys: gtk::EventControllerKey = controller(canvas);
     keys.emit_by_name::<bool>("key-pressed", &[&key, &0u32, &gdk::ModifierType::empty()])
 }
 
+/// The value of the summary row with this title.
 fn summary_value(page: &TakePage, title: &str) -> Option<String> {
     page.summary_sections()
         .into_iter()
@@ -255,8 +265,7 @@ fn summary_value(page: &TakePage, title: &str) -> Option<String> {
         .map(|(_, v)| v)
 }
 
-// ---------------------------------------------------------------------------------------------
-
+/// While the take is analysed the page shows its state in words and no figure.
 fn analysing_state_only() {
     let ts = TestSession::new();
     let score = import(&ts.session, "scale_g_major.musicxml");
@@ -295,6 +304,7 @@ fn analysing_state_only() {
     assert!(turns > 3, "the main loop kept running while analysing");
 }
 
+/// The Summary view shows the figures of the engine's report.
 fn summary_figures() {
     let s = analysed("scale_g_major.musicxml", "scale_g_major.m4a");
     let report = s.report();
@@ -374,6 +384,7 @@ fn summary_figures() {
     assert_eq!(s.page.view_stack().pages().n_items(), 3);
 }
 
+/// Selecting a note on the canvas fills the details panel and announces its text.
 fn details_and_announce() {
     let s = analysed("scale_g_major.musicxml", "scale_g_major.m4a");
     let report = s.report();
@@ -416,6 +427,7 @@ fn details_and_announce() {
     assert!(s.page.detail_rows().is_empty());
 }
 
+/// The Notes table and the canvas select the same note whichever the player uses.
 fn table_follows_canvas() {
     let s = analysed("scale_g_major.musicxml", "scale_g_major.m4a");
     let report = s.report();
@@ -453,6 +465,7 @@ fn repeated(report: &TakeReport) -> BTreeMap<String, usize> {
     counts
 }
 
+/// The occurrence switcher appears only for a take that plays notes more than once.
 fn occurrence_switcher() {
     let single = analysed("scale_g_major.musicxml", "scale_g_major.m4a");
     assert!(repeated(&single.report()).is_empty());
@@ -505,6 +518,7 @@ fn occurrence_switcher() {
     );
 }
 
+/// Asserts that a take without an analysed outcome shows its reason and no figure of notes.
 fn assert_outcome_page(s: &Setup, outcome: Outcome, words: &str) {
     let report = s.report();
     assert_eq!(report.outcome, outcome);
@@ -531,11 +545,13 @@ fn assert_outcome_page(s: &Setup, outcome: Outcome, words: &str) {
     assert!(summary_value(&s.page, &tr("Correct notes")).is_none());
 }
 
+/// A take that does not follow the score reports low confidence.
 fn low_confidence() {
     let s = analysed("other_piece.musicxml", "scale_g_major.m4a");
     assert_outcome_page(&s, Outcome::LowConfidence, &tr("Low confidence"));
 }
 
+/// Writes a mono 16-bit WAV file of silence.
 fn silent_wav(path: &Path, seconds: f64) {
     let rate = 44_100u32;
     let data = (f64::from(rate) * seconds) as u32 * 2;
@@ -556,6 +572,7 @@ fn silent_wav(path: &Path, seconds: f64) {
     fs::write(path, bytes).unwrap();
 }
 
+/// A silent take is not analysable.
 fn not_analysable() {
     let dir = TempDir::new("silence");
     let wav = dir.path().join("short.wav");
@@ -564,6 +581,7 @@ fn not_analysable() {
     assert_outcome_page(&s, Outcome::NotAnalysable, &tr("Not analysable"));
 }
 
+/// The versions line as the page words it.
 fn version_line(report: &TakeReport, versions: &Versions) -> String {
     tr("Analysis {analysis_version} · Reference {name} {version} · Decoder {decoder}")
         .replace("{analysis_version}", &versions.analysis_version)
@@ -572,6 +590,7 @@ fn version_line(report: &TakeReport, versions: &Versions) -> String {
         .replace("{decoder}", &versions.decoder)
 }
 
+/// Analysing again keeps the earlier report and compares the two.
 fn analyse_again_compares() {
     let s = analysed("scale_g_major.musicxml", "scale_g_major.m4a");
     let session = s.session().clone();
@@ -634,6 +653,7 @@ fn analyse_again_compares() {
     assert!(!s.page.earlier_banner().is_revealed());
 }
 
+/// The comparison line reads the same and changed results.
 fn comparison_words() {
     let versions = Versions {
         analysis_version: "1".into(),
@@ -670,6 +690,7 @@ fn comparison_words() {
     );
 }
 
+/// The engine's stored copy of a take's recording below `dir`.
 fn find_stored(dir: &Path, take: &TakeId) -> Option<PathBuf> {
     for entry in fs::read_dir(dir).ok()? {
         let path = entry.ok()?.path();
@@ -687,6 +708,7 @@ fn find_stored(dir: &Path, take: &TakeId) -> Option<PathBuf> {
     None
 }
 
+/// A failed re-analysis shows its reason and keeps the earlier report in view.
 fn stored_copy_changed() {
     let ts = TestSession::with_config(EngineConfig::default());
     let s = analysed_with(
@@ -738,6 +760,7 @@ fn stored_copy_changed() {
     assert!(s.page.analyse_again_button().is_sensitive());
 }
 
+/// Ctrl+R is bound to the Analyse Again action of the page.
 fn ctrl_r() {
     let s = analysed("scale_g_major.musicxml", "scale_g_major.m4a");
     let shortcuts: Vec<String> = s

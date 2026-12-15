@@ -6,6 +6,7 @@ use hindsight_core::{ReportNote, TakeReport, Versions};
 
 use crate::session::ReportRecord;
 
+/// The software versions of two reports and whether their results differ.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReportComparison {
     pub previous_versions: Versions,
@@ -13,6 +14,7 @@ pub struct ReportComparison {
     pub outcome: ComparisonOutcome,
 }
 
+/// Whether two reports have the same result, and if not, how far they differ.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ComparisonOutcome {
     Same,
@@ -24,6 +26,8 @@ pub enum ComparisonOutcome {
     },
 }
 
+/// Compares two reports of one take.
+///
 /// `Same` needs equal digests; a missing digest says nothing, so it falls through to the figures.
 pub fn compare(
     previous: &ReportRecord,
@@ -61,6 +65,7 @@ pub fn compare(
     }
 }
 
+/// Identifies one played occurrence of a note across reports.
 fn key(n: &ReportNote) -> (&str, usize, usize) {
     (&n.note_id, n.pass, n.attempt)
 }

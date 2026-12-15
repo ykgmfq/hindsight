@@ -1,8 +1,7 @@
-//! Quickstart scenarios that the other UI tests cover only in part: the player's files stay
-//! untouched through every file-adding scenario (FR-014: sha256, mtime, size, no new files),
-//! the written repeat structure is drawn, the app answers at once while an analysis runs
-//! (SC-004), the Quit? dialog names a running analysis, and a file that changes while it is
-//! copied is refused.
+//! Behaviour that the other UI tests cover only in part: the player's files stay untouched
+//! through every file-adding flow (sha256, mtime, size, no new files), the written repeat
+//! structure is drawn, the app answers at once while an analysis runs, the Quit? dialog names a
+//! running analysis, and a file that changes while it is copied is refused.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -25,6 +24,7 @@ use crate::{Test, test_app};
 /// Analyses run on a worker thread, so waits for them are long.
 const ANALYSIS: Duration = Duration::from_secs(180);
 
+/// The tests of this module.
 pub fn tests() -> Vec<Test> {
     vec![
         Test::new(
@@ -66,12 +66,14 @@ pub fn tests() -> Vec<Test> {
     ]
 }
 
+/// A copy of a fixture the app may read, in a directory of the test's own.
 fn copy_into(dir: &TempDir, from: &Path, name: &str) -> PathBuf {
     let to = dir.path().join(name);
     fs::copy(from, &to).unwrap();
     to
 }
 
+/// Dismisses the error dialog that is shown and returns its sentence.
 fn error_sentence(fx: &Fixture) -> String {
     let dialog = wait_for_dialog(&fx.window);
     let body = dialog.body().to_string();
@@ -80,6 +82,7 @@ fn error_sentence(fx: &Fixture) -> String {
     body
 }
 
+/// Opening scores of every kind leaves the files and their directory untouched.
 fn scores_untouched() {
     let fx = Fixture::new();
     let dir = TempDir::new("walk-scores");
@@ -199,10 +202,12 @@ fn explicit_sidecar() {
     watch.assert_unchanged("scenario 7, valid sidecar");
 }
 
+/// The take rows of the score page.
 fn rows(fx: &Fixture) -> Vec<TakeRow> {
     fx.window.score_page().take_rows()
 }
 
+/// Selects the score in the list and waits until the score page shows it.
 fn select(fx: &Fixture, score: &ScoreId) {
     fx.window.score_list().select(score);
     assert!(support::wait_for(|| {
@@ -210,6 +215,7 @@ fn select(fx: &Fixture, score: &ScoreId) {
     }));
 }
 
+/// Whether the row says how its take ended.
 fn row_done(row: &TakeRow) -> bool {
     let text = row.text();
     [
@@ -237,6 +243,7 @@ fn wait_settled(fx: &Fixture, n: usize) {
     assert!(done, "the takes did not settle: {text:?}");
 }
 
+/// Adding recordings of every kind leaves the files and their directory untouched.
 fn recordings_untouched() {
     let fx = Fixture::new();
     let scores = TempDir::new("walk-takes-scores");
@@ -323,6 +330,7 @@ fn recordings_untouched() {
     score_watch.assert_unchanged("the scores while takes were added");
 }
 
+/// Writes a mono 16-bit WAV file of silence that lasts `seconds`.
 fn write_silent_wav(path: &Path, seconds: f64) {
     let rate = 44_100u32;
     let data_len = (f64::from(rate) * seconds) as u32 * 2;
@@ -343,6 +351,7 @@ fn write_silent_wav(path: &Path, seconds: f64) {
     fs::write(path, bytes).unwrap();
 }
 
+/// Repeat dots and ending numbers are drawn for a score with repeats and not for a plain one.
 fn repeats_drawn() {
     let fx = Fixture::new();
     let plain = fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
@@ -402,6 +411,7 @@ fn repeats_drawn() {
     );
 }
 
+/// A restart is drawn on the notation and listed in the summary, and the rest is aligned.
 fn restart_jump() {
     let s = crate::report::analysed("scale_g_major.musicxml", "scale_g_major_restart.webm");
     let report = s.report();
@@ -445,15 +455,17 @@ fn restart_jump() {
     assert!(aligned > 0, "the rest of the take is aligned");
 }
 
-/// The slowest answer the player may wait for (SC-004).
+/// The slowest answer the player may wait for.
 const BUDGET: Duration = Duration::from_millis(100);
 
+/// How long `done` takes to hold, failing with `what` after five seconds.
 fn timed(what: &str, done: impl FnMut() -> bool) -> Duration {
     let start = Instant::now();
     assert!(support::run_until(Duration::from_secs(5), done), "{what}");
     start.elapsed()
 }
 
+/// Switching scores, scrolling and opening a take answer within the budget during an analysis.
 fn responsive_while_analysing() {
     let fx = Fixture::new();
     let good = fx
@@ -568,6 +580,7 @@ fn window_outlives_its_handle() {
     assert!(!gtk_window.is_visible());
 }
 
+/// The Quit? dialog names a running analysis, and Cancel keeps it.
 fn quit_with_running_analysis() {
     let fx = Fixture::new();
     let score = fx
@@ -608,6 +621,7 @@ fn quit_with_running_analysis() {
     );
 }
 
+/// A file that changes while it is copied is refused, and the same file works once it is stable.
 fn source_changes_while_copied() {
     let fx = Fixture::new();
     let score = fx

@@ -2,8 +2,7 @@
 # Regenerates po/hindsight-app.pot from the Rust sources named in po/POTFILES.in.
 # POTFILES.in holds patterns of the form dir/**/name, because xgettext itself reads only literal file names.
 # Keywords match src/i18n.rs: tr(msgid), ntr(singular, plural, n), ptr(context, msgid).
-# xgettext --language=Rust exists from GNU gettext 0.24.
-# Older versions (the devcontainer has 0.23.1) lack it, and --language=C reads the same call syntax, so it stands in.
+# Older GNU gettext versions lack --language=Rust, and --language=C reads the same call syntax, so it stands in.
 # xtr is the last resort.
 set -eu
 

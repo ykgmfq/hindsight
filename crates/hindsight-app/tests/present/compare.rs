@@ -1,3 +1,5 @@
+//! `present::compare`: what changed between two reports of a take.
+
 use hindsight_app::present::compare::{ComparisonOutcome, compare};
 use hindsight_app::session::ReportRecord;
 use hindsight_core::{MatchStatus, ReferenceVersion, TakeReport, Versions};
@@ -7,6 +9,7 @@ mod reports;
 
 use reports::{analysed, correct, note};
 
+/// Versions with the given analysis version and decoder.
 fn versions(analysis: &str, decoder: &str) -> Versions {
     Versions {
         analysis_version: analysis.into(),
@@ -18,6 +21,7 @@ fn versions(analysis: &str, decoder: &str) -> Versions {
     }
 }
 
+/// A history record whose ids derive from `report`.
 fn record(report: u8, versions: Versions, digest: Option<&str>) -> ReportRecord {
     ReportRecord {
         report_id: format!("rep_{report:032x}").parse().expect("id"),
@@ -27,12 +31,14 @@ fn record(report: u8, versions: Versions, digest: Option<&str>) -> ReportRecord 
     }
 }
 
+/// An analysed report with a tuning offset and `notes`.
 fn report(tuning: Option<f64>, notes: Vec<hindsight_core::ReportNote>) -> TakeReport {
     let mut r = analysed(notes, vec![], vec![], vec![]);
     r.tuning_offset_cents = tuning;
     r
 }
 
+/// The figures of a `Changed` comparison; panics on `Same`.
 fn changed(
     previous: (&ReportRecord, &TakeReport),
     latest: (&ReportRecord, &TakeReport),

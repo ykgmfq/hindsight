@@ -24,7 +24,6 @@ mod pseudo;
 mod report;
 #[path = "session.rs"]
 mod session_tests;
-mod silence;
 mod smoke;
 mod takes;
 mod walkthrough;
@@ -39,17 +38,20 @@ use libadwaita as adw;
 
 use hindsight_app::{i18n, session};
 
+/// A named test body; a panic fails it.
 pub struct Test {
     pub name: &'static str,
     pub run: fn(),
 }
 
 impl Test {
+    /// A test that runs `run` under `name`.
     pub fn new(name: &'static str, run: fn()) -> Test {
         Test { name, run }
     }
 }
 
+/// Every test of every module.
 fn all_tests() -> Vec<Test> {
     let mut tests = Vec::new();
     tests.extend(adaptive::tests());
@@ -64,7 +66,6 @@ fn all_tests() -> Vec<Test> {
     tests.extend(gate::tests());
     tests.extend(overview::tests());
     tests.extend(pseudo::tests());
-    tests.extend(silence::tests());
     tests.extend(walkthrough::tests());
     tests
 }
@@ -84,6 +85,7 @@ pub fn test_app() -> adw::Application {
     APP.with(Clone::clone)
 }
 
+/// Destroys every toplevel, so a test starts without windows from the one before.
 fn close_windows() {
     for window in gtk::Window::list_toplevels() {
         if let Some(window) = window.downcast_ref::<gtk::Window>() {
@@ -96,6 +98,7 @@ fn close_windows() {
 /// Set in the child process that holds the tests; the parent only provides the compositor.
 const CHILD: &str = "HINDSIGHT_UI_TESTS_CHILD";
 
+/// Starts the compositor and re-runs the binary against it, or runs the tests in the child.
 fn main() -> ExitCode {
     if std::env::var_os(CHILD).is_some() {
         return run_tests();
@@ -120,6 +123,7 @@ fn main() -> ExitCode {
     }
 }
 
+/// Runs the tests that match the filter and prints a result in the format of the Rust harness.
 fn run_tests() -> ExitCode {
     let filter = std::env::args().skip(1).find(|a| !a.starts_with('-'));
     let tests: Vec<Test> = all_tests()

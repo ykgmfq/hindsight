@@ -20,6 +20,7 @@ use crate::Test;
 use crate::support::{self, TestSession};
 use crate::ui::score_canvas::ScoreCanvas;
 
+/// The tests of this module.
 pub fn tests() -> Vec<Test> {
     vec![
         Test::new(
@@ -60,6 +61,7 @@ struct TextScale {
 }
 
 impl TextScale {
+    /// Sets the text scale and returns the guard that restores the old one.
     fn set(scale: f32) -> TextScale {
         let settings = gtk::Settings::default().expect("default settings");
         let before = settings.gtk_xft_dpi();
@@ -68,6 +70,7 @@ impl TextScale {
         guard
     }
 
+    /// Sets the text scale again while the guard lives.
     fn change(&self, scale: f32) {
         self.settings
             .set_gtk_xft_dpi((scale * 96.0 * 1024.0).round() as i32);
@@ -90,6 +93,7 @@ impl Drop for SchemeGuard {
     }
 }
 
+/// The notation of a score fixture imported into the session.
 fn notation(session: &TestSession, file: &str) -> Notation {
     let mut request = ImportScore::new(support::score(file));
     request.provenance = Some(DeclaredProvenance::HandAuthored);
@@ -105,6 +109,7 @@ fn notation(session: &TestSession, file: &str) -> Notation {
         .expect("notation of the score")
 }
 
+/// A canvas in a scrolled window of a fixed size.
 struct Fixture {
     _window: gtk::Window,
     scrolled: gtk::ScrolledWindow,
@@ -112,6 +117,7 @@ struct Fixture {
     _session: TestSession,
 }
 
+/// Shows a score fixture on a canvas of the given size and waits for its first layout.
 fn open(file: &str, width: i32, height: i32, reserve: bool) -> Fixture {
     let session = TestSession::new();
     let canvas = ScoreCanvas::new();
@@ -147,11 +153,13 @@ fn open(file: &str, width: i32, height: i32, reserve: bool) -> Fixture {
 }
 
 impl Fixture {
+    /// Changes the size of the frame the canvas sits in.
     fn resize(&self, width: i32, height: i32) {
         self.scrolled.set_size_request(width, height);
     }
 }
 
+/// Queues a redraw and waits until the canvas has painted.
 fn paint(canvas: &ScoreCanvas) {
     let before = canvas.snapshot_count();
     canvas.queue_draw();
@@ -161,6 +169,7 @@ fn paint(canvas: &ScoreCanvas) {
     );
 }
 
+/// The canvas's event controller of type `T`.
 fn controller<T: IsA<gtk::EventController> + IsA<glib::Object>>(canvas: &ScoreCanvas) -> T {
     canvas
         .observe_controllers()
@@ -170,20 +179,24 @@ fn controller<T: IsA<gtk::EventController> + IsA<glib::Object>>(canvas: &ScoreCa
         .expect("controller installed")
 }
 
+/// Sends a key press with modifiers to the canvas; true when the canvas handled it.
 fn press_with(canvas: &ScoreCanvas, key: gdk::Key, state: gdk::ModifierType) -> bool {
     let keys: gtk::EventControllerKey = controller(canvas);
     keys.emit_by_name::<bool>("key-pressed", &[&key, &0u32, &state])
 }
 
+/// Sends a key press without modifiers.
 fn press(canvas: &ScoreCanvas, key: gdk::Key) -> bool {
     press_with(canvas, key, gdk::ModifierType::empty())
 }
 
+/// Sends a primary-button click at a point of the canvas.
 fn click(canvas: &ScoreCanvas, x: f64, y: f64) {
     let gesture: gtk::GestureClick = controller(canvas);
     gesture.emit_by_name::<()>("pressed", &[&1i32, &x, &y]);
 }
 
+/// Appends every fill, stroke and text colour in a render node to `out`.
 fn colours(node: &gsk::RenderNode, out: &mut Vec<gdk::RGBA>) {
     if let Some(n) = node.downcast_ref::<gsk::ContainerNode>() {
         for i in 0..n.n_children() {
@@ -202,6 +215,7 @@ fn colours(node: &gsk::RenderNode, out: &mut Vec<gdk::RGBA>) {
     }
 }
 
+/// The colours in the render nodes of the systems the last snapshot painted.
 fn painted_colours(canvas: &ScoreCanvas) -> Vec<gdk::RGBA> {
     let mut out = Vec::new();
     for system in canvas.painted_systems() {
@@ -212,10 +226,12 @@ fn painted_colours(canvas: &ScoreCanvas) -> Vec<gdk::RGBA> {
     out
 }
 
+/// The GDK form of a palette colour.
 fn rgba(c: palette::Rgba) -> gdk::RGBA {
     gdk::RGBA::new(c.r, c.g, c.b, c.a)
 }
 
+/// The staff size is fixed, and only the system text scale changes it.
 fn staff_size_and_text_scale() {
     let scale = TextScale::set(1.0);
     let f = open("scale_g_major.musicxml", 700, 400, false);
@@ -236,6 +252,7 @@ fn staff_size_and_text_scale() {
     assert_eq!(f.canvas.text_scale(), 1.5);
 }
 
+/// A wider canvas lays out again with the same staff size.
 fn relayout_on_width() {
     let _scale = TextScale::set(1.0);
     let f = open("scale_g_major.musicxml", 500, 400, false);
@@ -256,6 +273,7 @@ fn relayout_on_width() {
     );
 }
 
+/// The canvas has no zoom property and ignores the zoom shortcuts.
 fn no_zoom() {
     let _scale = TextScale::set(1.0);
     let f = open("scale_g_major.musicxml", 700, 400, false);
@@ -279,6 +297,7 @@ fn no_zoom() {
     assert!(f.canvas.layout().unwrap().staff_space > 0.0);
 }
 
+/// Horizontal scrolling appears only when a measure is wider than the window.
 fn horizontal_scroll() {
     let scale = TextScale::set(1.0);
     let f = open("suite_prelude.musicxml", 900, 500, false);
@@ -304,6 +323,7 @@ fn horizontal_scroll() {
     assert!(h.upper() > h.page_size());
 }
 
+/// Only the systems in view are painted, and their nodes stay cached.
 fn culling() {
     let _scale = TextScale::set(1.0);
     let f = open("suite_prelude.musicxml", 420, 220, false);
@@ -342,6 +362,7 @@ fn culling() {
     );
 }
 
+/// Each style notification repaints with rebuilt render nodes.
 fn style_notifications() {
     let _scale = TextScale::set(1.0);
     let f = open("scale_g_major.musicxml", 700, 400, false);
@@ -372,6 +393,7 @@ fn head_centre(canvas: &ScoreCanvas, order: usize) -> (f64, f64) {
     )
 }
 
+/// Collects the ids of the notes the player selects.
 fn record_selection(canvas: &ScoreCanvas) -> Rc<RefCell<Vec<String>>> {
     let seen = Rc::new(RefCell::new(Vec::new()));
     let sink = seen.clone();
@@ -379,6 +401,7 @@ fn record_selection(canvas: &ScoreCanvas) -> Rc<RefCell<Vec<String>>> {
     seen
 }
 
+/// A click selects the note under it, and a click on empty space keeps the selection.
 fn click_selects() {
     let _scale = TextScale::set(1.0);
     let f = open("scale_g_major.musicxml", 700, 400, false);
@@ -418,6 +441,7 @@ fn click_selects() {
     paint(&f.canvas);
 }
 
+/// The arrow keys move the selection by note and by system.
 fn arrow_keys() {
     let _scale = TextScale::set(1.0);
     let f = open("suite_prelude.musicxml", 420, 400, false);
@@ -469,6 +493,7 @@ fn arrow_keys() {
     assert!(layout.note(&id).is_some());
 }
 
+/// Home and End jump to the first and last note, and the page keys move by about a screen.
 fn home_end_pages() {
     let _scale = TextScale::set(1.0);
     let f = open("suite_prelude.musicxml", 420, 220, false);
@@ -507,6 +532,7 @@ fn home_end_pages() {
     assert_eq!(system_of(&f.canvas), 0);
 }
 
+/// Enter asks for the note details and Escape clears the selection, each only with a selection.
 fn enter_and_escape() {
     let _scale = TextScale::set(1.0);
     let f = open("scale_g_major.musicxml", 700, 400, false);
@@ -542,6 +568,7 @@ fn enter_and_escape() {
     assert_eq!(f.canvas.selected_note_id(), None);
 }
 
+/// A selection by note id outlives a new layout.
 fn selection_survives_relayout() {
     let _scale = TextScale::set(1.0);
     let f = open("scale_g_major.musicxml", 700, 400, false);
@@ -564,6 +591,7 @@ fn selection_survives_relayout() {
     assert_eq!(f.canvas.selected_order(), None);
 }
 
+/// An above, a below and a head mark on the first three notes.
 fn sample_marks(canvas: &ScoreCanvas) -> Vec<Mark> {
     let layout = canvas.layout().unwrap();
     let ids: Vec<String> = layout.notes().take(3).map(|n| n.note_id.clone()).collect();
@@ -588,10 +616,12 @@ fn sample_marks(canvas: &ScoreCanvas) -> Vec<Mark> {
     ]
 }
 
+/// Whether `c` is among `colours`.
 fn has(colours: &[gdk::RGBA], c: gdk::RGBA) -> bool {
     colours.contains(&c)
 }
 
+/// Marks are painted in their palette colours, follow a new layout and go away when cleared.
 fn marks_layer() {
     let _scale = TextScale::set(1.0);
     let f = open("scale_g_major.musicxml", 700, 400, true);
@@ -671,6 +701,7 @@ fn force(style: Style) {
     support::settle();
 }
 
+/// The canvas repaints in the palette of the light, dark and high-contrast styles.
 fn follows_style() {
     let _scale = TextScale::set(1.0);
     let _restore = SchemeGuard;

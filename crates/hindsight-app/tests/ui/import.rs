@@ -17,6 +17,7 @@ use crate::ui::score_page::views;
 use crate::ui::window::{Window, actions};
 use crate::{Test, test_app};
 
+/// The tests of this module.
 pub fn tests() -> Vec<Test> {
     vec![
         Test::new(
@@ -71,6 +72,7 @@ pub struct Fixture {
 }
 
 impl Fixture {
+    /// Opens a mapped window over a fresh session.
     pub fn new() -> Fixture {
         let session = TestSession::new();
         let window = Window::new(&test_app(), session.session.clone());
@@ -95,6 +97,7 @@ impl Fixture {
         scores.last().cloned().unwrap()
     }
 
+    /// The scores the session holds.
     pub fn scores(&self) -> Vec<ScoreSummary> {
         self.session.session.scores().unwrap().to_vec()
     }
@@ -124,6 +127,7 @@ pub fn descendants(root: &gtk::Widget) -> Vec<gtk::Widget> {
     out
 }
 
+/// The text of every label below `root`.
 pub fn labels(root: &impl IsA<gtk::Widget>) -> Vec<String> {
     descendants(root.upcast_ref())
         .iter()
@@ -150,6 +154,7 @@ pub fn wait_for_dialog(window: &Window) -> adw::AlertDialog {
         .unwrap()
 }
 
+/// Waits until the window shows no dialog.
 pub fn wait_for_no_dialog(window: &Window) {
     assert!(
         support::wait_for(|| window.window().visible_dialog().is_none()),
@@ -169,6 +174,7 @@ pub fn click(dialog: &adw::AlertDialog, label: &str) {
     button.emit_clicked();
 }
 
+/// Every check button below `root`.
 pub fn check_buttons(root: &impl IsA<gtk::Widget>) -> Vec<gtk::CheckButton> {
     descendants(root.upcast_ref())
         .into_iter()
@@ -183,6 +189,7 @@ fn copy_into(dir: &TempDir, from: &Path, name: &str) -> PathBuf {
     to
 }
 
+/// Selects the score in the list and waits until the score page shows it.
 fn select(fx: &Fixture, id: &ScoreId) {
     fx.window.score_list().select(id);
     assert!(support::wait_for(|| {
@@ -190,6 +197,7 @@ fn select(fx: &Fixture, id: &ScoreId) {
     }));
 }
 
+/// The Score Origin dialog opens with its defaults, and importing then adds the score.
 fn origin_defaults_then_import() {
     let fx = Fixture::new();
     fx.window
@@ -240,6 +248,7 @@ fn origin_defaults_then_import() {
     assert!(words.contains(&tr("Unreviewed")) && words.contains(&tr("Written by hand")));
 }
 
+/// Cancelling the Score Origin dialog adds nothing.
 fn origin_cancel() {
     let fx = Fixture::new();
     fx.window
@@ -253,6 +262,7 @@ fn origin_cancel() {
     assert!(fx.window.shows_empty_state());
 }
 
+/// A score with a sidecar declares its origin, so the dialog is skipped.
 fn sidecar_skips_dialog() {
     let fx = Fixture::new();
     fx.window.open_score_path(support::score("omr_piece.mxl"));
@@ -284,6 +294,7 @@ fn sidecar_skips_dialog() {
     assert_eq!(page.header_badge().label(), tr("Unreviewed"));
 }
 
+/// An inconsistent score lists its issues and refuses takes until another score is selected.
 fn inconsistent_score() {
     let fx = Fixture::new();
     let score = fx.open_with_defaults(&support::score("bad_measure.musicxml"));
@@ -322,6 +333,7 @@ fn inconsistent_score() {
     assert!(page.issue_rows().is_empty());
 }
 
+/// The playing order differs from the written structure for a score with repeats.
 fn playing_order() {
     let fx = Fixture::new();
     let plain = fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
@@ -354,6 +366,7 @@ fn playing_order() {
     );
 }
 
+/// A duplicate import toasts and adds nothing, and a score with a clashing name gets a banner.
 fn duplicate_and_clash() {
     let fx = Fixture::new();
     let first = fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
@@ -380,6 +393,7 @@ fn duplicate_and_clash() {
     );
 }
 
+/// Changing the review status updates every place that shows it, but not earlier reports.
 fn review_status() {
     let fx = Fixture::new();
     let score = fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
@@ -441,6 +455,7 @@ fn review_status() {
     );
 }
 
+/// Invalid score files give an error sentence and add nothing.
 fn invalid_files() {
     let fx = Fixture::new();
     let dir = TempDir::new("invalid");
@@ -483,6 +498,7 @@ fn wait_for_error(fx: &Fixture) -> String {
     body
 }
 
+/// The part dialog lists the parts the engine found, and the chosen one is imported.
 fn choose_part() {
     let fx = Fixture::new();
     let session = &fx.session.session;
@@ -555,6 +571,7 @@ fn score_files_untouched() {
     watch.assert_unchanged("opening the scores");
 }
 
+/// The view actions switch the score page, and the shortcuts action opens its window.
 fn view_actions() {
     let fx = Fixture::new();
     fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
@@ -579,6 +596,7 @@ fn view_actions() {
     assert!(has_shortcuts, "Ctrl+? opens the Keyboard Shortcuts window");
 }
 
+/// The view switcher sits in the header when wide and in the bottom bar when narrow.
 fn switcher_placement() {
     let fx = Fixture::new();
     fx.open_with_defaults(&support::score("scale_g_major.musicxml"));

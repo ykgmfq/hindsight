@@ -1,3 +1,4 @@
+/* Test-only manifest; never published, no desktop entry, icon or metainfo. FFmpeg: the SDK provides the headers and the runtime mounts the codecs-extra libraries, so no FFmpeg module is needed; the build links against the codecs-extra libraries. */
 {
     "id": "io.github.ykgmfq.Hindsight.Devel",
     "runtime": "org.gnome.Platform",
@@ -12,13 +13,17 @@
         "--socket=wayland",
         "--socket=fallback-x11",
         "--share=ipc",
-        "--device=dri"
+        "--device=dri",
+        /* The app registers as io.github.ykgmfq.Hindsight, but the bus proxy only lets io.github.ykgmfq.Hindsight.Devel own names: without this, startup fails with "Failed to register: ServiceUnknown". Portals still see the Devel id. */
+        "--own-name=io.github.ykgmfq.Hindsight"
     ],
     "build-options": {
         "append-path": "/usr/lib/sdk/rust-stable/bin",
         "env": {
             "CARGO_HOME": "/run/build/hindsight-app/cargo",
-            "LIBCLANG_PATH": "/usr/lib/sdk/llvm21/lib"
+            "LIBCLANG_PATH": "/usr/lib/sdk/llvm21/lib",
+            /* bindgen cannot find limits.h without clang's resource headers. */
+            "BINDGEN_EXTRA_CLANG_ARGS": "-I/usr/lib/sdk/llvm21/lib/clang/21/include"
         }
     },
     "modules": [

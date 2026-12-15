@@ -1,6 +1,9 @@
+//! `present::gate` over every combination of setting, take state and rating.
+
 use hindsight_app::present::gate::{Visibility, gate};
 use hindsight_core::{Rating, ScoreId, SelfRating, Settings, Take, TakeId, TakeState, Timestamp};
 
+/// A take in `state`, rated or not.
 fn take(state: TakeState, rated: bool) -> Take {
     Take {
         id: "tak_00000000000000000000000000000001"
@@ -25,6 +28,7 @@ fn take(state: TakeState, rated: bool) -> Take {
     }
 }
 
+/// Settings with ear training on or off.
 fn settings(ear_training_enabled: bool) -> Settings {
     Settings {
         ear_training_enabled,

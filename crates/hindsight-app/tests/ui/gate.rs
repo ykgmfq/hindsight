@@ -22,6 +22,7 @@ use crate::ui::preferences;
 use crate::ui::score_page::TakeRow;
 use crate::ui::take_page::{self, Content, TakePage};
 
+/// The tests of this module.
 pub fn tests() -> Vec<Test> {
     vec![
         Test::new(
@@ -50,6 +51,7 @@ pub fn tests() -> Vec<Test> {
 /// Analyses run on a worker thread, so waits for them are long.
 const ANALYSIS: Duration = Duration::from_secs(180);
 
+/// Switches ear training on or off in the engine.
 fn ear_training(ts: &TestSession, on: bool) {
     ts.session
         .engine
@@ -102,10 +104,12 @@ fn values(report: &TakeReport) -> Vec<String> {
     out
 }
 
+/// Every word and value of the report that a held-back page must not show.
 fn figures(report: &TakeReport) -> Vec<String> {
     [report_words(report), values(report)].concat()
 }
 
+/// Asserts that nothing derived from the report is on the page, in any view.
 fn assert_nothing_shown(page: &TakePage, figures: &[String]) {
     let shown = all_text(page.page());
     for figure in figures {
@@ -124,12 +128,14 @@ fn assert_nothing_shown(page: &TakePage, figures: &[String]) {
     assert!(!page.earlier_banner().is_revealed());
 }
 
+/// The rating button of the prompt with this widget name.
 fn rate_button(page: &TakePage, name: &str) -> gtk::Button {
     find_named(page.page().upcast_ref(), name)
         .and_downcast::<gtk::Button>()
         .unwrap_or_else(|| panic!("button {name}"))
 }
 
+/// An unrated take under ear training shows the prompt and nothing from the playing.
 fn unrated_shows_only_the_prompt() {
     let figures = figures(&reference());
     let ts = TestSession::new();
@@ -206,6 +212,7 @@ fn unrated_shows_only_the_prompt() {
     }
 }
 
+/// Each rating returns the report and locks the rating.
 fn rating_returns_the_report() {
     let ts = TestSession::new();
     ear_training(&ts, true);
@@ -275,6 +282,7 @@ fn rating_returns_the_report() {
     }
 }
 
+/// Switching ear training changes only the reports the app has not yet returned.
 fn toggling_the_setting() {
     let ts = TestSession::new();
     let session = ts.session.clone();
@@ -322,10 +330,12 @@ fn toggling_the_setting() {
     assert_nothing_shown(&page_c, &figures);
 }
 
+/// The take row at `index` of the score page.
 fn row_of(fx: &Fixture, index: usize) -> Option<TakeRow> {
     fx.window.score_page().take_rows().get(index).cloned()
 }
 
+/// Waits until the row says `words`, and returns it.
 fn wait_row_text(fx: &Fixture, index: usize, words: &str) -> TakeRow {
     let found = support::run_until(ANALYSIS, || {
         row_of(fx, index).is_some_and(|r| r.text() == words)
@@ -341,12 +351,14 @@ fn wait_row_text(fx: &Fixture, index: usize, words: &str) -> TakeRow {
     row_of(fx, index).unwrap()
 }
 
+/// Imports the scale fixture through the window and selects it.
 fn scale_in_window(fx: &Fixture) -> hindsight_core::ScoreId {
     let score = fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
     fx.window.score_list().select(&score.id);
     score.id
 }
 
+/// The take row and the Overview hold back an unrated take until it is rated.
 fn row_and_overview() {
     let report = reference();
     // The overview names its reference whatever the takes, so that line is not a figure.
@@ -418,6 +430,7 @@ fn row_and_overview() {
     );
 }
 
+/// The id of the score's first take.
 fn row_take(fx: &Fixture) -> hindsight_core::TakeId {
     let score = fx.window.score_page().score().unwrap();
     fx.session
@@ -429,6 +442,7 @@ fn row_take(fx: &Fixture) -> hindsight_core::TakeId {
         .id
 }
 
+/// The preferences switch reaches the open take page, its row and the Overview.
 fn preferences_reach_pages() {
     let fx = Fixture::new();
     let session = fx.session.session.clone();

@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use hindsight_core::{DeclaredProvenance, ErrorKind, ImportScore, ReviewStatus};
 
+/// Where a chosen score file is on its way through the import dialogs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImportState {
     Chosen,
@@ -28,6 +29,7 @@ pub enum ImportOutcome {
 }
 
 impl ImportOutcome {
+    /// The outcome an engine error stands for.
     pub fn from_error_kind(kind: ErrorKind) -> ImportOutcome {
         match kind {
             ErrorKind::AmbiguousPart => ImportOutcome::NeedsPart,
@@ -37,6 +39,8 @@ impl ImportOutcome {
     }
 }
 
+/// One chosen score file and the answers collected for it.
+///
 /// Transition methods return whether they applied; a call in the wrong state changes nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PendingImport {
@@ -49,6 +53,7 @@ pub struct PendingImport {
 }
 
 impl PendingImport {
+    /// A freshly chosen file, defaulting to a hand-authored, unreviewed score.
     pub fn new(path: impl Into<PathBuf>, has_sidecar: bool) -> PendingImport {
         PendingImport {
             path: path.into(),
@@ -60,6 +65,7 @@ impl PendingImport {
         }
     }
 
+    /// The current step.
     pub fn state(&self) -> ImportState {
         self.state
     }
@@ -81,6 +87,7 @@ impl PendingImport {
         self.state
     }
 
+    /// Records the declared origin and moves from the origin dialog to importing.
     pub fn confirm_origin(
         &mut self,
         provenance: DeclaredProvenance,
@@ -95,6 +102,7 @@ impl PendingImport {
         true
     }
 
+    /// Leaves `Importing` for the state `outcome` stands for.
     pub fn finish(&mut self, outcome: ImportOutcome) -> bool {
         if self.state != ImportState::Importing {
             return false;
@@ -108,6 +116,7 @@ impl PendingImport {
         true
     }
 
+    /// Records the chosen part and moves from the Choose Part dialog back to importing.
     pub fn choose_part(&mut self, part_id: impl Into<String>) -> bool {
         if self.state != ImportState::NeedsPart {
             return false;

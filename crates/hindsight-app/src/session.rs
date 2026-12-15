@@ -65,6 +65,7 @@ pub enum ImportReply {
 }
 
 impl ImportReply {
+    /// The outcome that moves the [`PendingImport`] out of `Importing`.
     pub fn outcome(&self) -> ImportOutcome {
         match self {
             ImportReply::Imported(_) | ImportReply::NameClash(_) => ImportOutcome::Imported,
@@ -75,6 +76,7 @@ impl ImportReply {
     }
 }
 
+/// A change callback of [`Session::connect_changed`].
 type Callback = Rc<dyn Fn()>;
 
 /// Identifies a callback of [`Session::connect_changed`].
@@ -108,6 +110,7 @@ pub fn takes_refusal(summary: &ScoreSummary) -> Option<String> {
     Some(error_sentence(&err, &ctx))
 }
 
+/// The name shown to the player for a file, or the whole path when it has none.
 fn file_name(path: &Path) -> String {
     path.file_name().map_or_else(
         || path.display().to_string(),
@@ -115,6 +118,7 @@ fn file_name(path: &Path) -> String {
     )
 }
 
+/// Whether the analysis is still waiting for or doing its work.
 fn is_active(analysis: &Analysis) -> bool {
     matches!(
         analysis.state,
@@ -183,12 +187,14 @@ impl Session {
         ChangeHandler(id)
     }
 
+    /// Removes a callback added by [`connect_changed`](Session::connect_changed).
     pub fn disconnect_changed(&self, handler: ChangeHandler) {
         self.handlers
             .borrow_mut()
             .retain(|(id, _)| *id != handler.0);
     }
 
+    /// Runs every change callback.
     fn notify(&self) {
         let callbacks: Vec<_> = self
             .handlers
@@ -201,6 +207,7 @@ impl Session {
         }
     }
 
+    /// Drops the cached score list and scores, so the next read asks the engine.
     fn forget_scores(&self) {
         self.scores.borrow_mut().take();
         self.score_cache.borrow_mut().clear();
@@ -241,6 +248,8 @@ impl Session {
         reply
     }
 
+    /// Turns an engine error into the reply the import dialogs act on; `file` names the score in
+    /// the sentence.
     fn import_failure(&self, err: &Error, file: &str) -> ImportReply {
         match err.kind {
             ErrorKind::AmbiguousPart => {
@@ -280,6 +289,10 @@ impl Session {
         Ok(fresh)
     }
 
+    /// The summary of one score, from the cached list.
+    ///
+    /// # Errors
+    /// `NotFound` when no score has this id.
     pub fn summary(&self, id: &ScoreId) -> Result<ScoreSummary> {
         self.scores()?
             .iter()
@@ -312,6 +325,7 @@ impl Session {
         Ok(fresh)
     }
 
+    /// Sets the score's review status and tells the UI.
     pub fn set_review_status(&self, id: &ScoreId, status: ReviewStatus) -> Result<ScoreSummary> {
         let summary = self.engine.set_review_status(id, status)?;
         self.forget_scores();
@@ -384,6 +398,7 @@ impl Session {
         self.media_failures.borrow().get(take).cloned()
     }
 
+    /// Copies queued media one file at a time; a second call while a drain runs does nothing.
     fn drain_attach_queue(self: &Rc<Self>) {
         if self.attach_running.replace(true) {
             return;
@@ -399,6 +414,7 @@ impl Session {
         });
     }
 
+    /// Copies one file into its take, then starts the analysis or records why it was rejected.
     async fn attach_one(self: &Rc<Self>, media: PendingMedia) {
         let name = file_name(&media.path);
         let engine = self.engine.clone();
@@ -430,6 +446,7 @@ impl Session {
         self.notify();
     }
 
+    /// Starts an analysis and makes sure its progress is polled.
     fn begin_analysis(self: &Rc<Self>, take: &TakeId) -> Result<Analysis> {
         let analysis = self.engine.start_analysis(take)?;
         self.ensure_polling();
@@ -447,6 +464,7 @@ impl Session {
         }
     }
 
+    /// The sentence for an engine refusal to start an analysis.
     fn analysis_refusal(&self, take: &TakeId, err: &Error) -> String {
         let measures = (err.kind == ErrorKind::ScoreInconsistent)
             .then(|| {
@@ -502,11 +520,15 @@ impl Session {
         active
     }
 
+    /// The analysis behind the newest report held for the take.
     fn last_analysis_recorded(&self, take: &TakeId) -> Option<AnalysisId> {
         let history = self.report_history.borrow();
         history.get(take)?.last().map(|r| r.analysis_id.clone())
     }
 
+    /// Starts the polling source unless one runs or the session is closed.
+    ///
+    /// The source holds only a weak reference, so it ends when the session is dropped.
     fn ensure_polling(self: &Rc<Self>) {
         if self.closed.get() || self.polling.borrow().is_some() {
             return;
@@ -557,6 +579,7 @@ impl Session {
         }
     }
 
+    /// Adds the report to the take's history unless it is already there.
     fn record(&self, report: &TakeReport) {
         let take = &report.take_id;
         if self
@@ -617,6 +640,7 @@ impl Session {
     }
 }
 
+/// The parts an ambiguous-part error offers; empty when the error lists none.
 fn parts_of(err: &Error) -> Vec<PartChoice> {
     err.detail
         .get("parts")

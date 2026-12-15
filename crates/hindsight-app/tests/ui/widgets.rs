@@ -21,6 +21,7 @@ use crate::ui::overview::{self, Overview};
 use crate::ui::preferences;
 use crate::{Test, test_app};
 
+/// The tests of this module.
 pub fn tests() -> Vec<Test> {
     vec![
         Test::new("widgets::notes_table_shows_the_report", notes_table_rows),
@@ -70,6 +71,7 @@ fn reports() -> (TakeReport, AggregateReport) {
     (take_report, aggregate)
 }
 
+/// Presents `child` in a window and waits until it is mapped.
 fn in_window(child: &impl IsA<gtk::Widget>) -> gtk::Window {
     let window = gtk::Window::builder()
         .default_width(900)
@@ -84,6 +86,7 @@ fn in_window(child: &impl IsA<gtk::Widget>) -> gtk::Window {
     window
 }
 
+/// Appends the text of every label below `widget` to `out`.
 fn labels(widget: &gtk::Widget, out: &mut Vec<String>) {
     if let Some(label) = widget.downcast_ref::<gtk::Label>() {
         out.push(label.label().to_string());
@@ -95,16 +98,19 @@ fn labels(widget: &gtk::Widget, out: &mut Vec<String>) {
     }
 }
 
+/// The text of every label below `widget`.
 fn texts(widget: &impl IsA<gtk::Widget>) -> Vec<String> {
     let mut out = Vec::new();
     labels(widget.upcast_ref(), &mut out);
     out
 }
 
+/// Whether some text contains `needle`.
 fn has_text(texts: &[String], needle: &str) -> bool {
     texts.iter().any(|t| t.contains(needle))
 }
 
+/// The first widget at or below `widget` with the given name.
 fn find_named(widget: &gtk::Widget, name: &str) -> Option<gtk::Widget> {
     if widget.widget_name() == name {
         return Some(widget.clone());
@@ -119,6 +125,7 @@ fn find_named(widget: &gtk::Widget, name: &str) -> Option<gtk::Widget> {
     None
 }
 
+/// The Notes table has one row per note, with the cells of the report.
 fn notes_table_rows() {
     let (report, _) = reports();
     assert!(!report.notes.is_empty());
@@ -145,6 +152,7 @@ fn notes_table_rows() {
     assert_eq!(cells[7], tr("Correct"));
 }
 
+/// Selecting by note id picks the latest occurrence, and only the player's choice is reported.
 fn notes_table_selection() {
     let (mut report, _) = reports();
     // A second occurrence of the first note, as after a repeat.
@@ -189,6 +197,7 @@ fn notes_table_selection() {
     assert_eq!(heard.borrow().len(), 1);
 }
 
+/// The overview shows the aggregate report, its banners and the left-out counts.
 fn overview_content() {
     let (_, mut aggregate) = reports();
     let overview = Overview::new();
@@ -258,6 +267,7 @@ fn overview_content() {
     assert!(!overview.shows_report());
 }
 
+/// The preferences switch sets the engine's ear-training setting and starts from it.
 fn preferences_switch() {
     let session = TestSession::new();
     let engine = &session.session.engine;

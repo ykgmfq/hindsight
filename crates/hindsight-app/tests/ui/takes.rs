@@ -22,6 +22,7 @@ use crate::{Test, test_app};
 /// Analyses run on a worker thread, so waits for them are long.
 const ANALYSIS: Duration = Duration::from_secs(180);
 
+/// The tests of this module.
 pub fn tests() -> Vec<Test> {
     vec![
         Test::new(
@@ -65,12 +66,14 @@ pub fn tests() -> Vec<Test> {
     ]
 }
 
+/// Opens the scale fixture through the window and selects it.
 fn good_score(fx: &Fixture) -> ScoreId {
     let score = fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
     fx.window.score_list().select(&score.id);
     score.id
 }
 
+/// The take rows of the score page.
 fn rows(fx: &Fixture) -> Vec<TakeRow> {
     fx.window.score_page().take_rows()
 }
@@ -87,6 +90,7 @@ fn wait_row(fx: &Fixture, index: usize, what: &str, done: impl Fn(&TakeRow) -> b
     rows[index].clone()
 }
 
+/// Waits until the row at `index` says how its analysis ended.
 fn wait_analysed(fx: &Fixture, index: usize) -> TakeRow {
     wait_row(fx, index, "an analysis result", |r| {
         let text = r.text();
@@ -97,6 +101,7 @@ fn wait_analysed(fx: &Fixture, index: usize) -> TakeRow {
     })
 }
 
+/// Writes a mono 16-bit WAV file of silence that lasts `seconds`.
 fn silent_wav(path: &Path, seconds: f64) {
     let rate = 44_100u32;
     let samples = (f64::from(rate) * seconds) as u32;
@@ -118,6 +123,7 @@ fn silent_wav(path: &Path, seconds: f64) {
     fs::write(path, bytes).unwrap();
 }
 
+/// Two files become two takes, and the second waits in the queue while the first is analysed.
 fn two_files() {
     let fx = Fixture::new();
     let score = good_score(&fx);
@@ -181,6 +187,7 @@ fn two_files() {
     );
 }
 
+/// The row names the audio track that was used and why it was chosen.
 fn track_and_reason() {
     let fx = Fixture::new();
     let score = good_score(&fx);
@@ -205,6 +212,7 @@ fn track_and_reason() {
     assert!(text.contains(&format!("because {reason}")), "{text}");
 }
 
+/// Rejected files say why, and a replacement file completes the same take.
 fn rejected_files() {
     let fx = Fixture::new();
     let score = good_score(&fx);
@@ -270,6 +278,7 @@ fn rejected_files() {
     );
 }
 
+/// An incomplete take's row shows its state and the reason, and no figures.
 fn incomplete_take() {
     let fx = Fixture::new();
     good_score(&fx);
@@ -287,6 +296,7 @@ fn incomplete_take() {
     );
 }
 
+/// An inconsistent score refuses takes with its reason and adds none.
 fn inconsistent_score() {
     let fx = Fixture::new();
     let score = fx.open_with_defaults(&support::score("bad_measure.musicxml"));
@@ -322,6 +332,7 @@ fn inconsistent_score() {
     assert!(fx.window.score_page().takes_empty_text().contains(&reason));
 }
 
+/// A short silent recording is kept as a take that is not analysable, with its reason.
 fn short_recording() {
     let fx = Fixture::new();
     let score = good_score(&fx);
@@ -340,7 +351,7 @@ fn short_recording() {
     assert_eq!(fx.session.session.engine.takes(&score).unwrap().len(), 1);
 }
 
-/// The recording is only read (FR-014): same sha256, same mtime, no new files.
+/// The recording is only read: same sha256, same mtime, no new files.
 fn user_file_untouched() {
     let fx = Fixture::new();
     good_score(&fx);
@@ -355,6 +366,7 @@ fn user_file_untouched() {
     watch.assert_unchanged("adding the recording");
 }
 
+/// Closing the window asks first when takes exist, and never when only scores do.
 fn quit_dialog() {
     // Scores alone never warn.
     let plain = Fixture::new();
@@ -419,6 +431,7 @@ fn quit_dialog() {
     );
 }
 
+/// Activating a take row calls the window's take hook with that take.
 fn row_activation() {
     let fx = Fixture::new();
     let score = good_score(&fx);
@@ -433,6 +446,7 @@ fn row_activation() {
     assert_eq!(*heard.borrow(), [take.id]);
 }
 
+/// A take row opens the take page over the score page, with its shortcuts and actions.
 fn row_opens_take_page() {
     let fx = Fixture::new();
     let score = good_score(&fx);
@@ -507,6 +521,7 @@ fn row_opens_take_page() {
     );
 }
 
+/// The take page of an incomplete take shows only its state, and closes with the score.
 fn incomplete_take_page() {
     let fx = Fixture::new();
     let score = good_score(&fx);

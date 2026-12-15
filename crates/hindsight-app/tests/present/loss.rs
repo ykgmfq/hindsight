@@ -1,9 +1,12 @@
+//! `present::loss`: the counts and the sentence of the Quit? dialog.
+
 use hindsight_app::present::loss::LossSummary;
 use hindsight_core::{
     Analysis, AnalysisState, Progress, Rating, ReferenceVersion, ReviewStatus, SelfRating, Stage,
     Take, TakeState, Timestamp, Versions,
 };
 
+/// An analysed take, rated or not.
 fn take(n: u32, rated: bool) -> Take {
     Take {
         id: format!("tak_{n:032x}").parse().unwrap(),
@@ -24,6 +27,7 @@ fn take(n: u32, rated: bool) -> Take {
     }
 }
 
+/// An analysis in `state` with fixed values for the rest.
 fn analysis(n: u32, state: AnalysisState) -> Analysis {
     Analysis {
         id: format!("ana_{n:032x}").parse().unwrap(),
@@ -54,6 +58,7 @@ fn analysis(n: u32, state: AnalysisState) -> Analysis {
     }
 }
 
+/// A loss summary with the given counts.
 fn summary(takes: usize, ratings: usize, reports: usize, running: usize) -> LossSummary {
     LossSummary {
         takes,

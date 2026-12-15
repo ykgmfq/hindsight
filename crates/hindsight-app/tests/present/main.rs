@@ -1,3 +1,5 @@
+//! Tests of the GTK-free presentation logic.
+
 mod compare;
 mod errors;
 mod format;

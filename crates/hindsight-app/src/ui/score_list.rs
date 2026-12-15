@@ -11,6 +11,7 @@ use libadwaita::prelude::*;
 use crate::i18n::tr;
 use crate::ui::window::names;
 
+/// The translated name of a review status.
 pub fn review_status_words(status: ReviewStatus) -> String {
     match status {
         ReviewStatus::Unreviewed => tr("Unreviewed"),
@@ -19,6 +20,7 @@ pub fn review_status_words(status: ReviewStatus) -> String {
     }
 }
 
+/// The translated name of a score's origin.
 pub fn provenance_words(kind: ProvenanceKind) -> String {
     match kind {
         ProvenanceKind::HandAuthored => tr("Written by hand"),
@@ -27,10 +29,12 @@ pub fn provenance_words(kind: ProvenanceKind) -> String {
     }
 }
 
+/// The translated label of a score that fails the time-signature check.
 pub fn inconsistent_words() -> String {
     tr("Inconsistent")
 }
 
+/// A small label for a row; `css` picks its colour class.
 fn badge(text: &str, css: &str) -> gtk::Label {
     gtk::Label::builder()
         .label(text)
@@ -52,6 +56,7 @@ fn summary_words(score: &ScoreSummary) -> String {
     parts.join(", ")
 }
 
+/// The sidebar row of one score.
 fn row_for(score: &ScoreSummary) -> adw::ActionRow {
     let row = adw::ActionRow::builder()
         .title(glib::markup_escape_text(&score.title))
@@ -74,8 +79,10 @@ fn row_for(score: &ScoreSummary) -> adw::ActionRow {
     row
 }
 
+/// A callback of [`ScoreList::connect_selected`].
 type Listener = Rc<dyn Fn(Option<ScoreId>)>;
 
+/// The list widget and what the rows stand for, shared by every clone of [`ScoreList`].
 struct State {
     list: gtk::ListBox,
     ids: RefCell<Vec<ScoreId>>,
@@ -96,6 +103,7 @@ impl Default for ScoreList {
 }
 
 impl ScoreList {
+    /// An empty list.
     pub fn new() -> ScoreList {
         let list = gtk::ListBox::builder()
             .name(names::SCORE_LIST)
@@ -123,6 +131,7 @@ impl ScoreList {
         ScoreList { state }
     }
 
+    /// The list box to put into a container.
     pub fn widget(&self) -> &gtk::ListBox {
         &self.state.list
     }
@@ -144,6 +153,7 @@ impl ScoreList {
         state.rebuilding.set(false);
     }
 
+    /// The selected score, if any.
     pub fn selected(&self) -> Option<ScoreId> {
         let row = self.state.list.selected_row()?;
         self.state.ids.borrow().get(row.index() as usize).cloned()
@@ -154,6 +164,7 @@ impl ScoreList {
         self.select_row(id);
     }
 
+    /// Selects the score's row, if it is listed.
     fn select_row(&self, id: &ScoreId) {
         let index = self.state.ids.borrow().iter().position(|i| i == id);
         if let Some(row) = index.and_then(|i| self.state.list.row_at_index(i as i32)) {
@@ -161,10 +172,12 @@ impl ScoreList {
         }
     }
 
+    /// The number of listed scores.
     pub fn len(&self) -> usize {
         self.state.ids.borrow().len()
     }
 
+    /// Whether no score is listed.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }

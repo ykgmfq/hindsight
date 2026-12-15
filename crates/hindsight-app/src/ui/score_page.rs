@@ -23,9 +23,10 @@ use hindsight_app::present::gate::{Visibility, gate};
 use hindsight_app::present::take_status::{TakeStatus, take_status};
 use hindsight_app::session::{Session, takes_refusal};
 
-/// Narrower than this the view switcher moves from the header to the bottom bar (R10).
+/// Narrower than this the view switcher moves from the header to the bottom bar.
 const SWITCHER_BAR_BELOW: &str = "max-width: 480sp";
 
+/// Widget names, so tests can find widgets by name.
 pub mod names {
     pub const PAGE: &str = "score-page";
     pub const VIEW_STACK: &str = "score-view-stack";
@@ -52,11 +53,13 @@ pub mod views {
     pub const OVERVIEW: &str = "overview";
 }
 
+/// Page names of the Takes page's stack.
 mod takes_pages {
     pub const EMPTY: &str = "empty";
     pub const LIST: &str = "list";
 }
 
+/// The colour class of a review status badge.
 fn status_css(status: ReviewStatus) -> &'static str {
     match status {
         ReviewStatus::Unreviewed => "warning",
@@ -64,6 +67,7 @@ fn status_css(status: ReviewStatus) -> &'static str {
     }
 }
 
+/// `first–last`, or just `first` when both are the same.
 fn en_dash_range(first: &str, last: &str) -> String {
     if first == last {
         first.to_string()
@@ -72,13 +76,15 @@ fn en_dash_range(first: &str, last: &str) -> String {
     }
 }
 
+/// The printed number of the measure at `index`, or its 1-based position when the score has none.
 fn measure_number(measures: &[Measure], index: usize) -> String {
     measures
         .get(index)
         .map_or_else(|| (index + 1).to_string(), |m| m.number.clone())
 }
 
-/// Runs of consecutive written measures, in the order they are played.
+/// Runs of consecutive written measures, in the order they are played, and whether that is the
+/// written order. `None` without measures or an unfolded order.
 fn playing_runs(score: &Score) -> Option<(String, bool)> {
     let measures = score.measures.as_deref()?;
     let order = &score.unfolded.as_ref()?.measure_order;
@@ -99,6 +105,7 @@ fn playing_runs(score: &Score) -> Option<(String, bool)> {
     Some((text, as_written))
 }
 
+/// The Playing order row's text.
 fn playing_order_words(score: &Score) -> String {
     let Some((runs, as_written)) = playing_runs(score) else {
         return tr("Not available");
@@ -117,6 +124,7 @@ fn playing_order_words(score: &Score) -> String {
     text
 }
 
+/// The Written structure row's text: the measure count, with the sections when known.
 fn written_structure_words(score: &Score) -> String {
     let count = score.summary.measure_count;
     let measures_text =
@@ -146,6 +154,7 @@ fn written_structure_words(score: &Score) -> String {
     }
 }
 
+/// The Origin row's text, naming the OMR tool when there is one.
 fn origin_words(summary: &ScoreSummary) -> String {
     let provenance = &summary.provenance;
     let mut text = provenance_words(provenance.kind);
@@ -161,6 +170,7 @@ fn origin_words(summary: &ScoreSummary) -> String {
     text
 }
 
+/// The row for one failed time-signature check.
 fn issue_row(issue: &ConsistencyIssue) -> adw::ActionRow {
     adw::ActionRow::builder()
         .use_markup(false)
@@ -177,6 +187,7 @@ fn issue_row(issue: &ConsistencyIssue) -> adw::ActionRow {
         .build()
 }
 
+/// An empty badge label; `css` picks its colour class.
 fn badge(css: &str) -> gtk::Label {
     gtk::Label::builder()
         .valign(gtk::Align::Center)
@@ -184,6 +195,7 @@ fn badge(css: &str) -> gtk::Label {
         .build()
 }
 
+/// A row of the score facts list, with its subtitle filled in later.
 fn info_row(name: &str, title: String) -> adw::ActionRow {
     adw::ActionRow::builder()
         .name(name)
@@ -204,6 +216,7 @@ pub struct TakeRow {
 }
 
 impl TakeRow {
+    /// A row for `take`, with its progress and file-choosing controls hidden.
     fn new(take: &Take) -> TakeRow {
         let label = take.label.clone().unwrap_or_else(|| tr("Take"));
         let row = adw::ActionRow::builder()
@@ -242,14 +255,17 @@ impl TakeRow {
         }
     }
 
+    /// The take the row stands for.
     pub fn id(&self) -> &TakeId {
         &self.id
     }
 
+    /// The row to put into the list.
     pub fn widget(&self) -> &adw::ActionRow {
         &self.row
     }
 
+    /// The take's name.
     pub fn label(&self) -> String {
         self.row.title().to_string()
     }
@@ -262,22 +278,28 @@ impl TakeRow {
             .unwrap_or_default()
     }
 
+    /// Whether the copy spinner is running.
     pub fn is_copying(&self) -> bool {
         self.spinner.is_visible() && self.spinner.is_spinning()
     }
 
+    /// Whether the analysis progress bar is shown.
     pub fn progress_visible(&self) -> bool {
         self.progress.is_visible()
     }
 
+    /// The analysis progress, 0 to 1.
     pub fn progress_fraction(&self) -> f64 {
         self.progress.fraction()
     }
 
+    /// The **Choose Another File…** button.
     pub fn choose_button(&self) -> &gtk::Button {
         &self.choose
     }
 
+    /// Shows `lines` and the controls that fit `status`; `queued_for_copy` hides the choose
+    /// button because a file is already on its way.
     fn update(&self, lines: &[String], status: &TakeStatus, queued_for_copy: bool) {
         self.row.set_subtitle(&lines.join("\n"));
         let copying = matches!(status, TakeStatus::CopyingMedia);
@@ -300,6 +322,7 @@ impl TakeRow {
     }
 }
 
+/// The line naming the audio track the analysis used, when the take has media.
 fn audio_track_line(take: &Take) -> Option<String> {
     let track = take.media.as_ref()?.audio_track.as_ref()?;
     let reason = match track.selection_reason {
@@ -318,8 +341,10 @@ fn audio_track_line(take: &Take) -> Option<String> {
     )
 }
 
+/// A callback that gets the take a row stands for.
 type TakeListener = Rc<dyn Fn(TakeId)>;
 
+/// The page's widgets and state, shared by every clone of [`ScorePage`].
 struct Inner {
     session: Rc<Session>,
     page: adw::NavigationPage,
@@ -363,6 +388,7 @@ pub struct ScorePage {
 }
 
 impl ScorePage {
+    /// An empty page over `session`; call [`set_score`](ScorePage::set_score) to fill it.
     pub fn new(session: Rc<Session>) -> ScorePage {
         let stack = adw::ViewStack::builder().name(names::VIEW_STACK).build();
         let switcher = adw::ViewSwitcher::builder()
@@ -564,10 +590,12 @@ impl ScorePage {
         page
     }
 
+    /// A handle for signal handlers, so they do not keep the page alive.
     fn weak(&self) -> Weak<Inner> {
         Rc::downgrade(&self.inner)
     }
 
+    /// Opens the review status dialog when the Review status row is activated.
     fn connect_review_row(&self) {
         let weak = self.weak();
         self.inner.review_row.connect_activated(move |_| {
@@ -578,6 +606,7 @@ impl ScorePage {
         });
     }
 
+    /// Asks for a new review status and applies it, or shows why it could not be changed.
     async fn change_review_status(&self) {
         let inner = &self.inner;
         let Some(id) = self.score() else { return };
@@ -596,18 +625,22 @@ impl ScorePage {
         }
     }
 
+    /// The navigation page to push.
     pub fn page(&self) -> &adw::NavigationPage {
         &self.inner.page
     }
 
+    /// The stack of the Score, Takes and Overview views.
     pub fn view_stack(&self) -> &adw::ViewStack {
         &self.inner.stack
     }
 
+    /// The view switcher in the header.
     pub fn view_switcher(&self) -> &adw::ViewSwitcher {
         &self.inner.switcher
     }
 
+    /// The view switcher bar at the bottom, for narrow windows.
     pub fn switcher_bar(&self) -> &adw::ViewSwitcherBar {
         &self.inner.switcher_bar
     }
@@ -617,10 +650,12 @@ impl ScorePage {
         self.inner.stack.visible_child_name().map(|n| n.to_string())
     }
 
+    /// Shows the view named in [`views`].
     pub fn show_view(&self, name: &str) {
         self.inner.stack.set_visible_child_name(name);
     }
 
+    /// The score the page shows.
     pub fn score(&self) -> Option<ScoreId> {
         self.inner.score.borrow().clone()
     }
@@ -649,22 +684,27 @@ impl ScorePage {
         self.score().is_some() && self.inner.refusal.borrow().is_none()
     }
 
+    /// The **Add Takes…** button in the header.
     pub fn add_takes_button(&self) -> &gtk::Button {
         &self.inner.add_takes
     }
 
+    /// The score title in the header.
     pub fn header_title(&self) -> &gtk::Label {
         &self.inner.title
     }
 
+    /// The review status badge in the header.
     pub fn header_badge(&self) -> &gtk::Label {
         &self.inner.badge
     }
 
+    /// The banner that warns about another score with the same title.
     pub fn name_clash_banner(&self) -> &adw::Banner {
         &self.inner.clash
     }
 
+    /// The banner that says the score failed the time-signature check.
     pub fn consistency_banner(&self) -> &adw::Banner {
         &self.inner.consistency
     }
@@ -682,30 +722,37 @@ impl ScorePage {
         rows
     }
 
+    /// The Origin row.
     pub fn origin_row(&self) -> &adw::ActionRow {
         &self.inner.origin_row
     }
 
+    /// The Review status row, which opens the review dialog.
     pub fn review_row(&self) -> &adw::ActionRow {
         &self.inner.review_row
     }
 
+    /// The review status badge in the Review status row.
     pub fn review_badge(&self) -> &gtk::Label {
         &self.inner.review_badge
     }
 
+    /// The Written structure row.
     pub fn structure_row(&self) -> &adw::ActionRow {
         &self.inner.structure_row
     }
 
+    /// The Playing order row.
     pub fn playing_order_row(&self) -> &adw::ActionRow {
         &self.inner.order_row
     }
 
+    /// The canvas that shows the written notation.
     pub fn canvas(&self) -> &ScoreCanvas {
         &self.inner.canvas
     }
 
+    /// The rows of the Takes page, in take order.
     pub fn take_rows(&self) -> Vec<TakeRow> {
         self.inner.take_rows.borrow().clone()
     }
@@ -719,6 +766,7 @@ impl ScorePage {
             .to_string()
     }
 
+    /// The Overview view.
     pub fn overview(&self) -> &Overview {
         &self.inner.overview
     }
@@ -747,6 +795,7 @@ impl ScorePage {
         self.refresh_overview(&summary);
     }
 
+    /// Shows the title, badges, banners and facts that come from the score summary.
     fn show_summary(&self, summary: &ScoreSummary) {
         let inner = &self.inner;
         inner.title.set_label(&summary.title);
@@ -799,6 +848,7 @@ impl ScorePage {
         *inner.refusal.borrow_mut() = refusal;
     }
 
+    /// Fills the Written structure and Playing order rows.
     fn show_structure(&self, id: &ScoreId) {
         let inner = &self.inner;
         let Ok(score) = inner.session.score(id) else {
@@ -810,6 +860,7 @@ impl ScorePage {
         inner.order_row.set_subtitle(&playing_order_words(&score));
     }
 
+    /// Gives the canvas the notation, once per score.
     fn show_notation(&self, id: &ScoreId) {
         let inner = &self.inner;
         if inner.notation_of.borrow().as_ref() == Some(id) {
@@ -822,6 +873,7 @@ impl ScorePage {
         *inner.notation_of.borrow_mut() = Some(id.clone());
     }
 
+    /// Rebuilds the take rows when the takes changed, then updates each row.
     fn refresh_takes(&self, summary: &ScoreSummary) {
         let inner = &self.inner;
         let engine = &inner.session.engine;
@@ -855,6 +907,7 @@ impl ScorePage {
             });
     }
 
+    /// Reports activation of the row and its choose button to the listeners.
     fn connect_row(&self, row: &TakeRow) {
         let weak = self.weak();
         let id = row.id.clone();
@@ -872,6 +925,7 @@ impl ScorePage {
         });
     }
 
+    /// Shows a take's status and the detail lines under it.
     fn update_row(&self, row: &TakeRow, take: &Take, settings: &Settings) {
         let session = &self.inner.session;
         let analyses = session.engine.analyses(&take.id).unwrap_or_default();
@@ -943,6 +997,7 @@ impl ScorePage {
         row.update(&lines, &status, queued_for_copy);
     }
 
+    /// Shows the aggregate report when the score has takes, and only when it changed.
     fn refresh_overview(&self, summary: &ScoreSummary) {
         let inner = &self.inner;
         let report = (summary.take_count > 0)
@@ -964,6 +1019,7 @@ impl ScorePage {
     }
 }
 
+/// Calls every listener with `id`.
 fn notify(listeners: &RefCell<Vec<TakeListener>>, id: &TakeId) {
     let listeners: Vec<_> = listeners.borrow().clone();
     for listener in listeners {

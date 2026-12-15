@@ -24,8 +24,10 @@ use crate::ui::score_page::views as score_views;
 use crate::ui::take_page::{TakePage, views as take_views};
 use crate::{Test, test_app};
 
+/// Analyses run on a worker thread, so waits for them are long.
 const ANALYSIS: Duration = Duration::from_secs(180);
 
+/// The tests of this module.
 pub fn tests() -> Vec<Test> {
     vec![
         Test::new(
@@ -63,9 +65,6 @@ pub fn tests() -> Vec<Test> {
     ]
 }
 
-// ---------------------------------------------------------------------------------------------
-// Fixtures.
-
 /// A window with a score, one analysed take and one rejected recording.
 struct Scenario {
     fx: Fixture,
@@ -73,6 +72,7 @@ struct Scenario {
     take: TakeId,
 }
 
+/// Builds the window of a [`Scenario`] and waits until both takes are shown.
 fn scenario() -> Scenario {
     let fx = Fixture::new();
     let score = fx
@@ -104,10 +104,12 @@ fn scenario() -> Scenario {
     Scenario { fx, score, take }
 }
 
+/// The main window as a plain GTK window.
 fn toplevel(fx: &Fixture) -> gtk::Window {
     fx.window.window().clone().upcast()
 }
 
+/// Shows the named page of the stack and waits until only it is mapped.
 fn show_in(stack: &adw::ViewStack, name: &str) {
     stack.set_visible_child_name(name);
     let shown = support::wait_for(|| {
@@ -156,10 +158,7 @@ fn each_screen(s: &Scenario, mut check: impl FnMut(&str, &gtk::Window, &gtk::Wid
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Shortcuts.
-
-/// The keyboard table of the UI contract, as accelerator and action.
+/// The keyboard table, as accelerator and action.
 const BINDINGS: [(&str, &str); 11] = [
     ("<Control>o", "win.open-score"),
     ("<Control><Shift>o", "win.add-takes"),
@@ -174,6 +173,7 @@ const BINDINGS: [(&str, &str); 11] = [
     ("<Control>r", "take.analyse-again"),
 ];
 
+/// The trigger and action name of every shortcut controlled by the widget's controllers.
 fn shortcut_triggers(widget: &impl IsA<gtk::Widget>) -> Vec<(String, String)> {
     widget
         .observe_controllers()
@@ -194,6 +194,7 @@ fn shortcut_triggers(widget: &impl IsA<gtk::Widget>) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Every accelerator of the keyboard table is bound to its action and to that action alone.
 fn shortcuts_bound() {
     let s = scenario();
     let app = test_app();
@@ -241,6 +242,7 @@ fn shortcuts_bound() {
     );
 }
 
+/// The take page of the scenario's analysed take, pushed when it is not open yet.
 fn open_take(s: &Scenario) -> TakePage {
     if let Some(open) = s.fx.window.take_page() {
         return open;
@@ -253,12 +255,14 @@ fn open_take(s: &Scenario) -> TakePage {
     take_page
 }
 
+/// Activates a window action by its full name, such as `win.preferences`.
 fn win_action(fx: &Fixture, name: &str) {
     gtk::prelude::WidgetExt::activate_action(fx.window.window(), name, None)
         .unwrap_or_else(|e| panic!("{name}: {e}"));
     support::settle();
 }
 
+/// The accelerators the shortcuts window lists.
 fn accelerators_listed(window: &gtk::Window) -> Vec<String> {
     descendants(window.upcast_ref())
         .iter()
@@ -267,6 +271,7 @@ fn accelerators_listed(window: &gtk::Window) -> Vec<String> {
         .collect()
 }
 
+/// The action behind each shortcut does its job.
 fn actions_work() {
     let s = scenario();
     let fx = &s.fx;
@@ -353,6 +358,7 @@ fn actions_work() {
     assert!(!plain.window.window().is_visible());
 }
 
+/// The arrow, Home, End and Escape keys move and clear the canvas selection.
 fn canvas_keys(canvas: &ScoreCanvas) {
     use gtk::gdk;
     let keys = canvas
@@ -383,6 +389,7 @@ fn canvas_keys(canvas: &ScoreCanvas) {
     );
 }
 
+/// Alt+1 to Alt+3 switch the views of the current page, and the canvas takes keys.
 fn alt_digits() {
     let s = scenario();
     let fx = &s.fx;
@@ -421,9 +428,6 @@ fn alt_digits() {
     );
     canvas_keys(take_page.canvas());
 }
-
-// ---------------------------------------------------------------------------------------------
-// Focus chain.
 
 /// The widgets keyboard focus visits when Tab (or Shift+Tab) is pressed repeatedly inside
 /// `container`, until the chain ends or comes round. Under the test compositor the window is
@@ -480,6 +484,7 @@ fn composite(widget: &gtk::Widget) -> bool {
         || widget.is::<gtk::Scrollbar>()
 }
 
+/// Collects the widget and everything below it, except inside composite widgets.
 fn walk(widget: &gtk::Widget, found: &mut Vec<gtk::Widget>) {
     found.push(widget.clone());
     if composite(widget) {
@@ -492,12 +497,14 @@ fn walk(widget: &gtk::Widget, found: &mut Vec<gtk::Widget>) {
     }
 }
 
+/// The widget and everything below it, except inside composite widgets.
 fn tree(root: &impl IsA<gtk::Widget>) -> Vec<gtk::Widget> {
     let mut found = Vec::new();
     walk(root.upcast_ref(), &mut found);
     found
 }
 
+/// Whether the widget is a shown, sensitive control that Tab should reach.
 fn is_control(widget: &gtk::Widget) -> bool {
     if !widget.is_mapped() || !widget.is_sensitive() || widget.width() == 0 || widget.height() == 0
     {
@@ -529,6 +536,7 @@ fn is_composite_control(widget: &gtk::Widget) -> bool {
         || widget.is::<adw::ViewSwitcherBar>()
 }
 
+/// The widget's type, name and first label text, for failure messages.
 fn describe(widget: &gtk::Widget) -> String {
     let text = descendants(widget)
         .iter()
@@ -559,6 +567,7 @@ fn unreached(root: &gtk::Widget, visited: &[gtk::Widget]) -> Vec<String> {
         .collect()
 }
 
+/// Asserts that Tab and Shift+Tab inside `container` reach every control below `root`.
 fn assert_reachable(
     screen: &str,
     root: &gtk::Widget,
@@ -584,6 +593,7 @@ fn assert_reachable(
     GtkWindowExt::set_focus(window, gtk::Widget::NONE);
 }
 
+/// Tab and Shift+Tab reach every control of the sidebar and of every screen.
 fn tab_reaches_controls() {
     let s = scenario();
     // Focus moves inside a page; the sidebar and each page of the content are walked on their own.
@@ -600,6 +610,7 @@ fn tab_reaches_controls() {
     });
 }
 
+/// Tab reaches the Open Score button of the empty state.
 fn empty_state_reachable() {
     let fx = Fixture::new();
     assert!(fx.window.shows_empty_state());
@@ -614,6 +625,7 @@ fn empty_state_reachable() {
     assert!(visited.contains(fx.window.empty_open_button().upcast_ref()));
 }
 
+/// The rating prompt is reachable with Tab and every control in it has a name.
 fn rating_prompt() {
     let ts = TestSession::new();
     ts.session
@@ -640,9 +652,7 @@ fn rating_prompt() {
     assert!(missing.is_empty(), "rating prompt: {missing:?}");
 }
 
-// ---------------------------------------------------------------------------------------------
-// Dialogs.
-
+/// Asserts the dialog's default and cancel responses, and that neither is destructive.
 fn assert_responses(dialog: &adw::AlertDialog, default: &str, cancel: &str) {
     assert_eq!(dialog.default_response().as_deref(), Some(default));
     assert_eq!(dialog.close_response(), cancel);
@@ -666,6 +676,7 @@ fn escape(fx: &Fixture, dialog: &adw::AlertDialog) {
     wait_for_no_dialog(&fx.window);
 }
 
+/// Asserts that Tab and Shift+Tab reach every response button of the dialog.
 fn dialog_reachable(fx: &Fixture, dialog: &adw::AlertDialog, buttons: usize) {
     let window = toplevel(fx);
     let shown = || -> Vec<gtk::Widget> {
@@ -695,6 +706,7 @@ fn dialog_reachable(fx: &Fixture, dialog: &adw::AlertDialog, buttons: usize) {
     GtkWindowExt::set_focus(&window, gtk::Widget::NONE);
 }
 
+/// Every dialog has a default and a cancel response, and Escape cancels it.
 fn dialog_responses() {
     let s = scenario();
     let fx = &s.fx;
@@ -787,9 +799,7 @@ fn dialog_responses() {
     wait_for_no_dialog(&fx.window);
 }
 
-// ---------------------------------------------------------------------------------------------
-// Names and roles.
-
+/// Whether the widget has an accessible label set by property.
 fn has_label_property(widget: &impl IsA<gtk::Accessible>) -> bool {
     gtk::test_accessible_has_property(widget, gtk::AccessibleProperty::Label)
 }
@@ -802,6 +812,7 @@ fn shows_text(widget: &gtk::Widget) -> bool {
     })
 }
 
+/// Whether every page of the stack, if there is one, has a title.
 fn page_titles_ok(stack: Option<adw::ViewStack>) -> bool {
     stack.is_none_or(|stack| {
         stack
@@ -901,6 +912,7 @@ fn nameless(root: &gtk::Widget) -> Vec<String> {
         .collect()
 }
 
+/// Controls and states expose names and roles to assistive technology on every screen.
 fn names_and_roles() {
     let s = scenario();
     let fx = &s.fx;

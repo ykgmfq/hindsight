@@ -1,8 +1,11 @@
+//! `present::palette`: contrast and distinctness of the mark colours.
+
 use hindsight_app::present::palette::{ROLES, Rgba, Style, canvas, colour};
 use hindsight_notation::Role;
 
 const STYLES: [Style; 3] = [Style::Light, Style::Dark, Style::HighContrast];
 
+/// A channel in linear light.
 fn linear(c: f32) -> f64 {
     let c = f64::from(c);
     if c <= 0.04045 {
@@ -12,10 +15,12 @@ fn linear(c: f32) -> f64 {
     }
 }
 
+/// The relative luminance of a colour.
 fn luminance(c: Rgba) -> f64 {
     0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
 }
 
+/// The contrast ratio of two colours.
 fn contrast(a: Rgba, b: Rgba) -> f64 {
     let (hi, lo) = (
         luminance(a).max(luminance(b)),

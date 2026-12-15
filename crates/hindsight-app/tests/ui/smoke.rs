@@ -7,6 +7,7 @@ use crate::support::{self, TestSession};
 use crate::ui::window::{MIN_WIDTH, Window, actions};
 use crate::{Test, test_app};
 
+/// The tests of this module.
 pub fn tests() -> Vec<Test> {
     vec![
         Test::new("smoke::empty_window_shows_empty_state", empty_window),
@@ -14,6 +15,7 @@ pub fn tests() -> Vec<Test> {
     ]
 }
 
+/// A mapped window of the given size over a fresh session.
 fn open(width: i32, height: i32) -> (Window, TestSession) {
     let session = TestSession::new();
     let window = Window::new(&test_app(), session.session.clone());
@@ -26,6 +28,7 @@ fn open(width: i32, height: i32) -> (Window, TestSession) {
     (window, session)
 }
 
+/// A wide window with no score shows the empty state and registers the menu actions.
 fn empty_window() {
     let (window, _session) = open(1000, 700);
 
@@ -53,6 +56,7 @@ fn empty_window() {
     }
 }
 
+/// A window of the minimum width collapses the split view.
 fn narrow_window() {
     let (window, _session) = open(MIN_WIDTH, 700);
     assert_eq!(window.window().width_request(), MIN_WIDTH);

@@ -22,10 +22,12 @@ pub fn media_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../hindsight-io/tests/fixtures/media")
 }
 
+/// The path of a score fixture.
 pub fn score(name: &str) -> PathBuf {
     scores_dir().join(name)
 }
 
+/// The path of a media fixture.
 pub fn media(name: &str) -> PathBuf {
     media_dir().join(name)
 }
@@ -64,6 +66,7 @@ pub fn settle() {
 pub struct TempDir(PathBuf);
 
 impl TempDir {
+    /// A fresh directory whose name carries `label`, the process id and a counter.
     pub fn new(label: &str) -> TempDir {
         thread_local!(static COUNTER: Cell<u32> = const { Cell::new(0) });
         let n = COUNTER.with(|c| {
@@ -76,6 +79,7 @@ impl TempDir {
         TempDir(path)
     }
 
+    /// The directory's path.
     pub fn path(&self) -> &Path {
         &self.0
     }
@@ -94,6 +98,7 @@ pub struct TestSession {
 }
 
 impl TestSession {
+    /// A session with the default configuration.
     pub fn new() -> TestSession {
         TestSession::with_config(EngineConfig::default())
     }
@@ -131,6 +136,7 @@ pub struct Untouched {
 }
 
 impl Untouched {
+    /// Records the files of `dir` as they are now.
     pub fn watch(dir: &Path) -> Untouched {
         Untouched {
             dir: dir.to_path_buf(),
@@ -138,6 +144,7 @@ impl Untouched {
         }
     }
 
+    /// Name, digest, mtime and size of every file in `dir`, sorted.
     fn snapshot(dir: &Path) -> Vec<(String, String, SystemTime, u64)> {
         let mut files: Vec<_> = fs::read_dir(dir)
             .expect("read the watched directory")

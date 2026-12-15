@@ -29,10 +29,12 @@ fn tree_crates(tree: &str) -> Vec<String> {
         .collect()
 }
 
+/// Whether a crate name starts with a forbidden prefix, which also catches `-sys` and `-app` forms.
 fn is_forbidden(name: &str) -> bool {
     FORBIDDEN_CRATES.iter().any(|f| name.starts_with(f))
 }
 
+/// Collects every `.rs` file below `dir`.
 fn source_files(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
@@ -44,6 +46,7 @@ fn source_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// Every source file of the app with its text.
 fn app_sources() -> Vec<(PathBuf, String)> {
     let mut files = Vec::new();
     source_files(
@@ -60,6 +63,7 @@ fn app_sources() -> Vec<(PathBuf, String)> {
         .collect()
 }
 
+/// The source files whose text contains `needle`.
 fn mentions(needle: &str) -> Vec<String> {
     app_sources()
         .into_iter()

@@ -7,6 +7,7 @@ use hindsight_core::{
 
 use crate::i18n::tr;
 
+/// Where a take is between media copy and a shown report.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TakeStatus {
     CopyingMedia,
@@ -37,6 +38,7 @@ pub enum TakeStatus {
 }
 
 impl TakeStatus {
+    /// The status as a short translated phrase.
     pub fn words(&self) -> String {
         match self {
             TakeStatus::CopyingMedia => tr("Copying recording…"),
@@ -66,6 +68,7 @@ impl TakeStatus {
     }
 }
 
+/// The translated phrase for an analysis stage.
 pub fn stage_words(stage: Stage) -> String {
     match stage {
         Stage::Queued | Stage::Decoding => tr("Decoding audio"),
@@ -136,6 +139,7 @@ pub fn take_status(
     }
 }
 
+/// Stands in for a reason the engine did not give.
 fn no_reason() -> Reason {
     Reason {
         code: String::new(),

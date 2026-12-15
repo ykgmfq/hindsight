@@ -36,6 +36,7 @@ use crate::ui::preferences;
 use crate::ui::score_page::views;
 use crate::ui::take_page::{self, Content};
 
+/// The tests of this module.
 pub fn tests() -> Vec<Test> {
     vec![
         Test::new(
@@ -59,6 +60,7 @@ pub fn tests() -> Vec<Test> {
 struct Pseudo;
 
 impl Pseudo {
+    /// Switches pseudo mode on for this thread.
     fn on() -> Pseudo {
         i18n::force_pseudo(Some(true));
         Pseudo
@@ -74,9 +76,12 @@ impl Drop for Pseudo {
 /// What libadwaita itself puts on screen with its own translations: the back button of a
 /// navigation page and the tooltip of the button that dismisses a toast.
 const TOOLKIT_ICONS: [&str; 1] = ["go-previous-symbolic"];
+/// See [`TOOLKIT_ICONS`].
 const TOOLKIT_TEXT: [&str; 1] = ["Dismiss"];
 
+/// The marker that opens a translated string in the pseudo-locale.
 const OPEN: char = '⟦';
+/// The marker that closes a translated string in the pseudo-locale.
 const CLOSE: char = '⟧';
 
 /// Text outside the brackets that is data and not UI text: whatever the test names with
@@ -112,12 +117,14 @@ fn bare_text(text: &str, data: &[String]) -> Option<String> {
     (!bare.is_empty()).then(|| format!("{bare:?} outside the markers in {text:?}"))
 }
 
+/// Whether the token is a note name such as `C4`, `B♭3` or `F♯`.
 fn note_name(token: &str) -> bool {
     let mut chars = token.chars();
     chars.next().is_some_and(|c| ('A'..='G').contains(&c))
         && chars.all(|c| c.is_ascii_digit() || matches!(c, '♯' | '♭' | '#'))
 }
 
+/// Whether the token is a Roman numeral naming a string or position.
 fn numeral(token: &str) -> bool {
     token.chars().all(|c| matches!(c, 'I' | 'V' | 'X'))
 }
@@ -131,6 +138,7 @@ struct Audit {
 }
 
 impl Audit {
+    /// Names `text` as data that may appear outside the markers.
     fn data(&mut self, text: impl Into<String>) {
         self.data.push(text.into());
     }
@@ -165,7 +173,7 @@ impl Audit {
     }
 
     /// The findings of a report: worded by the engine from its own templates, and shown as it
-    /// gives them (FR-019).
+    /// gives them.
     fn engine_findings(&mut self, report: &hindsight_core::AggregateReport) {
         for finding in &report.common.findings {
             self.data(finding.text.clone());
@@ -175,6 +183,7 @@ impl Audit {
         }
     }
 
+    /// Records `text` for the final judgement when it holds a letter and is not toolkit text.
     fn check(&mut self, scope: &str, kind: &str, text: &str) {
         if text.chars().any(char::is_alphabetic) && !TOOLKIT_TEXT.contains(&text) {
             self.seen
@@ -182,12 +191,14 @@ impl Audit {
         }
     }
 
+    /// [`Audit::check`] for text that may be absent.
     fn opt_check(&mut self, scope: &str, kind: &str, text: Option<impl AsRef<str>>) {
         if let Some(text) = text {
             self.check(scope, kind, text.as_ref());
         }
     }
 
+    /// Checks the label of every item of the menu model, including sections and submenus.
     fn menu(&mut self, scope: &str, model: &gtk::gio::MenuModel) {
         for i in 0..model.n_items() {
             let label = model.item_attribute_value(i, "label", None);
@@ -212,6 +223,7 @@ impl Audit {
         self.walk(scope, root.upcast_ref());
     }
 
+    /// Checks the widget and then its children, unless the toolkit owns what is below it.
     fn walk(&mut self, scope: &str, w: &gtk::Widget) {
         self.widget(scope, w);
         if w.is::<gtk::ShortcutsWindow>() {
@@ -235,6 +247,7 @@ impl Audit {
         }
     }
 
+    /// Checks the title of a shortcut, group or section of the shortcuts window.
     fn shortcut(&mut self, scope: &str, w: &gtk::Widget) {
         if let Some(shortcut) = w.downcast_ref::<gtk::ShortcutsShortcut>() {
             self.opt_check(scope, "shortcut", shortcut.title());
@@ -247,6 +260,7 @@ impl Audit {
         }
     }
 
+    /// Checks every text the widget's own type holds.
     fn widget(&mut self, scope: &str, w: &gtk::Widget) {
         self.opt_check(scope, "tooltip", w.tooltip_text());
         if let Some(window) = w.downcast_ref::<gtk::Window>() {
@@ -336,6 +350,7 @@ impl Audit {
         }
     }
 
+    /// The strings seen without markers, and the icon buttons that have no name.
     fn failures(&self) -> Vec<String> {
         let mut failures: Vec<String> = self
             .seen
@@ -363,6 +378,7 @@ impl Audit {
         }
     }
 
+    /// Asserts that the walk saw some text and that none of it lacks the markers.
     fn assert_clean(&self) {
         let failures = self.failures();
         assert!(
@@ -375,20 +391,23 @@ impl Audit {
     }
 }
 
+/// Analyses run on a worker thread, so waits for them are long.
 const ANALYSIS: Duration = Duration::from_secs(180);
 
-/// Scans `scope` once now and returns.
+/// Scans the whole window and its latest toast under `scope`, naming the session's data first.
 fn scan_window(audit: &mut Audit, scope: &str, fx: &Fixture) {
     audit.data_of(&fx.session);
     audit.scan(scope, fx.window.window());
     audit.opt_check(scope, "toast", fx.window.last_toast());
 }
 
+/// Shows the view of the score page and lets it settle.
 fn show_view(fx: &Fixture, view: &str) {
     fx.window.score_page().show_view(view);
     support::settle();
 }
 
+/// The empty state, the import dialogs, and the score page of every kind of score are bracketed.
 fn main_screens_and_import_dialogs() {
     let _pseudo = Pseudo::on();
     let mut audit = Audit::default();
@@ -546,6 +565,7 @@ fn takes_and_take_page() {
     audit.assert_clean();
 }
 
+/// The take page in each state and with each banner is bracketed.
 fn take_states_and_banners() {
     let _pseudo = Pseudo::on();
     let mut audit = Audit::default();
@@ -658,10 +678,12 @@ fn take_states_and_banners() {
     audit.assert_clean();
 }
 
+/// Scans the take page of the setup while its analysis runs.
 fn scan_page(audit: &mut Audit, s: &crate::report::Setup) {
     audit.scan("take page while it runs", s.page.page());
 }
 
+/// The rating prompt, and the page once the take is rated, are bracketed.
 fn awaiting_rating_prompt() {
     let _pseudo = Pseudo::on();
     let mut audit = Audit::default();
@@ -698,6 +720,7 @@ fn awaiting_rating_prompt() {
     audit.assert_clean();
 }
 
+/// Every dialog and secondary window is bracketed.
 fn dialogs_and_windows() {
     let _pseudo = Pseudo::on();
     let mut audit = Audit::default();
@@ -818,6 +841,7 @@ fn dialogs_and_windows() {
     audit.assert_clean();
 }
 
+/// Destroys every open Keyboard Shortcuts window.
 fn close_shortcuts() {
     for window in gtk::Window::list_toplevels() {
         if let Some(window) = window.downcast_ref::<gtk::ShortcutsWindow>() {
@@ -943,6 +967,7 @@ fn accessible_names_are_translated() {
     );
 }
 
+/// The engine's stored copy of the take's recording, found below `dir`.
 fn find_stored(dir: &Path, take: &TakeId) -> std::path::PathBuf {
     fn walk(dir: &Path, take: &TakeId) -> Option<std::path::PathBuf> {
         for entry in fs::read_dir(dir).ok()? {
@@ -963,6 +988,7 @@ fn find_stored(dir: &Path, take: &TakeId) -> std::path::PathBuf {
     walk(dir, take).expect("the engine's stored copy")
 }
 
+/// Writes a mono 16-bit WAV file of silence that lasts `seconds`.
 fn silent_wav(path: &Path, seconds: f64) {
     let rate = 44_100u32;
     let samples = (f64::from(rate) * seconds) as u32;

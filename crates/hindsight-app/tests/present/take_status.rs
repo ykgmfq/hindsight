@@ -1,3 +1,5 @@
+//! `present::take_status`: the status a take shows for each combination of states.
+
 use hindsight_app::present::take_status::{
     TakeStatus, media_error_sentence, stage_words, take_status,
 };
@@ -6,6 +8,7 @@ use hindsight_core::{
     ReportId, ReviewStatus, SelfRating, Settings, Stage, Take, TakeState, Timestamp, Versions,
 };
 
+/// An unrated take in `state`.
 fn take(state: TakeState) -> Take {
     Take {
         id: "tak_00000000000000000000000000000001".parse().unwrap(),
@@ -22,6 +25,7 @@ fn take(state: TakeState) -> Take {
     }
 }
 
+/// The take with a rating.
 fn rated(mut t: Take) -> Take {
     t.rating = Some(SelfRating {
         value: Rating::Average,
@@ -31,6 +35,7 @@ fn rated(mut t: Take) -> Take {
     t
 }
 
+/// An analysis in `state` with fixed values for the rest.
 fn analysis(state: AnalysisState) -> Analysis {
     Analysis {
         id: "ana_00000000000000000000000000000001".parse().unwrap(),
@@ -61,6 +66,7 @@ fn analysis(state: AnalysisState) -> Analysis {
     }
 }
 
+/// An engine reason with the given code and message.
 fn reason(code: &str, message: &str) -> Reason {
     Reason {
         code: code.into(),
@@ -68,6 +74,7 @@ fn reason(code: &str, message: &str) -> Reason {
     }
 }
 
+/// A succeeded analysis with `outcome` and its reason.
 fn succeeded(outcome: Outcome, why: Option<Reason>) -> Analysis {
     let mut a = analysis(AnalysisState::Succeeded);
     a.outcome = Some(outcome);
@@ -82,6 +89,7 @@ const ON: Settings = Settings {
     ear_training_enabled: true,
 };
 
+/// The status with ear training off and no earlier report.
 fn status(t: &Take, a: Option<&Analysis>) -> TakeStatus {
     take_status(t, a, &OFF, None)
 }

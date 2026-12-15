@@ -30,6 +30,7 @@ const ANALYSIS: Duration = Duration::from_secs(180);
 const RATE: u32 = 44_100;
 const FLAT_C_SHARP_4: f64 = -18.0;
 
+/// The tests of this module.
 pub fn tests() -> Vec<Test> {
     vec![
         Test::new(
@@ -44,9 +45,6 @@ pub fn tests() -> Vec<Test> {
         Test::new("overview::left_out_takes_are_counted_by_reason", left_out),
     ]
 }
-
-// ---------------------------------------------------------------------------------------------
-// A synthesised performance of the etude.
 
 /// Cents from A4 = 440 Hz of the reference pitch of a written note (ADR 0006): equal temperament
 /// plus 1.955 cents per fifth from A.
@@ -64,6 +62,7 @@ fn reference_cents(name: &str, alter: i32, midi: i32) -> f64 {
     f64::from(midi - 69) * 100.0 + 1.955 * f64::from(base + 7 * alter - 3)
 }
 
+/// A sine-with-partials rendering of the score's single notes at `qpm`, as 16-bit samples.
 fn render(score: &Score, qpm: f64) -> Vec<i16> {
     const PARTIALS: [f64; 4] = [1.0, 0.6, 0.4, 0.3];
     let weight: f64 = PARTIALS.iter().sum();
@@ -111,6 +110,7 @@ fn render(score: &Score, qpm: f64) -> Vec<i16> {
         .collect()
 }
 
+/// Writes mono 16-bit samples as a WAV file.
 fn write_wav(path: &PathBuf, samples: &[i16]) {
     let data_len = (samples.len() * 2) as u32;
     let mut bytes = Vec::new();
@@ -132,9 +132,7 @@ fn write_wav(path: &PathBuf, samples: &[i16]) {
     fs::write(path, bytes).unwrap();
 }
 
-// ---------------------------------------------------------------------------------------------
-// The window over the etude.
-
+/// A window with the etude open, and the performances made for it.
 struct Etude {
     fx: Fixture,
     score: ScoreId,
@@ -143,6 +141,7 @@ struct Etude {
 }
 
 impl Etude {
+    /// Opens the etude in a window and selects it.
     fn new() -> Etude {
         let fx = Fixture::new();
         let summary = fx.open_with_defaults(&support::score("etude_marked.musicxml"));
@@ -155,6 +154,7 @@ impl Etude {
         }
     }
 
+    /// The session behind the window.
     fn session(&self) -> &hindsight_app::session::Session {
         &self.fx.session.session
     }
@@ -168,10 +168,12 @@ impl Etude {
         path
     }
 
+    /// Adds a take for each file through the window.
     fn add(&self, paths: &[PathBuf]) {
         self.fx.window.add_takes_paths(paths);
     }
 
+    /// The takes of the etude, read from the engine.
     fn takes(&self) -> Vec<hindsight_core::Take> {
         self.session().engine.takes(&self.score).unwrap()
     }
@@ -201,10 +203,12 @@ impl Etude {
         support::settle();
     }
 
+    /// The engine's aggregate report of the etude.
     fn aggregate(&self) -> AggregateReport {
         self.session().engine.aggregate_report(&self.score).unwrap()
     }
 
+    /// The Overview of the score page.
     fn overview(&self) -> &Overview {
         self.fx.window.score_page().overview()
     }
@@ -229,10 +233,12 @@ fn group_rows(overview: &Overview, title: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// A take count with its unit, as the Overview words it.
 fn takes_words(n: usize) -> String {
     ntr("{n} take", "{n} takes", n as u32).replace("{n}", &n.to_string())
 }
 
+/// Fills a subtitle template from `stat`.
 fn stat_line(label: &str, stat: &Stat, mean: fn(f64) -> String, sd: fn(f64) -> String) -> String {
     label
         .replace("{mean}", &mean(stat.mean.unwrap()))
@@ -240,6 +246,7 @@ fn stat_line(label: &str, stat: &Stat, mean: fn(f64) -> String, sd: fn(f64) -> S
         .replace("{n}", &format::n_label(stat.n))
 }
 
+/// The two subtitle lines the Overview should show for a group.
 fn expected_subtitle(stat: &GroupStat) -> String {
     [
         stat_line(
@@ -258,6 +265,7 @@ fn expected_subtitle(stat: &GroupStat) -> String {
     .join("\n")
 }
 
+/// Adds three performances at different tempi and waits until they are analysed.
 fn three_takes(etude: &mut Etude) {
     let files: Vec<_> = [90.0, 96.0, 102.0]
         .into_iter()
@@ -267,8 +275,7 @@ fn three_takes(etude: &mut Etude) {
     etude.settle(3);
 }
 
-// ---------------------------------------------------------------------------------------------
-
+/// Three takes give every grouping, the findings, the reference and the left-out notes.
 fn groups_and_findings() {
     let mut etude = Etude::new();
     three_takes(&mut etude);
@@ -276,7 +283,7 @@ fn groups_and_findings() {
     assert_eq!(report.included.len(), 3, "{:?}", report.excluded);
     assert!(etude.overview().shows_report());
 
-    // Acceptance 1: every grouping lists its groups with mean, sd and n.
+    // Every grouping lists its groups with mean, sd and n.
     let g = &report.common.groups;
     for (title, stats) in [
         (tr("By pitch"), &g.by_pitch),
@@ -300,7 +307,7 @@ fn groups_and_findings() {
     let mean = c_sharp.intonation_cents.mean.unwrap();
     assert!(mean < -10.0, "C#4 is {mean} cents from the reference");
 
-    // Acceptance 2: findings read as patterns with their n, and only the engine's appear.
+    // Findings read as patterns with their n, and only the engine's appear.
     let findings = &report.common.findings;
     assert!(
         findings.iter().any(|f| f.group.key == "C#4"),
@@ -324,7 +331,7 @@ fn groups_and_findings() {
     // Not low sample with three takes.
     assert!(!etude.overview().low_sample_banner().is_revealed());
 
-    // Acceptance 5: notes without string or fingering marks, left out of those groups.
+    // Notes without string or fingering marks are left out of those groups.
     let score = etude.session().score(&etude.score).unwrap();
     let notes = score.notes.as_ref().unwrap();
     let without_string = notes.iter().filter(|n| n.string.is_none()).count();
@@ -378,12 +385,13 @@ fn groups_and_findings() {
     );
 }
 
+/// An unreviewed score shows the engine's notice until it is reviewed.
 fn unreviewed() {
     let mut etude = Etude::new();
     three_takes(&mut etude);
     let report = etude.aggregate();
 
-    // Acceptance 6: an unreviewed score carries the notice the engine wrote.
+    // An unreviewed score carries the notice the engine wrote.
     assert_eq!(report.common.score_review_status, ReviewStatus::Unreviewed);
     let notice = report.common.unreviewed_notice.clone().expect("a notice");
     let banner = etude.overview().unreviewed_banner();
@@ -403,6 +411,7 @@ fn unreviewed() {
     ));
 }
 
+/// One take is a low sample with its n and no findings.
 fn one_take() {
     let mut etude = Etude::new();
     let file = etude.performance(96.0);
@@ -410,7 +419,7 @@ fn one_take() {
     etude.settle(1);
     let report = etude.aggregate();
 
-    // Acceptance 3: marked low sample, with n and no findings.
+    // The report is marked low sample, with n and no findings.
     assert!(report.common.low_sample);
     assert!(report.common.findings.is_empty());
     let overview = etude.overview();
@@ -423,7 +432,9 @@ fn one_take() {
     assert!(c_sharp.1.contains(&format::n_label(10)), "{c_sharp:?}");
 }
 
-/// Checks the Left out group against the engine's counts: `reasons` pairs a reason with its count.
+/// Checks the Left out group against the engine's counts.
+///
+/// `reasons` pairs each reason with its count, in the order of the engine's fields.
 fn assert_left_out(etude: &Etude, reasons: [(&str, usize); 4]) {
     let report = etude.aggregate();
     let excluded = &report.excluded;
@@ -443,6 +454,7 @@ fn assert_left_out(etude: &Etude, reasons: [(&str, usize); 4]) {
     assert!(!rows.iter().any(|(t, _)| t == &tr("No takes left out")));
 }
 
+/// Takes left out of the Overview are counted under their reasons.
 fn left_out() {
     let mut etude = Etude::new();
     let session = etude.fx.session.session.clone();
@@ -461,8 +473,8 @@ fn left_out() {
     session.refresh();
     support::settle();
 
-    // Acceptance 4: a take of another piece, a silent one and one without a recording are left
-    // out, each under its reason.
+    // A take of another piece, a silent one and one without a recording are left out, each
+    // under its reason.
     let report = etude.aggregate();
     assert_eq!(report.included.len(), 3);
     assert_eq!(report.takes_total, 6);

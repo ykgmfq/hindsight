@@ -1,5 +1,5 @@
-//! The narrowest supported width (360 px): the split view is collapsed, the bottom bar holds the
-//! view switcher, every function can be reached and only the score canvas scrolls sideways.
+//! The narrowest supported width: the split view is collapsed, the bottom bar holds the view
+//! switcher, every function can be reached and only the score canvas scrolls sideways.
 
 use std::fs;
 use std::time::Duration;
@@ -18,12 +18,14 @@ use crate::ui::score_page::{ScorePage, views};
 use crate::ui::take_page::{TakePage, views as take_views};
 use crate::ui::window::{MIN_WIDTH, Window};
 
+/// Analyses run on a worker thread, so waits for them are long.
 const ANALYSIS: Duration = Duration::from_secs(180);
 
 /// Longer than one line at 360 px even in the narrowest font.
 const LONG: &str = "A long sentence that has to wrap onto several lines to stay inside a narrow \
                     window instead of making the whole page wider than the window itself";
 
+/// The tests of this module.
 pub fn tests() -> Vec<Test> {
     vec![
         Test::new("adaptive::the_empty_state_fits", empty_state),
@@ -33,6 +35,7 @@ pub fn tests() -> Vec<Test> {
     ]
 }
 
+/// Narrows the window to the minimum width and waits until the split view has collapsed.
 fn narrow(window: &Window) {
     // The compositor sometimes drops the first resize.
     let mut tries = 0;
@@ -51,12 +54,14 @@ fn narrow(window: &Window) {
     support::settle();
 }
 
+/// Whether the widget is the scrolled window around the score canvas.
 fn is_canvas_scroller(widget: &gtk::Widget) -> bool {
     widget
         .downcast_ref::<gtk::ScrolledWindow>()
         .is_some_and(|s| s.child().is_some_and(|c| c.is::<ScoreCanvas>()))
 }
 
+/// Whether the widget sits inside the scrolled window around the score canvas.
 fn in_canvas_scroller(widget: &gtk::Widget) -> bool {
     widget
         .ancestor(gtk::ScrolledWindow::static_type())
@@ -76,6 +81,7 @@ fn in_canvas_scroller(widget: &gtk::Widget) -> bool {
         })
 }
 
+/// The widget's name and its first few ancestors, for failure messages.
 fn describe(widget: &gtk::Widget) -> String {
     let mut parts = Vec::new();
     let mut current = Some(widget.clone());
@@ -151,12 +157,14 @@ fn assert_fits(window: &Window, root: &impl IsA<gtk::Widget>, what: &str) {
     assert!(problems.is_empty(), "{what}:\n  {}", problems.join("\n  "));
 }
 
+/// Reveals the banner with a long title and a button.
 fn long_banner(banner: &adw::Banner) {
     banner.set_title(LONG);
     banner.set_button_label(Some(&tr("Show Latest Report")));
     banner.set_revealed(true);
 }
 
+/// Whether a mapped button with this label exists below `root`.
 fn mapped_button(root: &impl IsA<gtk::Widget>, label: &str) -> bool {
     descendants(root.upcast_ref()).into_iter().any(|w| {
         w.is_mapped()
@@ -165,6 +173,7 @@ fn mapped_button(root: &impl IsA<gtk::Widget>, label: &str) -> bool {
     })
 }
 
+/// The empty state fits the narrow window and keeps Open Score and the menu reachable.
 fn empty_state() {
     let fx = Fixture::new();
     narrow(&fx.window);
@@ -222,11 +231,13 @@ fn with_takes() -> (Fixture, TempDir) {
     (fx, dir)
 }
 
+/// Shows the view of the score page and lets it settle.
 fn show(page: &ScorePage, view: &str) {
     page.show_view(view);
     support::settle();
 }
 
+/// Every view of the score page, and the score list, fit and stay reachable.
 fn score_page() {
     let (fx, _dir) = with_takes();
     narrow(&fx.window);
@@ -290,6 +301,7 @@ fn score_page() {
     assert_fits(&fx.window, fx.window.window(), "score list");
 }
 
+/// Every view of the take page fits, with long banners revealed.
 fn take_page() {
     let (fx, _dir) = with_takes();
     narrow(&fx.window);
@@ -331,6 +343,7 @@ fn take_page() {
     }
 }
 
+/// The dialogs and the main menu fit the narrow window.
 fn dialogs() {
     let fx = Fixture::new();
     narrow(&fx.window);

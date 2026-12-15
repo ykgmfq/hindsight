@@ -44,6 +44,7 @@ struct Choices<T: Copy> {
 }
 
 impl<T: Copy + PartialEq> Choices<T> {
+    /// Radio buttons for `options`, with `selected` active.
     fn new(options: &[(String, T)], selected: T) -> Choices<T> {
         let mut buttons: Vec<(gtk::CheckButton, T)> = Vec::new();
         for (label, value) in options {
@@ -57,6 +58,7 @@ impl<T: Copy + PartialEq> Choices<T> {
         Choices { buttons }
     }
 
+    /// The value of the active button.
     fn selected(&self) -> T {
         self.buttons
             .iter()
@@ -64,6 +66,7 @@ impl<T: Copy + PartialEq> Choices<T> {
             .map_or(self.buttons[0].1, |(_, v)| *v)
     }
 
+    /// Adds a heading and the buttons to `container`.
     fn pack(&self, container: &gtk::Box, heading: &str) {
         let label = gtk::Label::builder()
             .label(heading)
@@ -77,6 +80,7 @@ impl<T: Copy + PartialEq> Choices<T> {
     }
 }
 
+/// The vertical box that holds a dialog's controls.
 fn column() -> gtk::Box {
     gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
@@ -84,6 +88,7 @@ fn column() -> gtk::Box {
         .build()
 }
 
+/// The review statuses with their labels, in the order the dialogs list them.
 fn status_options() -> Vec<(String, ReviewStatus)> {
     STATUSES
         .iter()
@@ -149,10 +154,12 @@ impl OriginDialog {
         }
     }
 
+    /// The origin radio buttons.
     pub fn provenance_buttons(&self) -> Vec<&gtk::CheckButton> {
         self.origin.buttons.iter().map(|(b, _)| b).collect()
     }
 
+    /// The review status radio buttons.
     pub fn status_buttons(&self) -> Vec<&gtk::CheckButton> {
         self.status.buttons.iter().map(|(b, _)| b).collect()
     }
@@ -190,6 +197,7 @@ pub struct PartDialog {
 }
 
 impl PartDialog {
+    /// The dialog for `parts`, with the first part chosen.
     pub fn new(parts: &[PartChoice]) -> PartDialog {
         let dialog = adw::AlertDialog::new(
             Some(&tr("Which part should be used?")),
@@ -222,6 +230,7 @@ impl PartDialog {
         }
     }
 
+    /// The part radio buttons.
     pub fn buttons(&self) -> Vec<&gtk::CheckButton> {
         self.parts.iter().map(|(b, _)| b).collect()
     }
@@ -252,6 +261,7 @@ pub struct ReviewDialog {
 }
 
 impl ReviewDialog {
+    /// The dialog with `current` chosen.
     pub fn new(current: ReviewStatus) -> ReviewDialog {
         let dialog = adw::AlertDialog::new(
             Some(&tr("Change Review Status")),
@@ -274,10 +284,12 @@ impl ReviewDialog {
         ReviewDialog { dialog, status }
     }
 
+    /// The review status radio buttons.
     pub fn buttons(&self) -> Vec<&gtk::CheckButton> {
         self.status.buttons.iter().map(|(b, _)| b).collect()
     }
 
+    /// The chosen status for **Change**, `None` for anything else.
     pub fn answer(&self, response: &str) -> Option<ReviewStatus> {
         (response == APPLY).then(|| self.status.selected())
     }
@@ -299,6 +311,7 @@ pub struct QuitDialog {
 }
 
 impl QuitDialog {
+    /// The dialog naming what `loss` counts.
     pub fn new(loss: &LossSummary) -> QuitDialog {
         let dialog = adw::AlertDialog::new(Some(&tr("Quit?")), Some(&loss.sentence()));
         dialog.add_response(CANCEL, &tr("Cancel"));
@@ -309,6 +322,7 @@ impl QuitDialog {
         QuitDialog { dialog }
     }
 
+    /// True for **Quit**.
     pub fn answer(&self, response: &str) -> bool {
         response == QUIT
     }
@@ -330,6 +344,7 @@ pub fn show_error(parent: &impl IsA<gtk::Widget>, heading: &str, sentence: &str)
     dialog.present(Some(parent));
 }
 
+/// One row of the shortcuts window.
 fn shortcut(title: &str, accelerator: &str) -> gtk::ShortcutsShortcut {
     gtk::ShortcutsShortcut::builder()
         .title(title)
@@ -337,6 +352,7 @@ fn shortcut(title: &str, accelerator: &str) -> gtk::ShortcutsShortcut {
         .build()
 }
 
+/// A titled group of `(name, accelerator)` rows.
 fn shortcut_group(title: &str, rows: &[(String, &str)]) -> gtk::ShortcutsGroup {
     let group = gtk::ShortcutsGroup::builder().title(title).build();
     for (name, keys) in rows {
@@ -345,7 +361,7 @@ fn shortcut_group(title: &str, rows: &[(String, &str)]) -> gtk::ShortcutsGroup {
     group
 }
 
-/// The Keyboard Shortcuts window, listing the keyboard table of the UI contract.
+/// The Keyboard Shortcuts window.
 pub fn shortcuts_window(parent: &impl IsA<gtk::Window>) -> gtk::ShortcutsWindow {
     let general = shortcut_group(
         &tr("General"),

@@ -19,6 +19,7 @@ use crate::support::{self, TempDir, TestSession};
 use crate::ui::dialogs::{OriginAnswer, OriginDialog, PartDialog, ReviewDialog};
 use crate::ui::score_list::ScoreList;
 
+/// The tests of this module.
 pub fn tests() -> Vec<Test> {
     vec![
         Test::new(
@@ -55,10 +56,12 @@ pub fn tests() -> Vec<Test> {
     ]
 }
 
+/// Runs a future to completion on the default main context.
 fn block_on<T>(future: impl std::future::Future<Output = T>) -> T {
     glib::MainContext::default().block_on(future)
 }
 
+/// Imports a hand-authored score fixture with the given review status.
 fn import(session: &Session, name: &str, status: ReviewStatus) -> ImportReply {
     let mut pending = PendingImport::new(support::score(name), false);
     pending.start();
@@ -66,6 +69,7 @@ fn import(session: &Session, name: &str, status: ReviewStatus) -> ImportReply {
     block_on(session.import(&mut pending))
 }
 
+/// The id of a score fixture imported without complaint.
 fn imported(session: &Session, name: &str) -> ScoreId {
     match import(session, name, ReviewStatus::Unreviewed) {
         ImportReply::Imported(s) | ImportReply::NameClash(s) => s.id,
@@ -73,10 +77,12 @@ fn imported(session: &Session, name: &str) -> ScoreId {
     }
 }
 
+/// The takes of a score, read from the engine.
 fn takes_of(session: &Session, score: &ScoreId) -> Vec<hindsight_core::Take> {
     session.engine.takes(score).unwrap()
 }
 
+/// The state of the take's newest analysis.
 fn latest_state(session: &Session, take: &TakeId) -> Option<AnalysisState> {
     session
         .engine
@@ -86,6 +92,7 @@ fn latest_state(session: &Session, take: &TakeId) -> Option<AnalysisState> {
         .map(|a| a.state)
 }
 
+/// Whether the take's newest analysis has ended.
 fn settled(session: &Session, take: &TakeId) -> bool {
     matches!(
         latest_state(session, take),
@@ -93,6 +100,7 @@ fn settled(session: &Session, take: &TakeId) -> bool {
     )
 }
 
+/// An import is answered as imported, then duplicate, then name clash.
 fn import_replies() {
     let ts = TestSession::new();
     let session = &ts.session;
@@ -121,6 +129,7 @@ fn import_replies() {
     assert_eq!(session.scores().unwrap().len(), 2);
 }
 
+/// A score with ambiguous parts asks for one and imports once it is chosen.
 fn import_part() {
     let ts = TestSession::new();
     let session = &ts.session;
@@ -141,6 +150,7 @@ fn import_part() {
     ));
 }
 
+/// A file that is not a score fails with a sentence that names it.
 fn import_failure() {
     let ts = TestSession::new();
     let dir = TempDir::new("broken");
@@ -157,6 +167,7 @@ fn import_failure() {
     assert_eq!(pending.state(), ImportState::Failed);
 }
 
+/// Reads are cached, and a review change refreshes them and notifies once.
 fn cached_reads() {
     let ts = TestSession::new();
     let session = &ts.session;
@@ -206,6 +217,7 @@ fn cached_reads() {
     assert_eq!(changes.get(), 1);
 }
 
+/// An inconsistent score refuses takes without creating any.
 fn inconsistent_refusal() {
     let ts = TestSession::new();
     let session = &ts.session;
@@ -220,6 +232,7 @@ fn inconsistent_refusal() {
     assert!(session.attach_queue.borrow().is_empty());
 }
 
+/// Added takes are copied, analysed and reported, and polling stops afterwards.
 fn takes_pipeline() {
     let ts = TestSession::new();
     let session = &ts.session;
@@ -265,6 +278,7 @@ fn takes_pipeline() {
     assert!(session.attach_queue.borrow().is_empty());
 }
 
+/// A rejected file leaves its take waiting, and a second file revives it.
 fn retry_media() {
     let ts = TestSession::new();
     let session = &ts.session;
@@ -293,6 +307,7 @@ fn retry_media() {
     );
 }
 
+/// A second analysis adds a second report record with the same result digest.
 fn analyse_again() {
     let ts = TestSession::new();
     let session = &ts.session;
@@ -323,6 +338,7 @@ fn analyse_again() {
     assert!(session.report_by_id(&records[0].report_id).is_ok());
 }
 
+/// The engine's stored copy of a take's recording below `dir`.
 fn find_stored(dir: &Path, take: &TakeId) -> Option<PathBuf> {
     for entry in fs::read_dir(dir).ok()? {
         let path = entry.ok()?.path();
@@ -340,6 +356,7 @@ fn find_stored(dir: &Path, take: &TakeId) -> Option<PathBuf> {
     None
 }
 
+/// A failed re-analysis after the stored copy is gone keeps the earlier report.
 fn stored_copy_changed() {
     let dir = TempDir::new("stored");
     let config = EngineConfig {
@@ -381,6 +398,7 @@ fn stored_copy_changed() {
     session.shutdown();
 }
 
+/// Under ear training no report is fetched until the take is rated.
 fn gate_holds_report() {
     let ts = TestSession::new();
     let session = &ts.session;
@@ -415,6 +433,7 @@ fn gate_holds_report() {
     assert_ne!(ErrorKind::RatingRequired, ErrorKind::NotFound);
 }
 
+/// The score list shows badges, keeps its selection across a rebuild and reports selections.
 fn score_list() {
     let ts = TestSession::new();
     let session = &ts.session;
@@ -472,6 +491,7 @@ fn score_list() {
     assert!(first.contains(&"Written by hand".to_string()));
 }
 
+/// The Score Origin dialog starts at its defaults and answers with the controls as set.
 fn origin_dialog() {
     let dialog = OriginDialog::new(
         Path::new("/scores/etude.musicxml"),
@@ -520,6 +540,7 @@ fn origin_dialog() {
     assert!(without.status_buttons()[1].is_active());
 }
 
+/// The Choose Part and Change Review Status dialogs answer only for their confirm response.
 fn part_and_review_dialogs() {
     use hindsight_app::session::PartChoice;
     let parts = [

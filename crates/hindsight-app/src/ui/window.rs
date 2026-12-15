@@ -22,7 +22,7 @@ use hindsight_app::session::{ImportReply, Session};
 
 /// Narrower than this the split view shows one page at a time.
 const COLLAPSE_BELOW: &str = "max-width: 600sp";
-/// Narrowest supported window (SC-012).
+/// Narrowest supported window width.
 pub const MIN_WIDTH: i32 = 360;
 
 /// Widget names, so tests and later code can find widgets by name.
@@ -64,8 +64,10 @@ pub mod actions {
     pub const VIEW: [&str; 3] = ["view-1", "view-2", "view-3"];
 }
 
+/// A callback of [`Window::connect_take_activated`].
 type TakeHook = Rc<dyn Fn(&Window, TakeId)>;
 
+/// The window's widgets and state, shared by every clone of [`Window`].
 struct Inner {
     window: adw::ApplicationWindow,
     app: adw::Application,
@@ -98,15 +100,18 @@ pub struct Window {
     inner: Rc<Inner>,
 }
 
+/// What signal handlers hold, so they do not keep the window alive.
 struct WeakWindow(Weak<Inner>);
 
 impl WeakWindow {
+    /// The window, unless it has been dropped.
     fn upgrade(&self) -> Option<Window> {
         self.0.upgrade().map(|inner| Window { inner })
     }
 }
 
 impl Window {
+    /// Builds the window for `app` over `session`; it stays alive until it is destroyed.
     pub fn new(app: &adw::Application, session: Rc<Session>) -> Window {
         let menu = main_menu();
         let menu_buttons = [menu_button(&menu), menu_button(&menu)];
@@ -183,34 +188,42 @@ impl Window {
         this
     }
 
+    /// A handle for signal handlers.
     fn weak(&self) -> WeakWindow {
         WeakWindow(Rc::downgrade(&self.inner))
     }
 
+    /// Shows the window.
     pub fn present(&self) {
         self.inner.window.present();
     }
 
+    /// The application window itself.
     pub fn window(&self) -> &adw::ApplicationWindow {
         &self.inner.window
     }
 
+    /// The engine session the window shows.
     pub fn session(&self) -> &Rc<Session> {
         &self.inner.session
     }
 
+    /// The stack that switches between the empty state and the scores.
     pub fn root_stack(&self) -> &gtk::Stack {
         &self.inner.root_stack
     }
 
+    /// The split view of the score sidebar and the content.
     pub fn split_view(&self) -> &adw::NavigationSplitView {
         &self.inner.split_view
     }
 
+    /// The sidebar list of scores.
     pub fn score_list(&self) -> &ScoreList {
         &self.inner.score_list
     }
 
+    /// The page of the selected score.
     pub fn score_page(&self) -> &ScorePage {
         &self.inner.score_page
     }
@@ -225,6 +238,7 @@ impl Window {
         self.inner.take_page.borrow().clone()
     }
 
+    /// The status page shown while no score is open.
     pub fn empty_state(&self) -> &adw::StatusPage {
         &self.inner.empty_state
     }
@@ -265,11 +279,13 @@ impl Window {
         self.inner.on_take.borrow_mut().push(Rc::new(callback));
     }
 
+    /// Shows a toast and remembers its text for [`last_toast`](Window::last_toast).
     fn toast(&self, text: String) {
         self.inner.toasts.add_toast(adw::Toast::new(&text));
         *self.inner.last_toast.borrow_mut() = Some(text);
     }
 
+    /// Adds a `win` action whose handler holds the window weakly.
     fn add_action(&self, name: &str, run: impl Fn(&Window) + 'static) {
         let action = gio::SimpleAction::new(name, None);
         let weak = self.weak();
@@ -281,6 +297,7 @@ impl Window {
         self.inner.window.add_action(&action);
     }
 
+    /// Registers the window and application actions and their keyboard accelerators.
     fn add_actions(&self) {
         let app = &self.inner.app;
         self.add_action(actions::OPEN_SCORE, |w| w.choose_score());
@@ -325,6 +342,7 @@ impl Window {
         }
     }
 
+    /// The **Add Takes** action, which is enabled only while the selected score accepts takes.
     fn add_takes_action(&self) -> Option<gio::SimpleAction> {
         self.inner
             .window
@@ -332,6 +350,7 @@ impl Window {
             .and_then(|a| a.downcast::<gio::SimpleAction>().ok())
     }
 
+    /// Wires the session, the sidebar, the pages and the close request to the window.
     fn connect_signals(&self) {
         let inner = &self.inner;
         let weak = self.weak();
@@ -429,12 +448,14 @@ impl Window {
         *inner.take_page.borrow_mut() = Some(page);
     }
 
+    /// Enables **Add Takes** only while the selected score accepts takes.
     fn update_add_takes(&self) {
         if let Some(action) = self.add_takes_action() {
             action.set_enabled(self.inner.score_page.accepts_takes());
         }
     }
 
+    /// Shows the selected score, or the "Select a score" page for `None`.
     fn show_score(&self, id: Option<ScoreId>) {
         let inner = &self.inner;
         let shown = id.is_some();
@@ -451,6 +472,7 @@ impl Window {
         self.update_add_takes();
     }
 
+    /// Switches the visible page's view stack to its `index`th view.
     fn show_view(&self, index: usize) {
         let Some(page) = self.inner.nav_view.visible_page() else {
             return;
@@ -467,12 +489,14 @@ impl Window {
         }
     }
 
+    /// Opens the main menu of the header bar that is on screen.
     fn open_main_menu(&self) {
         if let Some(button) = self.inner.menu_buttons.iter().find(|b| b.is_mapped()) {
             button.popup();
         }
     }
 
+    /// Shows the About dialog.
     fn show_about(&self) {
         let about = adw::AboutDialog::builder()
             .application_name(tr("Hindsight"))
@@ -482,8 +506,7 @@ impl Window {
         about.present(Some(&self.inner.window));
     }
 
-    // Opening scores.
-
+    /// Asks for a score file and imports it.
     fn choose_score(&self) {
         let window = self.clone();
         glib::spawn_future_local(async move {
@@ -514,6 +537,7 @@ impl Window {
         });
     }
 
+    /// Walks one score file through the origin and part dialogs until it is imported or stopped.
     async fn import_flow(&self, path: PathBuf) {
         let inner = &self.inner;
         let parent = &inner.window;
@@ -591,6 +615,7 @@ impl Window {
         }
     }
 
+    /// Asks for an OMR sidecar file.
     async fn choose_sidecar(&self) -> Option<PathBuf> {
         let dialog = gtk::FileDialog::builder()
             .title(tr("Add OMR Sidecar"))
@@ -600,8 +625,7 @@ impl Window {
         pick(dialog.open_future(Some(&self.inner.window)).await)
     }
 
-    // Adding takes.
-
+    /// Asks for recordings and adds a take for each.
     fn choose_takes(&self) {
         let window = self.clone();
         glib::spawn_future_local(async move {
@@ -648,6 +672,7 @@ impl Window {
         }
     }
 
+    /// Asks for a replacement recording for a take whose file was rejected.
     fn choose_another_file(&self, take: TakeId) {
         let window = self.clone();
         glib::spawn_future_local(async move {
@@ -666,8 +691,6 @@ impl Window {
     pub fn retry_media_path(&self, take: &TakeId, path: PathBuf) {
         self.inner.session.retry_media(take, path);
     }
-
-    // Quitting.
 
     /// True when the window may close or the app quit now. Otherwise the Quit? dialog is shown,
     /// and **Quit** repeats the request.
@@ -701,6 +724,7 @@ impl Window {
         false
     }
 
+    /// What quitting would lose, or `None` when the engine cannot say.
     fn loss(&self) -> Option<LossSummary> {
         let session = &self.inner.session;
         let reports = session.report_history.borrow().values().map(Vec::len).sum();
@@ -708,12 +732,14 @@ impl Window {
     }
 }
 
+/// What a quit request closes.
 #[derive(Clone, Copy)]
 enum Quit {
     Window,
     Application,
 }
 
+/// Where the OMR sidecar of a score would sit.
 fn sidecar_beside(score: &Path) -> PathBuf {
     let stem = score
         .file_stem()
@@ -727,10 +753,12 @@ fn sidecar_unknowable(score: &Path) -> bool {
     score.starts_with("/run/user") && score.components().any(|c| c.as_os_str() == "doc")
 }
 
+/// The local path of a chosen file; `None` when the dialog was dismissed or the file is remote.
 fn pick(chosen: Result<gio::File, glib::Error>) -> Option<PathBuf> {
     chosen.ok().and_then(|file| file.path())
 }
 
+/// A file dialog's filter list holding one filter by suffix and MIME type.
 fn filters(name: &str, suffixes: &[&str], mime_types: &[&str]) -> gio::ListStore {
     let filter = gtk::FileFilter::new();
     filter.set_name(Some(name));
@@ -745,6 +773,7 @@ fn filters(name: &str, suffixes: &[&str], mime_types: &[&str]) -> gio::ListStore
     store
 }
 
+/// The file filter for recordings.
 fn media_filters() -> gio::ListStore {
     filters(&tr("Audio and video"), &[], &["audio/*", "video/*"])
 }
@@ -765,6 +794,7 @@ fn find_view_stack(widget: &gtk::Widget) -> Option<adw::ViewStack> {
     None
 }
 
+/// The primary menu: preferences, shortcuts and About.
 fn main_menu() -> gio::Menu {
     let menu = gio::Menu::new();
     let settings = gio::Menu::new();
@@ -777,6 +807,7 @@ fn main_menu() -> gio::Menu {
     menu
 }
 
+/// A header bar button that opens `menu`.
 fn menu_button(menu: &gio::Menu) -> gtk::MenuButton {
     gtk::MenuButton::builder()
         .name(names::MENU_BUTTON)
@@ -786,6 +817,7 @@ fn menu_button(menu: &gio::Menu) -> gtk::MenuButton {
         .build()
 }
 
+/// An **Open Score…** button that triggers the `open-score` action.
 fn open_button(name: &str) -> gtk::Button {
     gtk::Button::builder()
         .name(name)
@@ -796,6 +828,7 @@ fn open_button(name: &str) -> gtk::Button {
         .build()
 }
 
+/// The page shown while no score is open, with its status page and open button.
 fn empty_page(menu_button: &gtk::MenuButton) -> (adw::ToolbarView, adw::StatusPage, gtk::Button) {
     let button = open_button(names::EMPTY_OPEN_BUTTON);
     button.add_css_class("suggested-action");
@@ -831,6 +864,7 @@ fn nothing_selected() -> adw::ToolbarView {
     view
 }
 
+/// The sidebar of scores beside `content`, with the sidebar's open button.
 fn split_view(
     menu_button: &gtk::MenuButton,
     list: &ScoreList,

@@ -29,7 +29,7 @@ use hindsight_app::present::gate::{Visibility, gate};
 use hindsight_app::present::marks::{OccurrenceChoice, marks};
 use hindsight_app::present::take_status::{TakeStatus, take_status};
 
-/// Widget names, so tests and later code can find widgets by name.
+/// Widget names, so tests can find widgets by name.
 pub mod names {
     pub const PAGE: &str = "take-page";
     pub const CONTENT: &str = "take-content";
@@ -59,6 +59,7 @@ pub mod views {
 /// The action `Ctrl+R` and the header button run, in the `take` group of the page.
 const ANALYSE_AGAIN_ACTION: &str = "take.analyse-again";
 
+/// Page names of the outer stack.
 mod pages {
     pub const STATE: &str = "state";
     pub const PROMPT: &str = "prompt";
@@ -75,10 +76,12 @@ pub enum Content {
     Report,
 }
 
+/// The translated name of a review status.
 pub fn review_status_text(status: ReviewStatus) -> String {
     overview::review_status_text(status)
 }
 
+/// The translated name of a rating.
 pub fn rating_text(rating: Rating) -> String {
     match rating {
         Rating::Poor => tr("Poor"),
@@ -87,6 +90,7 @@ pub fn rating_text(rating: Rating) -> String {
     }
 }
 
+/// The translated name of an analysis outcome.
 fn outcome_words(outcome: Outcome) -> String {
     match outcome {
         Outcome::Analysed => tr("Analysed"),
@@ -131,6 +135,7 @@ pub struct DetailRow {
 }
 
 impl DetailRow {
+    /// A row with `label` and `value`; an empty value makes it a heading.
     fn new(label: String, value: impl Into<String>) -> DetailRow {
         DetailRow {
             label,
@@ -139,6 +144,7 @@ impl DetailRow {
     }
 }
 
+/// `value`, or a dash when there is none.
 fn or_missing(value: Option<String>) -> String {
     value.unwrap_or_else(|| "\u{2013}".to_string())
 }
@@ -214,6 +220,7 @@ pub fn details_text(rows: &[DetailRow]) -> String {
         .join(". ")
 }
 
+/// How the Summary view builds a section from its rows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SectionKind {
     Plain,
@@ -232,6 +239,7 @@ pub struct SummarySection {
 }
 
 impl SummarySection {
+    /// A section of plain `(title, value)` rows.
     fn plain(title: String, rows: Vec<(String, String)>) -> SummarySection {
         SummarySection {
             title,
@@ -242,6 +250,7 @@ impl SummarySection {
     }
 }
 
+/// A `(title, value)` row of a summary section.
 fn row(title: String, value: impl ToString) -> (String, String) {
     (title, value.to_string())
 }
@@ -356,6 +365,7 @@ fn occurrence_options(report: &TakeReport) -> Vec<OccurrenceChoice> {
     options
 }
 
+/// The translated entry of the occurrence switcher.
 fn occurrence_label(choice: OccurrenceChoice) -> String {
     match choice {
         OccurrenceChoice::Latest => tr("Latest"),
@@ -364,6 +374,7 @@ fn occurrence_label(choice: OccurrenceChoice) -> String {
     }
 }
 
+/// A row with a right-aligned value; an empty `value` leaves the title alone.
 fn value_row(title: &str, value: &str) -> adw::ActionRow {
     let row = adw::ActionRow::builder()
         .title(title)
@@ -384,6 +395,7 @@ fn value_row(title: &str, value: &str) -> adw::ActionRow {
     row
 }
 
+/// A list box in the boxed-list style, without selection.
 fn boxed_list() -> gtk::ListBox {
     gtk::ListBox::builder()
         .selection_mode(gtk::SelectionMode::None)
@@ -430,6 +442,7 @@ fn report_card(heading: &str, record: &ReportRecord, report: &TakeReport) -> gtk
     card
 }
 
+/// A no-argument callback that is safe to hand to GTK signals.
 type Handler = Rc<dyn Fn()>;
 
 /// What the heavy rendering was last done for; an equal key means nothing to redo.
@@ -440,6 +453,7 @@ struct RenderKey {
     viewing: Option<ReportId>,
 }
 
+/// The page's widgets and state, shared by every clone of [`TakePage`].
 struct State {
     session: Rc<Session>,
     score: ScoreId,
@@ -494,6 +508,7 @@ pub struct TakePage {
 }
 
 impl TakePage {
+    /// The page of `take` in `score`, already refreshed from the session.
     pub fn new(session: Rc<Session>, score: ScoreId, take: TakeId) -> TakePage {
         let canvas = ScoreCanvas::new();
         canvas.set_reserve_mark_room(true);
@@ -703,6 +718,7 @@ impl TakePage {
         page
     }
 
+    /// Keeps the canvas, the Notes table and the details in step, and wires the buttons.
     fn connect_signals(&self) {
         let s = &self.state;
         let on = |f: fn(&TakePage)| -> Handler {
@@ -767,17 +783,17 @@ impl TakePage {
         });
     }
 
+    /// A handle for signal handlers, so they do not keep the page alive.
     fn weak(&self) -> Weak<State> {
         Rc::downgrade(&self.state)
     }
 
+    /// The page behind a handle from [`weak`](TakePage::weak), unless it was dropped.
     fn upgrade(weak: &Weak<State>) -> Option<TakePage> {
         weak.upgrade().map(|state| TakePage { state })
     }
 
-    // -----------------------------------------------------------------------------------------
-    // Accessors.
-
+    /// The navigation page to push.
     pub fn page(&self) -> &adw::NavigationPage {
         &self.state.page
     }
@@ -787,26 +803,32 @@ impl TakePage {
         &self.state.view_stack
     }
 
+    /// The canvas of the Notation view.
     pub fn canvas(&self) -> &ScoreCanvas {
         &self.state.canvas
     }
 
+    /// The table of the Notes view.
     pub fn notes_table(&self) -> &NotesTable {
         &self.state.table
     }
 
+    /// The **Analyse Again** button in the header.
     pub fn analyse_again_button(&self) -> &gtk::Button {
         &self.state.analyse_again
     }
 
+    /// The page that states the take's status in words.
     pub fn status_page(&self) -> &adw::StatusPage {
         &self.state.state_page
     }
 
+    /// The analysis progress bar of the status page.
     pub fn progress(&self) -> &gtk::ProgressBar {
         &self.state.progress
     }
 
+    /// The banner that carries the engine's unreviewed-score notice.
     pub fn unreviewed_banner(&self) -> &adw::Banner {
         &self.state.unreviewed
     }
@@ -826,22 +848,27 @@ impl TakePage {
         &self.state.earlier
     }
 
+    /// The drop-down that picks which occurrence of a repeated note carries the marks.
     pub fn occurrence_switcher(&self) -> &gtk::DropDown {
         &self.state.occurrence
     }
 
+    /// Whether the occurrence switcher is shown, which it is only when a note was played twice.
     pub fn occurrence_switcher_visible(&self) -> bool {
         self.state.occurrence_row.is_visible()
     }
 
+    /// The occurrence the marks are drawn for.
     pub fn occurrence(&self) -> OccurrenceChoice {
         self.state.choice.get()
     }
 
+    /// The occurrences the switcher offers.
     pub fn occurrence_choices(&self) -> Vec<OccurrenceChoice> {
         self.state.choices.borrow().clone()
     }
 
+    /// What the page shows now.
     pub fn content(&self) -> Content {
         match self.state.outer.visible_child_name().as_deref() {
             Some(pages::REPORT) => Content::Report,
@@ -860,10 +887,12 @@ impl TakePage {
         self.state.marks.get()
     }
 
+    /// The rows of the note details panel.
     pub fn detail_rows(&self) -> Vec<DetailRow> {
         self.state.rows.borrow().clone()
     }
 
+    /// The text of the note details panel.
     pub fn details_text(&self) -> String {
         details_text(&self.state.rows.borrow())
     }
@@ -873,12 +902,10 @@ impl TakePage {
         self.state.announcements.borrow().clone()
     }
 
+    /// The sections of the Summary view.
     pub fn summary_sections(&self) -> Vec<SummarySection> {
         self.state.sections.borrow().clone()
     }
-
-    // -----------------------------------------------------------------------------------------
-    // Actions.
 
     /// Selects a note in the canvas, the Notes table and the details, as the player does.
     pub fn select_note(&self, note_id: &str) {
@@ -903,11 +930,13 @@ impl TakePage {
         self.refresh();
     }
 
+    /// Goes back from an earlier report to the latest one.
     pub fn show_latest_report(&self) {
         *self.state.viewing.borrow_mut() = None;
         self.refresh();
     }
 
+    /// Records the player's rating, which lets the gate show the report.
     fn rate(&self, rating: Rating) {
         let s = &self.state;
         let outcome = s
@@ -923,9 +952,6 @@ impl TakePage {
         // Other views of the take, such as its row, learn that the report is now shown.
         s.session.refresh();
     }
-
-    // -----------------------------------------------------------------------------------------
-    // Refresh.
 
     /// Reads the take again and shows what the gate allows. The report is fetched only when the
     /// gate has let it through.
@@ -965,6 +991,7 @@ impl TakePage {
         }
     }
 
+    /// Shows a report when the status has one, else the status in words.
     fn refresh_shown(&self, take: &Take, analyses: &[Analysis], status: &TakeStatus) {
         let report = match status {
             TakeStatus::CopyingMedia
@@ -988,6 +1015,7 @@ impl TakePage {
         }
     }
 
+    /// The report with this id, read from the engine once.
     fn cached(&self, id: &ReportId) -> Option<Rc<TakeReport>> {
         let s = &self.state;
         if let Some(report) = s.reports.borrow().get(id) {
@@ -1035,6 +1063,7 @@ impl TakePage {
         Some(report)
     }
 
+    /// The reason a new analysis failed, when the status says it did.
     fn failure_sentence(&self, status: &TakeStatus, take: &Take) -> Option<String> {
         let TakeStatus::AnalysisFailed { reason, .. } = status else {
             return None;
@@ -1046,9 +1075,7 @@ impl TakePage {
         Some(reason_sentence(&reason.code, &reason.message, &ctx)).filter(|s| !s.is_empty())
     }
 
-    // -----------------------------------------------------------------------------------------
-    // The states and the prompt: words only, no figure.
-
+    /// Shows the status in words, with no figure.
     fn show_state(&self, status: &TakeStatus, take: &Take) {
         let s = &self.state;
         self.drop_prompt();
@@ -1072,6 +1099,7 @@ impl TakePage {
         s.outer.set_visible_child_name(pages::STATE);
     }
 
+    /// Shows the rating prompt in place of the whole page.
     fn show_prompt(&self) {
         let s = &self.state;
         if s.prompt.borrow().is_none() {
@@ -1082,6 +1110,7 @@ impl TakePage {
         s.outer.set_visible_child_name(pages::PROMPT);
     }
 
+    /// The prompt with one button per rating.
     fn build_prompt(&self) -> adw::StatusPage {
         let buttons = gtk::Box::builder()
             .orientation(gtk::Orientation::Horizontal)
@@ -1123,9 +1152,6 @@ impl TakePage {
         }
     }
 
-    // -----------------------------------------------------------------------------------------
-    // The report.
-
     /// Removes everything derived from a report from the widgets, so a page the gate holds back
     /// carries none of it, not even in a hidden view.
     fn forget_report(&self) {
@@ -1157,6 +1183,7 @@ impl TakePage {
         self.set_occurrences(&[OccurrenceChoice::Latest]);
     }
 
+    /// Shows the report page and renders `report` unless it is already rendered.
     fn show_report_page(&self, report: &Rc<TakeReport>, failure: Option<String>) {
         let s = &self.state;
         self.drop_prompt();
@@ -1179,6 +1206,7 @@ impl TakePage {
         self.render(report, &records);
     }
 
+    /// Fills every view of the page from `report`.
     fn render(&self, report: &TakeReport, records: &[ReportRecord]) {
         let s = &self.state;
         let common = &report.common;
@@ -1238,6 +1266,7 @@ impl TakePage {
         self.show_details(selected.as_deref(), false);
     }
 
+    /// Offers `options` in the switcher, keeping the current choice when it is still among them.
     fn set_occurrences(&self, options: &[OccurrenceChoice]) {
         let s = &self.state;
         let current = if options.contains(&s.choice.get()) {
@@ -1257,6 +1286,7 @@ impl TakePage {
         s.occurrence_row.set_visible(options.len() > 1);
     }
 
+    /// Gives the canvas the marks of the shown report for the chosen occurrence.
     fn apply_marks(&self) {
         let s = &self.state;
         let shown = s.shown.borrow().clone();
@@ -1293,6 +1323,7 @@ impl TakePage {
         }
     }
 
+    /// Announces `text` to screen readers from the widget the player is working in.
     fn announce(&self, text: &str) {
         let s = &self.state;
         s.announcements.borrow_mut().push(text.to_string());
@@ -1304,6 +1335,7 @@ impl TakePage {
         }
     }
 
+    /// Removes the Summary view's groups.
     fn clear_summary(&self) {
         let s = &self.state;
         for group in s.summary_groups.borrow_mut().drain(..) {
@@ -1312,6 +1344,8 @@ impl TakePage {
         s.sections.borrow_mut().clear();
     }
 
+    /// Builds the Summary view: the report's sections, the comparison with the previous report
+    /// and the list of earlier reports.
     fn rebuild_summary(&self, report: &TakeReport, records: &[ReportRecord]) {
         let s = &self.state;
         self.clear_summary();
@@ -1419,6 +1453,7 @@ impl TakePage {
     }
 }
 
+/// A caption label for the facts above the report.
 fn header_label() -> gtk::Label {
     gtk::Label::builder()
         .xalign(0.0)
@@ -1427,6 +1462,7 @@ fn header_label() -> gtk::Label {
         .build()
 }
 
+/// The labelled drop-down row for choosing an occurrence, hidden until it is needed.
 fn occurrence_switcher() -> (gtk::Box, gtk::DropDown) {
     let drop_down = gtk::DropDown::builder()
         .name(names::OCCURRENCE)

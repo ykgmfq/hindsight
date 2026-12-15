@@ -1,3 +1,5 @@
+//! `present::format`: signs, rounding and units of the figures.
+
 use hindsight_app::present::format::*;
 
 #[test]
