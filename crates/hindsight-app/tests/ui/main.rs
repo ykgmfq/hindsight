@@ -27,6 +27,7 @@ mod session_tests;
 mod silence;
 mod smoke;
 mod takes;
+mod walkthrough;
 mod widgets;
 
 use std::panic::{self, AssertUnwindSafe};
@@ -64,6 +65,7 @@ fn all_tests() -> Vec<Test> {
     tests.extend(overview::tests());
     tests.extend(pseudo::tests());
     tests.extend(silence::tests());
+    tests.extend(walkthrough::tests());
     tests
 }
 

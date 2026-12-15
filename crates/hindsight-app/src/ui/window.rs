@@ -173,6 +173,13 @@ impl Window {
         };
         this.add_actions();
         this.connect_signals();
+        // Every handler holds the window weakly, so a caller that drops its handle after
+        // `present` would leave a window whose actions and shortcuts do nothing. The window
+        // keeps itself alive until it is destroyed.
+        let keep = Rc::new(RefCell::new(Some(this.clone())));
+        this.inner.window.connect_destroy(move |_| {
+            keep.borrow_mut().take();
+        });
         this
     }
 

@@ -105,3 +105,74 @@ cargo test -p hindsight-app --test ui -- pseudo    # every visible label carries
 - A HIG review against the checklist in `crates/hindsight-app/tests/manual/hig-review.md`, ending with no open findings.
 - A usability test of 10 players: find a given note's deviation, and say whether it was sharp or flat and early or late.
   The target is ≥ 9 of 10, and the tier constants are tuned here if needed.
+
+## Walkthrough record (automated)
+
+No human walked §3; every row below is exercised by `cargo test -p hindsight-app --test ui` (GTK 4.18, libadwaita 1.7, headless mutter), 105 tests (9 of them `walkthrough::`), all passing.
+Tests named `walkthrough::` were added for this record.
+Rows marked **new** had no or weak coverage before.
+
+| # | Tests |
+|---|---|
+| 1 | `import::origin_dialog_defaults_then_the_score_appears`, `import::cancelling_the_origin_dialog_adds_nothing`, `session::origin_dialog_defaults_and_answers`, `keyboard::every_shortcut_is_bound_to_its_action` |
+| 2 | `import::sidecar_skips_the_origin_dialog` |
+| 3 | `import::inconsistent_score_lists_issues_and_refuses_takes`, `takes::an_inconsistent_score_adds_nothing`, `session::inconsistent_score_refuses_takes` |
+| 4 | `import::playing_order_is_shown_beside_the_written_structure`, **new** `walkthrough::repeat_barlines_and_ending_brackets_are_drawn` |
+| 5 | `import::duplicate_toasts_and_name_clash_banners`, `session::import_then_duplicate_then_name_clash` |
+| 6 | `import::review_status_changes_everywhere_but_earlier_reports`, `session::part_and_review_dialogs`, `session::reads_are_cached_and_review_changes_notify` |
+| 7 | `import::invalid_files_give_sentences_and_add_nothing`, `session::import_failure_has_a_sentence`, **new** `walkthrough::an_explicit_sidecar_that_is_invalid_adds_nothing` (the chooser behind **Add OMR sidecar…** is not drivable) |
+| 8 | `import::choose_part_lists_the_engine_parts`, `session::import_asks_for_a_part` |
+| 9 | `takes::two_files_become_two_takes_and_the_second_is_queued`, `keyboard::the_actions_behind_the_shortcuts_do_their_job` |
+| 10 | `takes::the_track_used_and_its_reason_are_shown` |
+| 11 | `takes::rejected_files_say_why_and_can_be_replaced`, `takes::an_incomplete_take_shows_only_its_state`, `session::rejected_media_can_be_retried`, **new** (no analysis, no report) `walkthrough::recordings_are_only_read_in_every_take_scenario` |
+| 12 | `takes::a_short_silent_recording_is_kept_as_not_analysable`, `report::not_analysable_shows_banner_and_no_marks` |
+| 13 | `report::analysing_take_shows_only_its_state`, **new** `walkthrough::the_app_answers_at_once_while_analysing` (switch score, scroll, open take, each < 100 ms under load) |
+| 14 | `report::summary_shows_the_report_figures`, `canvas::marks_appear_and_follow_layout`, `silence::open_score_add_take_read_report` |
+| 15 | `report::selecting_a_note_fills_details_and_announces`, `report::notes_table_selection_follows_the_canvas`, `keyboard::controls_and_states_have_names_and_roles`, `canvas::arrow_keys_move_along_order` |
+| 16 | `report::occurrence_switcher_only_with_several_occurrences`, **new** `walkthrough::a_restart_is_drawn_and_listed_and_the_rest_is_aligned` |
+| 17 | `report::low_confidence_shows_banner_and_no_marks` |
+| 18 | `report::analyse_again_shows_both_reports`, `report::ctrl_r_is_bound_to_analyse_again`, `report::comparison_line_words`, `session::analyse_again_adds_a_report_record` |
+| 18a | `report::stored_copy_changed_keeps_the_earlier_report`, `session::stored_copy_changed_keeps_earlier_report` |
+| 19 | `overview::groups_findings_marks_and_reference`, `widgets::overview_shows_the_aggregate` |
+| 20 | `gate::unrated_take_shows_only_the_prompt`, `gate::score_page_row_and_overview_hold_back_an_unrated_take`, `gate::rating_returns_the_report_and_locks`, `keyboard::the_rating_prompt_is_named_and_reachable`, `session::gate_withholds_the_report_until_rated` |
+| 21 | `gate::toggling_affects_only_unreturned_reports`, `gate::preferences_switch_reaches_open_pages`, `widgets::preferences_switch_sets_ear_training` |
+| 22 | `takes::quit_asks_when_takes_exist`, `loss::the_full_sentence_with_a_running_analysis` (`tests/present`), **new** `walkthrough::quit_names_a_running_analysis_and_cancel_keeps_it` |
+| 23 | `adaptive::*` (360 px), `smoke::narrow_window_collapses`, `import::switcher_moves_to_the_bottom_bar_when_narrow`, `canvas::follows_light_dark_and_high_contrast`, `canvas::repaints_on_style_notifications`, `canvas::fixed_staff_size_and_text_scale`, `canvas::no_zoom`, `canvas::scrolls_horizontally_only_for_wide_measures` |
+| FR-014 | **new** sha256, mtime, size and directory listing after each file-adding scenario: `walkthrough::scores_are_only_read_in_every_opening_scenario` (1 to 5, 7, 8), `walkthrough::an_explicit_sidecar_that_is_invalid_adds_nothing`, `walkthrough::recordings_are_only_read_in_every_take_scenario` (9 to 12, 16, 17); `import::score_files_are_only_read` and `takes::the_users_file_is_only_read` now use the same check |
+| §4 | `silence::open_score_add_take_read_report`, `deps_audit::*`; `tools/check-silence-and-network.sh` needs `strace` and was not run here |
+
+User-story acceptance scenarios not named by a row above:
+
+| Acceptance | Tests |
+|---|---|
+| US2 #6 (source changed) | **new** `walkthrough::a_file_that_changes_while_copied_is_refused_and_retried` |
+| US2 #7 | `takes::an_incomplete_take_page_shows_only_its_state` |
+| US2 #8 | `takes::the_users_file_is_only_read` |
+| US3 #4 (wrong, extra, missed) | `widgets::notes_table_shows_the_report`, `marks::wrong_pitch_gets_a_ring_and_no_intonation_mark`, `marks::a_missed_event_gets_a_dashed_ring`, `marks::an_extra_note_is_placed_after_the_note_the_report_names` |
+| US3 #7, #8 | `report::summary_shows_the_report_figures`, `overview::unreviewed_notice_follows_the_status` |
+| US4 #1, #2, #5 | `overview::groups_findings_marks_and_reference` |
+| US4 #3 | `overview::one_take_is_low_sample_without_findings` |
+| US4 #4 | `overview::left_out_takes_are_counted_by_reason` |
+| US4 #6 | `overview::unreviewed_notice_follows_the_status` |
+| US5 #1 to #5 | the scenario 20 and 21 tests |
+| FR-032 | `pseudo::*` |
+
+Real binary (headless mutter, private bus, `GTK_A11Y=none`, 5 s):
+
+- It maps a 1000 x 700 toplevel (`io.github.ykgmfq.Hindsight`, title “Hindsight”) and attaches a buffer.
+- Startup prints nothing: no GLib-CRITICAL, no ERROR, no WARNING.
+- The `quit` action ends it with status 0 and removes its work directory.
+
+Defect found and fixed:
+
+- `main` dropped its `Window` handle after `present`, and every handler holds the window weakly, so in the real binary Ctrl+O, Ctrl+Q and every other action did nothing.
+  `Window::new` now keeps itself alive until the GTK window is destroyed (`src/ui/window.rs`); regression test `walkthrough::the_window_works_after_the_caller_drops_its_handle`.
+
+Deviations (follow-ups):
+
+- SIGTERM and SIGINT end the app with status 143 without `shutdown`, leaving `/tmp/hindsight-*` with the stored copies of the player's recordings.
+  Needs a unix signal source (not bound in glib 0.22) or a signal crate, hence a Cargo change.
+- No test drives a `GtkFileDialog`, so **Open Score…**, **Add Takes…**, **Add OMR sidecar…** and **Choose Another File…** are covered from the paths they hand over.
+- Not automatable here: Orca speech output (scenario 15; the announced text is asserted), the Flatpak sandbox (§5), the HIG review and the usability test (§7), `tools/check-silence-and-network.sh`.
+- Every `AdwAlertDialog` shown in the test compositor logs `Gtk-WARNING: Trying to measure GtkLabel for width of 324, but it needs at least 389`; the label is inside libadwaita's dialog and the cause is untraced, so check it on a real compositor.
+- The scroll latency in scenario 13 is about 45 ms (one frame under the cairo renderer), against the 100 ms budget of SC-004.

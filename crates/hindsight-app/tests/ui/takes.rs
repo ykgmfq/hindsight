@@ -3,7 +3,7 @@
 
 use std::cell::RefCell;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -340,26 +340,19 @@ fn short_recording() {
     assert_eq!(fx.session.session.engine.takes(&score).unwrap().len(), 1);
 }
 
-/// The recording is only read (FR-014): same bytes (so same sha256), same mtime, no new files.
+/// The recording is only read (FR-014): same sha256, same mtime, no new files.
 fn user_file_untouched() {
     let fx = Fixture::new();
     good_score(&fx);
     let dir = TempDir::new("recordings");
     let file = dir.path().join("my take.m4a");
     fs::copy(support::media("scale_g_major.m4a"), &file).unwrap();
-    let state = |p: &PathBuf| {
-        (
-            fs::read(p).unwrap(),
-            fs::metadata(p).unwrap().modified().unwrap(),
-        )
-    };
-    let listing = || fs::read_dir(dir.path()).unwrap().count();
-    let before = (state(&file), listing());
+    let watch = support::Untouched::watch(dir.path());
 
     fx.window.add_takes_paths(std::slice::from_ref(&file));
     wait_analysed(&fx, 0);
     assert_eq!(rows(&fx)[0].label(), "my take.m4a");
-    assert_eq!((state(&file), listing()), before);
+    watch.assert_unchanged("adding the recording");
 }
 
 fn quit_dialog() {

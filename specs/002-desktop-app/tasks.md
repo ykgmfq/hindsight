@@ -203,7 +203,7 @@ Within each story, tests come first and must fail before the implementation.
 - [X] T067 [P] Write ADR `docs/adr/0020-gtk4-libadwaita-gui.md` (R1, R2 rejected alternatives, R10) and ADR `docs/adr/0021-reports-only-and-polling.md` (R4 and R9), in the format of the existing ADRs.
 - [X] T068 Correct the quickstart: in `specs/002-desktop-app/quickstart.md` change the fixture note to name `crates/hindsight-io/tests/fixtures/media/` for media and `crates/hindsight-core/tests/fixtures/scores/` for scores.
 - [X] T069 Run the full automated suite and fix what fails: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `cargo test -p hindsight-app --test ui` (quickstart section 1).
-- [ ] T070 Walk through quickstart sections 2–4 (scenarios 1–23, the silence and network script) and check after each file-adding scenario that the original file's sha256 and mtime are unchanged (FR-014); record deviations as follow-up tasks.
+- [X] T070 Walk through quickstart sections 2–4 (scenarios 1–23, the silence and network script) and check after each file-adding scenario that the original file's sha256 and mtime are unchanged (FR-014); record deviations as follow-up tasks.
 - [ ] T071 Run the `docs-curator` agent over the new crate's comments and rustdoc, `po/`, `tools/`, the new ADRs and this feature's spec documents, as the last step before closing the feature.
 
 ---

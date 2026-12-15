@@ -529,7 +529,7 @@ fn choose_part() {
     assert_eq!(scores[0].part.id, parts[1].id);
 }
 
-/// The player's score and its sidecar are only read: same bytes, same mtime, no new files.
+/// The player's score and its sidecar are only read: same sha256, same mtime, no new files.
 fn score_files_untouched() {
     let fx = Fixture::new();
     let dir = TempDir::new("readonly");
@@ -539,39 +539,20 @@ fn score_files_untouched() {
         "plain.musicxml",
     );
     let omr = copy_into(&dir, &support::score("omr_piece.mxl"), "omr_piece.mxl");
-    let sidecar = copy_into(
+    copy_into(
         &dir,
         &support::score("omr_piece.omr.json"),
         "omr_piece.omr.json",
     );
 
-    let state = |paths: &[&PathBuf]| -> Vec<(Vec<u8>, std::time::SystemTime)> {
-        paths
-            .iter()
-            .map(|p| {
-                (
-                    fs::read(p).unwrap(),
-                    fs::metadata(p).unwrap().modified().unwrap(),
-                )
-            })
-            .collect()
-    };
-    let listing = || {
-        let mut names: Vec<_> = fs::read_dir(dir.path())
-            .unwrap()
-            .map(|e| e.unwrap().file_name())
-            .collect();
-        names.sort();
-        names
-    };
-    let before = (state(&[&plain, &omr, &sidecar]), listing());
+    let watch = support::Untouched::watch(dir.path());
 
     fx.open_with_defaults(&plain);
     fx.window.open_score_path(omr.clone());
     fx.finish();
     assert_eq!(fx.scores().len(), 2);
 
-    assert_eq!((state(&[&plain, &omr, &sidecar]), listing()), before);
+    watch.assert_unchanged("opening the scores");
 }
 
 fn view_actions() {

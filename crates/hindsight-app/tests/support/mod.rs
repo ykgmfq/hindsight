@@ -4,9 +4,10 @@
 use std::cell::Cell;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::rc::Rc;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use hindsight_app::session::Session;
 use hindsight_core::EngineConfig;
@@ -119,5 +120,58 @@ impl TestSession {
 impl Drop for TestSession {
     fn drop(&mut self) {
         self.session.shutdown();
+    }
+}
+
+/// What the player's files looked like when a test began watching: name, sha256, mtime and size
+/// of every file in the directory. The digest comes from the system's `sha256sum`.
+pub struct Untouched {
+    dir: PathBuf,
+    before: Vec<(String, String, SystemTime, u64)>,
+}
+
+impl Untouched {
+    pub fn watch(dir: &Path) -> Untouched {
+        Untouched {
+            dir: dir.to_path_buf(),
+            before: Untouched::snapshot(dir),
+        }
+    }
+
+    fn snapshot(dir: &Path) -> Vec<(String, String, SystemTime, u64)> {
+        let mut files: Vec<_> = fs::read_dir(dir)
+            .expect("read the watched directory")
+            .map(|entry| {
+                let path = entry.expect("directory entry").path();
+                let meta = fs::metadata(&path).expect("file metadata");
+                let out = Command::new("sha256sum")
+                    .arg(&path)
+                    .output()
+                    .expect("sha256sum runs");
+                assert!(
+                    out.status.success(),
+                    "sha256sum failed on {}",
+                    path.display()
+                );
+                let digest = String::from_utf8_lossy(&out.stdout)
+                    .split_whitespace()
+                    .next()
+                    .expect("a digest")
+                    .to_string();
+                let name = path.file_name().unwrap().to_string_lossy().into_owned();
+                (name, digest, meta.modified().expect("mtime"), meta.len())
+            })
+            .collect();
+        files.sort();
+        files
+    }
+
+    /// Fails when a file was changed, replaced, added or removed since `watch`.
+    pub fn assert_unchanged(&self, step: &str) {
+        assert_eq!(
+            Untouched::snapshot(&self.dir),
+            self.before,
+            "{step}: the player's files changed"
+        );
     }
 }
