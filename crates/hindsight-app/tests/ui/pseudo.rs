@@ -602,6 +602,8 @@ fn take_states_and_banners() {
     let stored = find_stored(s.ts.work_dir(), &s.take);
     let mut bytes = fs::read(&stored).unwrap();
     bytes.truncate(bytes.len() / 2);
+    // The stored copy is read-only, so replace it rather than write in place.
+    fs::remove_file(&stored).unwrap();
     fs::write(&stored, bytes).unwrap();
     s.page
         .page()

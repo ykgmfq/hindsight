@@ -724,6 +724,8 @@ fn stored_copy_changed() {
     let stored = find_stored(s.ts.work_dir(), &s.take).expect("the engine's stored copy");
     let mut bytes = fs::read(&stored).unwrap();
     bytes.truncate(bytes.len() / 2);
+    // The stored copy is read-only, so replace it rather than write in place.
+    fs::remove_file(&stored).unwrap();
     fs::write(&stored, bytes).unwrap();
 
     s.page
