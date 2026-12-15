@@ -19,6 +19,12 @@ It adds no product behaviour: the app inside the bundle does what the app built 
 Publishing to an app store (Flathub) is not part of this feature.
 The release page is the delivery channel.
 
+## Clarifications
+
+### Session 2026-12-15
+
+- Q: Should the Flatpak bundle contain only the desktop app, or the command-line tool as well? → A: Desktop app only; the command-line tool stays a source-built developer tool.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Install and start Hindsight from a release (Priority: P1)
@@ -165,7 +171,7 @@ In the application menu, in software centres and in the window switcher, Hindsig
 ## Assumptions
 
 - **Silence rule check (Principle I)**: Packaging adds no capture and no playback feature, so it cannot show real-time feedback; FR-008 and User Story 2 scenario 5 keep it that way.
-- **What the bundle ships**: only the desktop app of [002-desktop-app](../002-desktop-app/spec.md). The command-line tool stays a source-built developer tool.
+- **What the bundle ships**: only the desktop app of [002-desktop-app](../002-desktop-app/spec.md), as clarified above. No release file carries the command-line tool.
   This feature needs that app to be merged and building on the main branch, and it begins once that is the case.
 - **Channel**: a downloadable file on the project's release page. Flathub, a project-hosted repository and any auto-update mechanism are out of scope and may follow as a later feature.
 - **Machine types**: x86_64 and aarch64 Linux, the machine types that 002-desktop-app targets. macOS and Windows are not targeted.

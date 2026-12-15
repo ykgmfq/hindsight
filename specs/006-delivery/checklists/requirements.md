@@ -32,5 +32,5 @@
 ## Notes
 
 - Flatpak itself is named because the user asked for it as the delivery format. No build tool, language or CI product is named.
-- The scope question "which app does the bundle carry" is settled by an assumption (the 002 desktop app only, the CLI stays source-built); revisit in `/speckit-clarify` if the CLI should ship too.
+- The scope question "which app does the bundle carry" was settled in clarification session 2026-12-15: the 002 desktop app only, the CLI stays source-built.
 - Checked against constitution Principles I and V: no capture feature is added, and the installed app gets no network access.
