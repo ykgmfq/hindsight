@@ -175,3 +175,16 @@ pub fn reason_sentence(code: &str, message: &str, ctx: &ErrorContext) -> String 
         _ => message.to_string(),
     }
 }
+
+/// The engine's unreviewed-score notice in the app's words. A notice the app does not know is
+/// shown as the engine wrote it.
+pub fn unreviewed_notice_words(notice: &str) -> String {
+    const KNOWN: &str = "This score is unreviewed: its notes have not been checked against the printed score, so some of the deviations below may come from mistakes in the score and not from the performance.";
+    if notice == KNOWN {
+        tr(
+            "This score is unreviewed: its notes have not been checked against the printed score, so some of the deviations below may come from mistakes in the score and not from the performance.",
+        )
+    } else {
+        notice.to_string()
+    }
+}

@@ -52,7 +52,9 @@ fn cells(note: &ReportNote) -> [String; COLUMNS.len()] {
         note.beat.to_string(),
         note.string
             .map_or_else(|| MISSING.to_string(), |s| s.to_string()),
-        note.position.clone().unwrap_or_else(|| MISSING.to_string()),
+        note.position
+            .as_deref()
+            .map_or_else(|| MISSING.to_string(), format::position_words),
         cents_text(note),
         ms_text(note),
         status_text(note.status),
@@ -154,10 +156,12 @@ impl NotesTable {
         for (index, column) in COLUMNS.iter().enumerate() {
             view.append_column(&make_column(index, column));
         }
+        shrink_titles(&view);
 
         let scroller = gtk::ScrolledWindow::builder()
             .child(&view)
             .vexpand(true)
+            .hscrollbar_policy(gtk::PolicyType::Never)
             .build();
 
         let table = NotesTable {
@@ -315,11 +319,37 @@ fn make_column(index: usize, column: &Column) -> gtk::ColumnViewColumn {
         ) else {
             return;
         };
-        label.set_label(&row.borrow::<Row>().cells[index]);
+        let text = &row.borrow::<Row>().cells[index];
+        label.set_label(text);
+        // A narrow window gives a column a few characters.
+        label.set_tooltip_text(Some(text));
     });
 
     let result = gtk::ColumnViewColumn::new(Some(&(column.title)()), Some(factory));
     result.set_expand(true);
     result.set_resizable(true);
     result
+}
+
+/// Column titles keep their full width by default, which makes the table wider than a narrow
+/// window; cut them instead and keep the full title as the tooltip.
+fn shrink_titles(view: &gtk::ColumnView) {
+    let mut pending = vec![view.clone().upcast::<gtk::Widget>()];
+    while let Some(widget) = pending.pop() {
+        if let Some(label) = widget.downcast_ref::<gtk::Label>()
+            && widget.ancestor(gtk::ListView::static_type()).is_none()
+            && widget.parent().is_some_and(|p| {
+                p.parent()
+                    .is_some_and(|t| t.type_().name() == "GtkColumnViewTitle")
+            })
+        {
+            label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            label.set_tooltip_text(Some(&label.label()));
+        }
+        let mut child = widget.first_child();
+        while let Some(c) = child {
+            pending.push(c.clone());
+            child = c.next_sibling();
+        }
+    }
 }

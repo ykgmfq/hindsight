@@ -88,8 +88,8 @@ impl Compositor {
             // The compositor has no GPU.
             .env("GSK_RENDERER", "cairo")
             .env("GSETTINGS_BACKEND", "memory")
-            // There is no accessibility bus.
-            .env("GTK_A11Y", "none")
+            // There is no accessibility bus; the test backend keeps the properties set on widgets readable.
+            .env("GTK_A11Y", "test")
             .env_remove("DISPLAY")
             .env_remove("HINDSIGHT_PSEUDO_LOCALE");
         let status = command

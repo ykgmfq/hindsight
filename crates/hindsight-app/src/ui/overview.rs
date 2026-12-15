@@ -11,6 +11,7 @@ use libadwaita as adw;
 use libadwaita::prelude::*;
 
 use crate::i18n::{ntr, tr};
+use hindsight_app::present::errors::unreviewed_notice_words;
 use hindsight_app::present::format;
 
 pub mod names {
@@ -120,7 +121,7 @@ impl Overview {
 
         match &common.unreviewed_notice {
             Some(notice) => {
-                self.unreviewed.set_title(notice);
+                self.unreviewed.set_title(&unreviewed_notice_words(notice));
                 self.unreviewed.set_revealed(true);
             }
             None => self.unreviewed.set_revealed(false),
@@ -130,15 +131,19 @@ impl Overview {
         self.add_group(header_group(report));
         self.add_group(findings_group(report));
         let g = &common.groups;
-        for (title, stats) in [
-            (tr("By pitch"), &g.by_pitch),
-            (tr("By string"), &g.by_string),
-            (tr("By position"), &g.by_position),
-            (tr("By section"), &g.by_section),
-            (tr("By subdivision"), &g.by_subdivision),
+        for (title, stats, key) in [
+            (tr("By pitch"), &g.by_pitch, key_as_is as fn(&str) -> String),
+            (tr("By string"), &g.by_string, key_as_is),
+            (tr("By position"), &g.by_position, format::position_words),
+            (tr("By section"), &g.by_section, key_as_is),
+            (
+                tr("By subdivision"),
+                &g.by_subdivision,
+                format::subdivision_words,
+            ),
         ] {
             if !stats.is_empty() {
-                self.add_group(stats_group(&title, stats));
+                self.add_group(stats_group(&title, stats, key));
             }
         }
         self.add_group(left_out_group(report));
@@ -244,10 +249,14 @@ fn group_subtitle(stat: &GroupStat) -> String {
     .join("\n")
 }
 
-fn stats_group(title: &str, stats: &[GroupStat]) -> adw::PreferencesGroup {
+fn key_as_is(key: &str) -> String {
+    key.to_string()
+}
+
+fn stats_group(title: &str, stats: &[GroupStat], key: fn(&str) -> String) -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::builder().title(title).build();
     for stat in stats {
-        group.add(&row(&stat.key, &group_subtitle(stat)));
+        group.add(&row(&key(&stat.key), &group_subtitle(stat)));
     }
     group
 }

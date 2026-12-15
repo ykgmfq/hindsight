@@ -21,7 +21,9 @@ use crate::ui::notes_table::{self, NotesTable};
 use crate::ui::overview;
 use crate::ui::score_canvas::ScoreCanvas;
 use hindsight_app::present::compare::{ComparisonOutcome, ReportComparison, compare};
-use hindsight_app::present::errors::{ErrorContext, error_sentence, reason_sentence};
+use hindsight_app::present::errors::{
+    ErrorContext, error_sentence, reason_sentence, unreviewed_notice_words,
+};
 use hindsight_app::present::format;
 use hindsight_app::present::gate::{Visibility, gate};
 use hindsight_app::present::marks::{OccurrenceChoice, marks};
@@ -165,7 +167,7 @@ pub fn note_detail_rows(report: &TakeReport, note_id: &str) -> Vec<DetailRow> {
         ));
         rows.push(DetailRow::new(
             tr("Position"),
-            or_missing(first.position.clone()),
+            or_missing(first.position.as_deref().map(format::position_words)),
         ));
     } else if let Some(first) = missed.first() {
         rows.push(DetailRow::new(tr("Measure"), first.measure_number.clone()));
@@ -500,6 +502,8 @@ impl TakePage {
         let analyse_again = gtk::Button::builder()
             .name(names::ANALYSE_AGAIN)
             .label(tr("Analyse Again"))
+            .tooltip_text(tr("Analyse Again"))
+            .can_shrink(true)
             .action_name(ANALYSE_AGAIN_ACTION)
             .build();
         let header = adw::HeaderBar::new();
@@ -510,6 +514,7 @@ impl TakePage {
             .halign(gtk::Align::Center)
             .width_request(240)
             .build();
+        progress.update_property(&[gtk::accessible::Property::Label(&tr("Analysis progress"))]);
         let state_page = adw::StatusPage::builder()
             .name(names::STATE)
             .icon_name("audio-x-generic-symbolic")
@@ -1197,7 +1202,7 @@ impl TakePage {
         }
         match &common.unreviewed_notice {
             Some(notice) => {
-                s.unreviewed.set_title(notice);
+                s.unreviewed.set_title(&unreviewed_notice_words(notice));
                 s.unreviewed.set_revealed(true);
             }
             None => s.unreviewed.set_revealed(false),

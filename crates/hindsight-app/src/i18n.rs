@@ -3,6 +3,7 @@
 //! With `HINDSIGHT_PSEUDO_LOCALE=1` the wrappers bracket the text as `⟦…⟧`, so a string that
 //! bypasses them is visible in the UI (FR-032).
 
+use std::cell::Cell;
 use std::env;
 use std::path::PathBuf;
 
@@ -17,8 +18,20 @@ pub fn init() {
     let _ = gettextrs::textdomain(DOMAIN);
 }
 
+thread_local! {
+    static FORCED: Cell<Option<bool>> = const { Cell::new(None) };
+}
+
+/// Overrides the environment for the calling thread: tests cannot set the variable in a running
+/// process, and the UI runs on one thread. `None` goes back to the environment.
+pub fn force_pseudo(on: Option<bool>) {
+    FORCED.with(|f| f.set(on));
+}
+
 fn pseudo() -> bool {
-    env::var("HINDSIGHT_PSEUDO_LOCALE").is_ok_and(|v| v == "1")
+    FORCED
+        .with(Cell::get)
+        .unwrap_or_else(|| env::var("HINDSIGHT_PSEUDO_LOCALE").is_ok_and(|v| v == "1"))
 }
 
 fn mark(text: String) -> String {

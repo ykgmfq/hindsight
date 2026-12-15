@@ -13,11 +13,14 @@ mod ui;
 #[path = "../support/mod.rs"]
 mod support;
 
+mod adaptive;
 mod canvas;
 mod compositor;
 mod gate;
 mod import;
+mod keyboard;
 mod overview;
+mod pseudo;
 mod report;
 #[path = "session.rs"]
 mod session_tests;
@@ -48,8 +51,10 @@ impl Test {
 
 fn all_tests() -> Vec<Test> {
     let mut tests = Vec::new();
+    tests.extend(adaptive::tests());
     tests.extend(canvas::tests());
     tests.extend(import::tests());
+    tests.extend(keyboard::tests());
     tests.extend(takes::tests());
     tests.extend(smoke::tests());
     tests.extend(session_tests::tests());
@@ -57,6 +62,7 @@ fn all_tests() -> Vec<Test> {
     tests.extend(report::tests());
     tests.extend(gate::tests());
     tests.extend(overview::tests());
+    tests.extend(pseudo::tests());
     tests.extend(silence::tests());
     tests
 }

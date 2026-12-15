@@ -783,6 +783,8 @@ fn open_button(name: &str) -> gtk::Button {
     gtk::Button::builder()
         .name(name)
         .label(tr("Open Score…"))
+        .tooltip_text(tr("Open Score…"))
+        .can_shrink(true)
         .action_name("win.open-score")
         .build()
 }

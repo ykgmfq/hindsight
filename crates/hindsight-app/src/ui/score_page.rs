@@ -217,6 +217,7 @@ impl TakeRow {
             .valign(gtk::Align::Center)
             .visible(false)
             .build();
+        spinner.update_property(&[gtk::accessible::Property::Label(&tr("Copying recording…"))]);
         row.add_prefix(&spinner);
         let progress = gtk::ProgressBar::builder()
             .valign(gtk::Align::Center)
@@ -224,6 +225,7 @@ impl TakeRow {
             .show_text(true)
             .visible(false)
             .build();
+        progress.update_property(&[gtk::accessible::Property::Label(&tr("Analysis progress"))]);
         row.add_suffix(&progress);
         let choose = gtk::Button::builder()
             .label(tr("Choose Another File…"))
@@ -387,6 +389,8 @@ impl ScorePage {
         let add_takes = gtk::Button::builder()
             .name(names::ADD_TAKES)
             .label(tr("Add Takes…"))
+            .tooltip_text(tr("Add Takes…"))
+            .can_shrink(true)
             .action_name("win.add-takes")
             .build();
         let header = adw::HeaderBar::new();
