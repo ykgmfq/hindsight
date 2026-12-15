@@ -89,3 +89,10 @@ jobs:
       - name: Require a machine without FFmpeg
         run: "! pkg-config --exists libavformat libavcodec"
       - run: cargo test -p hindsight-audio -p hindsight-core -p hindsight-notation
+
+  # Builds, installs and checks the Flatpak bundle, so a change that breaks it fails before merge.
+  bundle:
+    name: bundle
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    uses: ./.github/workflows/bundle.yml

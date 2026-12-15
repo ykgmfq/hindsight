@@ -10,13 +10,13 @@ Commands that are only named here are written in the tasks; this file says what 
 ## 1. Build and install from the file (User Stories 1 and 3)
 
 ```sh
-flatpak-builder --force-clean --run-tests --arch=<arch> --repo=repo build-dir packaging/flatpak/io.github.ykgmfq.Hindsight.json
+flatpak-builder --force-clean --arch=<arch> --repo=repo build-dir packaging/flatpak/io.github.ykgmfq.Hindsight.json
 flatpak build-bundle --arch=<arch> --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
   repo hindsight-<version>-<arch>.flatpak io.github.ykgmfq.Hindsight
 FLATPAK_USER_DIR=$(mktemp -d) flatpak install --user -y hindsight-<version>-<arch>.flatpak
 ```
 
-Expected: the build's decode tests pass; the install completes with no manual step beyond the command; the app is listed with the name Hindsight and its icon.
+Expected: the build's decode tests pass (the manifest sets `run-tests`); the install completes with no manual step beyond the command; the app is listed with the name Hindsight and its icon.
 
 ## 2. Checks against the installed app (User Story 2)
 

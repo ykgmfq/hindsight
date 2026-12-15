@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Hindsight
+Comment=Review your cello practice after you have played
+Exec=hindsight-app
+Icon=io.github.ykgmfq.Hindsight
+Type=Application
+Categories=AudioVideo;Audio;Music;GTK;GNOME;
+Keywords=cello;practice;intonation;
+StartupNotify=true

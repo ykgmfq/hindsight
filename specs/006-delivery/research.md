@@ -10,7 +10,7 @@ All findings marked "checked" were observed on this machine on 2026-12-15 with t
 - **Checked**: the extension is declared in the runtime metadata without `no-autodownload`, so installing an app that uses the runtime pulls it in.
 - **Rationale**: the bundle then ships no FFmpeg, so there is nothing to relicense or patch-audit (ADR 0003 deferred "bundling a static FFmpeg" to packaging; this settles it by not bundling). The app decodes audio only.
 - **Alternatives**: a bundled LGPL FFmpeg module with demuxers and decoders only (ADR 0023's fallback) costs a long extra build per machine type and a version to track. Choose it only if a later runtime drops the decoders the fixtures use.
-- **Risk to confirm in implementation**: whether the extension is pulled in when installing from a single-file bundle onto a machine that has never had the runtime. The quickstart's clean-install step tests this, and the fallback is `flatpak install` of the extension in the install instructions.
+- **Confirmed in implementation**: installing the single-file bundle into an empty user and system installation (`FLATPAK_USER_DIR` and `FLATPAK_SYSTEM_DIR` pointing at empty directories) fetched the runtime, `org.freedesktop.Platform.codecs-extra//25.08-extra` and the GL and VAAPI extensions from Flathub without a manual step, so the install instructions need no extra command.
 - **Risk to confirm**: GNOME 51 is already out. Staying on 50 is the tested choice. Moving to 51 changes the SDK extension branch to 26.08 and the FFmpeg major version, so it is a separate change with its own run of the decode tests.
 
 ## R2. How a single-file bundle gets its runtime
@@ -45,7 +45,8 @@ All findings marked "checked" were observed on this machine on 2026-12-15 with t
   - inside the sandbox, only the loopback interface exists, and a marker file in the host home is invisible;
   - the app starts under a private session bus and headless `mutter` ([ADR 0024](../../docs/adr/0024-ui-tests-run-in-a-private-headless-compositor.md)), owns its bus name, and exits with status 0 on the `app.quit` action;
   - the version the app reports, the file name, the metainfo and the tag agree.
-- **Automated (in the SDK build, via `test-commands` and `flatpak-builder --run-tests`)**: `cargo test --release --locked -p hindsight-io`, which decodes the committed audio and video fixtures with the runtime's FFmpeg. This is the decode check in the real library set without adding a command to the app.
+- **Automated (in the SDK build, via the module's `test-commands` with `"run-tests": true`; flatpak-builder 1.4 has no `--run-tests` option)**: `cargo test --release --locked -p hindsight-io`, which decodes the committed audio and video fixtures with the runtime's FFmpeg. This is the decode check in the real library set without adding a command to the app.
+  - **Found**: the runtime's libavcodec 61.19 reports an MP3 container duration of 2.0376 s where the golden, recorded with libavcodec 63.24, has 2.0 s. `golden_split.rs` already compared without decoder numerics for another decoder version, and now leaves out `media.duration_seconds` there too. Nothing else differed.
 - **Manual, per release candidate**: the portal file-chooser walkthrough (open a fixture score, add a fixture take, read the report). ADR 0023 already records that this step needs a person at the window.
 - **Rejected**: an "open this file" command-line path, or a hidden self-test switch, in the app. Either is product code that exists only for the check.
 

@@ -1,0 +1,69 @@
+/* One manifest for the release bundle, the proposed-change check and the local sandbox check. FFmpeg: the SDK provides the headers and the runtime mounts the codecs-extra libraries, so no FFmpeg module is needed. */
+{
+    "id": "io.github.ykgmfq.Hindsight",
+    "runtime": "org.gnome.Platform",
+    "runtime-version": "50",
+    "sdk": "org.gnome.Sdk",
+    "sdk-extensions": [
+        "org.freedesktop.Sdk.Extension.rust-stable",
+        "org.freedesktop.Sdk.Extension.llvm21"
+    ],
+    "command": "hindsight-app",
+    /* Display, GPU and IPC only: the file chooser portal is the only way to a file. Mirrored in permissions.expected, which the bundle check compares. */
+    "finish-args": [
+        "--socket=wayland",
+        "--socket=fallback-x11",
+        "--share=ipc",
+        "--device=dri"
+    ],
+    "build-options": {
+        "append-path": "/usr/lib/sdk/rust-stable/bin",
+        "env": {
+            "CARGO_HOME": "/run/build/hindsight-app/cargo",
+            "LIBCLANG_PATH": "/usr/lib/sdk/llvm21/lib",
+            /* bindgen cannot find limits.h without clang's resource headers. */
+            "BINDGEN_EXTRA_CLANG_ARGS": "-I/usr/lib/sdk/llvm21/lib/clang/21/include"
+        }
+    },
+    "modules": [
+        {
+            "name": "hindsight-app",
+            "buildsystem": "simple",
+            "build-options": {
+                /* Crates are fetched at build time; the installed app has no network. */
+                "build-args": [
+                    "--share=network"
+                ]
+            },
+            "build-commands": [
+                "cargo build --release --locked -p hindsight-app",
+                "install -Dm755 target/release/hindsight-app /app/bin/hindsight-app",
+                "install -Dm644 packaging/flatpak/io.github.ykgmfq.Hindsight.desktop -t /app/share/applications",
+                "install -Dm644 packaging/flatpak/icons/io.github.ykgmfq.Hindsight.svg -t /app/share/icons/hicolor/scalable/apps",
+                "install -Dm644 packaging/flatpak/icons/io.github.ykgmfq.Hindsight-symbolic.svg -t /app/share/icons/hicolor/symbolic/apps",
+                "install -Dm644 packaging/flatpak/io.github.ykgmfq.Hindsight.metainfo.xml -t /app/share/metainfo",
+                "install -Dm644 LICENSE -t /app/share/licenses/io.github.ykgmfq.Hindsight",
+                "install -Dm644 crates/hindsight-notation/BRAVURA-OFL.txt -t /app/share/licenses/io.github.ykgmfq.Hindsight",
+                "tools/third-party.sh > /app/share/licenses/io.github.ykgmfq.Hindsight/third-party.tsv"
+            ],
+            /* Decodes the committed audio and video fixtures with the runtime's FFmpeg (codecs-extra). */
+            "run-tests": true,
+            "test-commands": [
+                "cargo test --release --locked -p hindsight-io"
+            ],
+            "sources": [
+                {
+                    "type": "dir",
+                    "path": "../..",
+                    "skip": [
+                        "target",
+                        ".git",
+                        ".flatpak-builder",
+                        "build-dir",
+                        "repo"
+                    ]
+                }
+            ]
+        }
+    ]
+}

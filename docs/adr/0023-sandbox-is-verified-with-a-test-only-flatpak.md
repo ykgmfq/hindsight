@@ -1,6 +1,6 @@
 # 0023. Sandbox behaviour is verified with a test-only Flatpak manifest
 
-- Status: Accepted
+- Status: Superseded by [0025](0025-one-flatpak-manifest-for-release-and-sandbox-check.md)
 - Date: 2026-12-15
 - Feature: 002-desktop-app
 

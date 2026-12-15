@@ -14,6 +14,20 @@ The notation renderer ([spec](specs/004-notation-renderer/spec.md), [ADR 0013](d
 The desktop app ([spec](specs/002-desktop-app/spec.md), [ADR 0020](docs/adr/0020-gtk4-libadwaita-gui.md)) is a GNOME app (`hindsight-app`, GTK 4 and libadwaita) that embeds the same libraries in one process.
 Everything stays on your machine.
 
+## Install
+
+Each release page has one Flatpak bundle per machine type (`x86_64` and `aarch64`) and a checksum file.
+Download the one for your machine, then:
+
+```sh
+sha256sum -c hindsight-<version>-<arch>.flatpak.sha256
+flatpak install --user hindsight-<version>-<arch>.flatpak
+flatpak run io.github.ykgmfq.Hindsight
+```
+
+The first install fetches the GNOME runtime from Flathub.
+The installed app has no network access and reads only the files you choose.
+
 ## Build and test
 
 The devcontainer in `.devcontainer` provides all prerequisites.
@@ -50,15 +64,20 @@ tools/update-pot.sh                                  # regenerate po/hindsight-a
 ```
 
 The manual checks (GNOME HIG review, Orca on the Notes table, note-deviation usability test) are in `crates/hindsight-app/tests/manual/hig-review.md`.
-The sandbox check builds the app in the GNOME SDK and runs it with portal file access only ([ADR 0023](docs/adr/0023-sandbox-is-verified-with-a-test-only-flatpak.md)):
+### Flatpak bundle
+
+`packaging/flatpak/io.github.ykgmfq.Hindsight.json` builds the shipped bundle and is also the sandbox check: the installed app gets display, GPU and IPC access, no network and no filesystem access, and reads files only through the file chooser portal ([ADR 0025](docs/adr/0025-one-flatpak-manifest-for-release-and-sandbox-check.md), [spec](specs/006-delivery/spec.md)).
 
 ```sh
-flatpak-builder --user --force-clean --install build-sandbox \
-  crates/hindsight-app/tests/sandbox/io.github.ykgmfq.Hindsight.Devel.json
-flatpak run io.github.ykgmfq.Hindsight.Devel
+tools/build-bundle.sh x86_64 0.1.0                 # validate metadata, build, run the decode tests, write the bundle and its checksum
+FLATPAK_USER_DIR=$(mktemp -d) flatpak install --user -y hindsight-0.1.0-x86_64.flatpak
+FLATPAK_USER_DIR=<the same directory> tools/check-bundle.sh io.github.ykgmfq.Hindsight   # permissions, sandbox, start and quit
+tools/release-version.sh v0.1.0                    # tag, Cargo.toml and metainfo agree
 ```
 
-It needs the Flatpak runtimes `org.gnome.Sdk//50` and `org.gnome.Platform//50`, the `rust-stable` and `llvm21` SDK extensions (branch 25.08) and `flatpak-builder`.
+It needs `flatpak`, `flatpak-builder` 1.4 or newer, `appstreamcli`, `desktop-file-validate`, `jq`, `mutter` and `gdbus`, the Flatpak runtimes `org.gnome.Sdk//50` and `org.gnome.Platform//50`, and the `rust-stable` and `llvm21` SDK extensions (branch 25.08).
+The check runs in its own session bus and compositor and leaves the desktop session alone.
+The file chooser walkthrough is manual: `crates/hindsight-app/tests/manual/flatpak-bundle.md`.
 
 ### Notation renderer
 
