@@ -18,6 +18,11 @@ pub mod names {
 
 /// The dialog, not yet shown. The switch starts at the engine's current setting.
 pub fn build(engine: &Engine) -> adw::PreferencesDialog {
+    build_with(engine, || {})
+}
+
+/// Like [`build`]; `on_changed` runs after the engine accepted a new setting.
+pub fn build_with(engine: &Engine, on_changed: impl Fn() + 'static) -> adw::PreferencesDialog {
     let current = engine
         .settings()
         .map(|s| s.ear_training_enabled)
@@ -56,7 +61,9 @@ pub fn build(engine: &Engine) -> adw::PreferencesDialog {
         let update = SettingsUpdate {
             ear_training_enabled: Some(wanted),
         };
-        if engine.set_settings(update).is_err() {
+        if engine.set_settings(update).is_ok() {
+            on_changed();
+        } else {
             reverting.set(true);
             switch.set_active(!wanted);
             reverting.set(false);
@@ -70,7 +77,16 @@ pub fn build(engine: &Engine) -> adw::PreferencesDialog {
 
 /// Builds the dialog and shows it over `parent`.
 pub fn present(parent: &impl IsA<gtk::Widget>, engine: &Engine) -> adw::PreferencesDialog {
-    let dialog = build(engine);
+    present_with(parent, engine, || {})
+}
+
+/// Like [`present`], with the callback of [`build_with`].
+pub fn present_with(
+    parent: &impl IsA<gtk::Widget>,
+    engine: &Engine,
+    on_changed: impl Fn() + 'static,
+) -> adw::PreferencesDialog {
+    let dialog = build_with(engine, on_changed);
     dialog.present(Some(parent));
     dialog
 }

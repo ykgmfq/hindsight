@@ -19,6 +19,7 @@ use crate::ui::score_canvas::ScoreCanvas;
 use crate::ui::score_list::{provenance_words, review_status_words};
 use hindsight_app::present::errors::{ErrorContext, reason_sentence};
 use hindsight_app::present::format;
+use hindsight_app::present::gate::{Visibility, gate};
 use hindsight_app::present::take_status::{TakeStatus, take_status};
 use hindsight_app::session::{Session, takes_refusal};
 
@@ -871,7 +872,26 @@ impl ScorePage {
         let session = &self.inner.session;
         let analyses = session.engine.analyses(&take.id).unwrap_or_default();
         let earlier = session.earlier_report(&take.id);
-        let status = take_status(take, analyses.last(), settings, earlier.as_ref());
+        let visibility = gate(settings, take, !session.report_records(&take.id).is_empty());
+        // A report that was returned stays shown after ear training is switched on.
+        let status_settings = Settings {
+            ear_training_enabled: settings.ear_training_enabled
+                && !matches!(visibility, Visibility::Shown),
+        };
+        let status = take_status(take, analyses.last(), &status_settings, earlier.as_ref());
+        if matches!(
+            visibility,
+            Visibility::Hidden {
+                prompt_rating: true
+            }
+        ) {
+            row.update(
+                &[TakeStatus::AwaitingRating.words()],
+                &TakeStatus::AwaitingRating,
+                false,
+            );
+            return;
+        }
 
         // The engine records a rejection a moment before the session has the sentence for it.
         let queued_for_copy = session.media_failure(&take.id).is_none()

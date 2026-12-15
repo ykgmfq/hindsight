@@ -647,6 +647,8 @@ impl TakePage {
             gtk::ShortcutTrigger::parse_string("<Control>r"),
             Some(gtk::NamedAction::new(ANALYSE_AGAIN_ACTION)),
         ));
+        // Focus may still sit on the row of the score page below, so the key must not need it.
+        shortcuts.set_scope(gtk::ShortcutScope::Global);
         page.add_controller(shortcuts);
 
         let state = Rc::new(State {

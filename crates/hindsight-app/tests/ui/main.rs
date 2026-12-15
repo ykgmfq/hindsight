@@ -17,9 +17,11 @@ mod canvas;
 mod compositor;
 mod gate;
 mod import;
+mod overview;
 mod report;
 #[path = "session.rs"]
 mod session_tests;
+mod silence;
 mod smoke;
 mod takes;
 mod widgets;
@@ -54,6 +56,8 @@ fn all_tests() -> Vec<Test> {
     tests.extend(widgets::tests());
     tests.extend(report::tests());
     tests.extend(gate::tests());
+    tests.extend(overview::tests());
+    tests.extend(silence::tests());
     tests
 }
 

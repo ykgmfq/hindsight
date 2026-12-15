@@ -15,6 +15,7 @@ use crate::ui::dialogs::{self, OriginAnswer};
 use crate::ui::preferences;
 use crate::ui::score_list::ScoreList;
 use crate::ui::score_page::ScorePage;
+use crate::ui::take_page::TakePage;
 use hindsight_app::present::import::{ImportState, PendingImport};
 use hindsight_app::present::loss::{LossSummary, loss_summary};
 use hindsight_app::session::{ImportReply, Session};
@@ -87,6 +88,7 @@ struct Inner {
     quit_confirmed: Cell<bool>,
     quit_asking: Cell<bool>,
     on_take: RefCell<Vec<TakeHook>>,
+    take_page: RefCell<Option<TakePage>>,
 }
 
 /// The main window and handles to the widgets later code and tests reach into. Clones share the
@@ -166,6 +168,7 @@ impl Window {
                 quit_confirmed: Cell::new(false),
                 quit_asking: Cell::new(false),
                 on_take: RefCell::new(Vec::new()),
+                take_page: RefCell::new(None),
             }),
         };
         this.add_actions();
@@ -208,6 +211,11 @@ impl Window {
     /// The navigation view of the content: the score page, with a take page pushed over it.
     pub fn nav_view(&self) -> &adw::NavigationView {
         &self.inner.nav_view
+    }
+
+    /// The take page that is pushed now.
+    pub fn take_page(&self) -> Option<TakePage> {
+        self.inner.take_page.borrow().clone()
     }
 
     pub fn empty_state(&self) -> &adw::StatusPage {
@@ -271,7 +279,10 @@ impl Window {
         self.add_action(actions::OPEN_SCORE, |w| w.choose_score());
         self.add_action(actions::ADD_TAKES, |w| w.choose_takes());
         self.add_action(actions::PREFERENCES, |w| {
-            preferences::present(&w.inner.window, &w.inner.session.engine);
+            let session = w.inner.session.clone();
+            preferences::present_with(&w.inner.window, &w.inner.session.engine, move || {
+                session.refresh();
+            });
         });
         self.add_action(actions::SHORTCUTS, |w| {
             dialogs::shortcuts_window(&w.inner.window).present();
@@ -333,9 +344,19 @@ impl Window {
         let weak = self.weak();
         inner.score_page.connect_take_activated(move |take| {
             let Some(window) = weak.upgrade() else { return };
+            window.open_take(&take);
             let hooks: Vec<_> = window.inner.on_take.borrow().clone();
             for hook in hooks {
                 hook(&window, take.clone());
+            }
+        });
+
+        let weak = self.weak();
+        inner.nav_view.connect_popped(move |_, page| {
+            let Some(window) = weak.upgrade() else { return };
+            let mut open = window.inner.take_page.borrow_mut();
+            if open.as_ref().is_some_and(|t| t.page() == page) {
+                open.take();
             }
         });
 
@@ -381,7 +402,24 @@ impl Window {
                 });
         }
         inner.score_page.refresh();
+        // Cloned out first: a refresh may rate the take and start another one.
+        let open = inner.take_page.borrow().clone();
+        if let Some(page) = open {
+            page.refresh();
+        }
         self.update_add_takes();
+    }
+
+    /// Pushes the page of `take` over the score page, and keeps it up to date until it is popped.
+    fn open_take(&self, take: &TakeId) {
+        let inner = &self.inner;
+        let Some(score) = inner.score_list.selected() else {
+            return;
+        };
+        inner.nav_view.pop_to_page(inner.score_page.page());
+        let page = TakePage::new(inner.session.clone(), score, take.clone());
+        inner.nav_view.push(page.page());
+        *inner.take_page.borrow_mut() = Some(page);
     }
 
     fn update_add_takes(&self) {

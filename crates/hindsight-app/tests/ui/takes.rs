@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
+use gtk4 as gtk;
 use hindsight_app::present::loss::LossSummary;
 use hindsight_app::session::takes_refusal;
 use hindsight_core::{ScoreId, SelectionReason, TakeId, TakeState};
@@ -53,6 +54,14 @@ pub fn tests() -> Vec<Test> {
             row_activation,
         ),
         Test::new("takes::quit_asks_when_takes_exist", quit_dialog),
+        Test::new(
+            "takes::a_row_opens_the_take_page_over_the_score",
+            row_opens_take_page,
+        ),
+        Test::new(
+            "takes::an_incomplete_take_page_shows_only_its_state",
+            incomplete_take_page,
+        ),
     ]
 }
 
@@ -429,4 +438,101 @@ fn row_activation() {
     ActionRowExt::activate(row.widget());
     let take = fx.session.session.engine.takes(&score).unwrap().remove(0);
     assert_eq!(*heard.borrow(), [take.id]);
+}
+
+fn row_opens_take_page() {
+    let fx = Fixture::new();
+    let score = good_score(&fx);
+    fx.window
+        .add_takes_paths(&[support::media("scale_g_major.m4a")]);
+    wait_analysed(&fx, 0);
+    let take = fx.session.session.engine.takes(&score).unwrap().remove(0);
+    let score_page = fx.window.score_page().page().clone();
+    assert!(fx.window.take_page().is_none());
+
+    ActionRowExt::activate(rows(&fx)[0].widget());
+    let page = fx.window.take_page().expect("the take page is pushed");
+    assert_eq!(
+        fx.window.nav_view().visible_page().as_ref(),
+        Some(page.page())
+    );
+    assert_eq!(
+        fx.window.nav_view().previous_page(page.page()),
+        Some(score_page)
+    );
+    assert!(support::wait_for(|| page.page().is_mapped()));
+    assert_eq!(page.content(), crate::ui::take_page::Content::Report);
+
+    // Ctrl+R does not depend on where focus is: it sat on the row of the page below.
+    let global = page
+        .page()
+        .observe_controllers()
+        .iter::<glib::Object>()
+        .filter_map(Result::ok)
+        .filter_map(|c| c.downcast::<gtk::ShortcutController>().ok())
+        .any(|c| c.scope() == gtk::ShortcutScope::Global && c.n_items() == 1);
+    assert!(global, "no window-wide Ctrl+R shortcut");
+
+    // Alt+1 to Alt+3 switch the views of the pushed page.
+    for (action, view) in [
+        ("view-2", crate::ui::take_page::views::SUMMARY),
+        ("view-3", crate::ui::take_page::views::NOTES),
+        ("view-1", crate::ui::take_page::views::NOTATION),
+    ] {
+        gio::prelude::ActionGroupExt::activate_action(fx.window.window(), action, None);
+        assert_eq!(
+            page.view_stack().visible_child_name().as_deref(),
+            Some(view)
+        );
+    }
+
+    // Analyse Again from the pushed page, and the page follows the session until it is done.
+    let engine = &fx.session.session.engine;
+    assert_eq!(engine.analyses(&take.id).unwrap().len(), 1);
+    page.page()
+        .activate_action("take.analyse-again", None)
+        .unwrap();
+    assert_eq!(engine.analyses(&take.id).unwrap().len(), 2);
+    assert!(support::run_until(ANALYSIS, || {
+        fx.session.session.polling.borrow().is_none()
+            && engine
+                .analyses(&take.id)
+                .unwrap()
+                .last()
+                .is_some_and(|a| a.state == hindsight_core::AnalysisState::Succeeded)
+    }));
+    support::settle();
+    assert_eq!(page.content(), crate::ui::take_page::Content::Report);
+    assert_eq!(fx.session.session.report_records(&take.id).len(), 2);
+
+    // Going back drops the page, and the score page is shown again.
+    fx.window.nav_view().pop();
+    assert!(support::wait_for(|| fx.window.take_page().is_none()));
+    assert_eq!(
+        fx.window.nav_view().visible_page().as_ref(),
+        Some(fx.window.score_page().page())
+    );
+}
+
+fn incomplete_take_page() {
+    let fx = Fixture::new();
+    let score = good_score(&fx);
+    fx.window.add_takes_paths(&[support::media("corrupt.m4a")]);
+    wait_row(&fx, 0, "a rejected recording", |r| {
+        r.text().contains(&tr("Recording not usable"))
+    });
+
+    ActionRowExt::activate(rows(&fx)[0].widget());
+    let page = fx.window.take_page().expect("the take page is pushed");
+    assert_eq!(page.content(), crate::ui::take_page::Content::State);
+    assert!(page.shown_report().is_none());
+    assert_eq!(page.mark_count(), 0);
+    assert!(!page.analyse_again_button().is_sensitive());
+    let take = fx.session.session.engine.takes(&score).unwrap().remove(0);
+    assert!(fx.session.session.report_records(&take.id).is_empty());
+
+    // Another score closes the page.
+    let other = fx.open_with_defaults(&support::score("other_piece.musicxml"));
+    fx.window.score_list().select(&other.id);
+    assert!(support::wait_for(|| fx.window.take_page().is_none()));
 }

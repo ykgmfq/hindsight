@@ -2,6 +2,7 @@
 //! the rating prompt and nothing that comes from the playing.
 
 use std::cell::RefCell;
+use std::time::Duration;
 
 use gtk::gdk;
 use gtk4 as gtk;
@@ -13,9 +14,12 @@ use libadwaita::prelude::*;
 
 use crate::Test;
 use crate::i18n::tr;
+use crate::import::Fixture;
 use crate::report::{add_take, all_text, find_named, finish, has, import, open};
 use crate::support::{self, TestSession};
 use crate::ui::overview::Overview;
+use crate::ui::preferences;
+use crate::ui::score_page::TakeRow;
 use crate::ui::take_page::{self, Content, TakePage};
 
 pub fn tests() -> Vec<Test> {
@@ -32,8 +36,19 @@ pub fn tests() -> Vec<Test> {
             "gate::toggling_affects_only_unreturned_reports",
             toggling_the_setting,
         ),
+        Test::new(
+            "gate::score_page_row_and_overview_hold_back_an_unrated_take",
+            row_and_overview,
+        ),
+        Test::new(
+            "gate::preferences_switch_reaches_open_pages",
+            preferences_reach_pages,
+        ),
     ]
 }
+
+/// Analyses run on a worker thread, so waits for them are long.
+const ANALYSIS: Duration = Duration::from_secs(180);
 
 fn ear_training(ts: &TestSession, on: bool) {
     ts.session
@@ -305,4 +320,159 @@ fn toggling_the_setting() {
     let (page_c, _wc) = open(&ts, &score, &third);
     assert_eq!(page_c.content(), Content::Prompt);
     assert_nothing_shown(&page_c, &figures);
+}
+
+fn row_of(fx: &Fixture, index: usize) -> Option<TakeRow> {
+    fx.window.score_page().take_rows().get(index).cloned()
+}
+
+fn wait_row_text(fx: &Fixture, index: usize, words: &str) -> TakeRow {
+    let found = support::run_until(ANALYSIS, || {
+        row_of(fx, index).is_some_and(|r| r.text() == words)
+    });
+    let texts: Vec<_> = fx
+        .window
+        .score_page()
+        .take_rows()
+        .iter()
+        .map(TakeRow::text)
+        .collect();
+    assert!(found, "row {index} never said {words:?}: {texts:?}");
+    row_of(fx, index).unwrap()
+}
+
+fn scale_in_window(fx: &Fixture) -> hindsight_core::ScoreId {
+    let score = fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
+    fx.window.score_list().select(&score.id);
+    score.id
+}
+
+fn row_and_overview() {
+    let report = reference();
+    // The overview names its reference whatever the takes, so that line is not a figure.
+    let figures: Vec<String> = [
+        vec![tr("Analysed"), tr("Low confidence"), tr("Not analysable")],
+        values(&report),
+    ]
+    .concat();
+    let fx = Fixture::new();
+    ear_training(&fx.session, true);
+    let score = scale_in_window(&fx);
+    fx.window
+        .add_takes_paths(&[support::media("scale_g_major.m4a")]);
+    let prompt = tr("Analysis finished — rate this take to see the report");
+    let row = wait_row_text(&fx, 0, &prompt);
+    support::wait_for(|| fx.session.session.polling.borrow().is_none());
+    support::settle();
+
+    // The row says the awaiting words and nothing else, wherever the score page shows it.
+    assert_eq!(row.text(), prompt);
+    assert!(row.widget().tooltip_text().is_none());
+    assert!(!row.progress_visible());
+    let page_text = all_text(fx.window.score_page().page());
+    for figure in &figures {
+        assert!(!has(&page_text, figure), "{figure:?} on the score page");
+    }
+    assert!(fx.session.session.report_records(&row_take(&fx)).is_empty());
+    assert!(
+        fx.session
+            .session
+            .engine
+            .take(&row_take(&fx))
+            .unwrap()
+            .rating
+            .is_none(),
+        "showing the row asked for the report"
+    );
+
+    // The Overview leaves the take out and counts it as awaiting a rating.
+    let overview = fx.window.score_page().overview();
+    let shown = all_text(overview.widget());
+    assert!(has(&shown, &tr("Awaiting your rating")), "{shown:?}");
+    for value in &values(&reference()) {
+        assert!(!has(&shown, value), "{value:?} in the overview");
+    }
+    let aggregate = fx.session.session.engine.aggregate_report(&score).unwrap();
+    assert!(aggregate.included.is_empty());
+    assert_eq!(aggregate.excluded.unrated, 1);
+
+    // Rating on the take page returns the report and the row follows.
+    let take = row_take(&fx);
+    ActionRowExt::activate(row.widget());
+    let page = fx.window.take_page().expect("the take page is pushed");
+    assert_eq!(page.content(), Content::Prompt);
+    rate_button(&page, take_page::names::RATE_AVERAGE).emit_clicked();
+    assert!(support::wait_for(|| page.content() == Content::Report));
+    support::settle();
+    assert!(row_of(&fx, 0).unwrap().text().starts_with(&tr("Analysed")));
+    assert_eq!(fx.session.session.report_records(&take).len(), 1);
+    assert_eq!(
+        fx.session
+            .session
+            .engine
+            .aggregate_report(&score)
+            .unwrap()
+            .included
+            .len(),
+        1
+    );
+}
+
+fn row_take(fx: &Fixture) -> hindsight_core::TakeId {
+    let score = fx.window.score_page().score().unwrap();
+    fx.session
+        .session
+        .engine
+        .takes(&score)
+        .unwrap()
+        .remove(0)
+        .id
+}
+
+fn preferences_reach_pages() {
+    let fx = Fixture::new();
+    let session = fx.session.session.clone();
+    ear_training(&fx.session, true);
+    let score = scale_in_window(&fx);
+    fx.window
+        .add_takes_paths(&[support::media("scale_g_major.m4a")]);
+    let prompt = tr("Analysis finished — rate this take to see the report");
+    wait_row_text(&fx, 0, &prompt);
+    let take = row_take(&fx);
+    ActionRowExt::activate(fx.window.score_page().take_rows()[0].widget());
+    let page = fx.window.take_page().expect("the take page is pushed");
+    assert_eq!(page.content(), Content::Prompt);
+
+    // The switch in the dialog, as the Preferences action builds it.
+    let dialog = preferences::build_with(&session.engine, {
+        let session = session.clone();
+        move || session.refresh()
+    });
+    let switch = find_named(&dialog.child().unwrap(), preferences::names::EAR_TRAINING)
+        .and_downcast::<libadwaita::SwitchRow>()
+        .expect("the switch");
+    assert!(switch.is_active());
+    switch.set_active(false);
+
+    assert!(
+        support::wait_for(|| page.content() == Content::Report),
+        "the open take page kept holding the report"
+    );
+    assert_eq!(session.report_records(&take).len(), 1);
+    assert!(row_of(&fx, 0).unwrap().text().starts_with(&tr("Analysed")));
+    assert_eq!(
+        session
+            .engine
+            .aggregate_report(&score)
+            .unwrap()
+            .included
+            .len(),
+        1
+    );
+
+    // Turned on again, the returned report and its row stay.
+    switch.set_active(true);
+    support::settle();
+    assert_eq!(page.content(), Content::Report);
+    assert!(row_of(&fx, 0).unwrap().text().starts_with(&tr("Analysed")));
 }

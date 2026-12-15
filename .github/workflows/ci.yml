@@ -74,6 +74,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - run: cargo test --workspace
+      - run: sh tools/check-silence-and-network.sh
 
   # The crates that must build and test without FFmpeg and libclang; no setup action runs here.
   core-without-ffmpeg:
