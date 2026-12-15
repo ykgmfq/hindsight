@@ -209,7 +209,17 @@ impl Session {
     /// Opens a score file. The caller has moved `pending` to `Importing` (`start`,
     /// `confirm_origin` or `choose_part`); it is finished here with the outcome.
     pub async fn import(&self, pending: &mut PendingImport) -> ImportReply {
-        let request = pending.request();
+        self.import_with(pending, None).await
+    }
+
+    /// Like [`import`](Session::import), with an OMR sidecar the player chose explicitly.
+    pub async fn import_with(
+        &self,
+        pending: &mut PendingImport,
+        sidecar: Option<PathBuf>,
+    ) -> ImportReply {
+        let mut request = pending.request();
+        request.sidecar_path = sidecar;
         let file = file_name(&request.path);
         let engine = self.engine.clone();
         let reply = match gio::spawn_blocking(move || engine.import_score(request)).await {
@@ -362,6 +372,11 @@ impl Session {
         }
         self.notify();
         self.drain_attach_queue();
+    }
+
+    /// Whether files are being copied now or are waiting for it.
+    pub fn attaching(&self) -> bool {
+        self.attach_running.get()
     }
 
     /// Why the last attach of `take` failed, naming the file.

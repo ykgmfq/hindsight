@@ -11,11 +11,14 @@ use libadwaita::prelude::*;
 use crate::i18n::tr;
 use crate::session::PartChoice;
 use crate::ui::score_list::review_status_words;
+use hindsight_app::present::loss::LossSummary;
 
 const IMPORT: &str = "import";
 const CANCEL: &str = "cancel";
 const SIDECAR: &str = "sidecar";
 const APPLY: &str = "apply";
+const QUIT: &str = "quit";
+const CLOSE: &str = "close";
 
 const STATUSES: [ReviewStatus; 3] = [
     ReviewStatus::Unreviewed,
@@ -288,4 +291,103 @@ pub async fn change_review_status(
     let dialog = ReviewDialog::new(current);
     let response = dialog.dialog.clone().choose_future(Some(parent)).await;
     dialog.answer(&response)
+}
+
+/// Quit?: names what quitting loses. **Cancel** is the default.
+pub struct QuitDialog {
+    pub dialog: adw::AlertDialog,
+}
+
+impl QuitDialog {
+    pub fn new(loss: &LossSummary) -> QuitDialog {
+        let dialog = adw::AlertDialog::new(Some(&tr("Quit?")), Some(&loss.sentence()));
+        dialog.add_response(CANCEL, &tr("Cancel"));
+        dialog.add_response(QUIT, &tr("Quit"));
+        dialog.set_response_appearance(QUIT, adw::ResponseAppearance::Destructive);
+        dialog.set_default_response(Some(CANCEL));
+        dialog.set_close_response(CANCEL);
+        QuitDialog { dialog }
+    }
+
+    pub fn answer(&self, response: &str) -> bool {
+        response == QUIT
+    }
+}
+
+/// Shows Quit? over `parent`; true when the player chose **Quit**.
+pub async fn confirm_quit(parent: &impl IsA<gtk::Widget>, loss: &LossSummary) -> bool {
+    let dialog = QuitDialog::new(loss);
+    let response = dialog.dialog.clone().choose_future(Some(parent)).await;
+    dialog.answer(&response)
+}
+
+/// Tells the player what went wrong, in a sentence. The dialog does not wait for an answer.
+pub fn show_error(parent: &impl IsA<gtk::Widget>, heading: &str, sentence: &str) {
+    let dialog = adw::AlertDialog::new(Some(heading), Some(sentence));
+    dialog.add_response(CLOSE, &tr("Close"));
+    dialog.set_default_response(Some(CLOSE));
+    dialog.set_close_response(CLOSE);
+    dialog.present(Some(parent));
+}
+
+fn shortcut(title: &str, accelerator: &str) -> gtk::ShortcutsShortcut {
+    gtk::ShortcutsShortcut::builder()
+        .title(title)
+        .accelerator(accelerator)
+        .build()
+}
+
+fn shortcut_group(title: &str, rows: &[(String, &str)]) -> gtk::ShortcutsGroup {
+    let group = gtk::ShortcutsGroup::builder().title(title).build();
+    for (name, keys) in rows {
+        group.add_shortcut(&shortcut(name, keys));
+    }
+    group
+}
+
+/// The Keyboard Shortcuts window, listing the keyboard table of the UI contract.
+pub fn shortcuts_window(parent: &impl IsA<gtk::Window>) -> gtk::ShortcutsWindow {
+    let general = shortcut_group(
+        &tr("General"),
+        &[
+            (tr("Open Score…"), "<Control>o"),
+            (tr("Add Takes…"), "<Control><Shift>o"),
+            (tr("Analyse Again"), "<Control>r"),
+            (tr("Preferences"), "<Control>comma"),
+            (tr("Keyboard Shortcuts"), "<Control>question"),
+            (tr("Close Window"), "<Control>w"),
+            (tr("Quit"), "<Control>q"),
+            (tr("Main Menu"), "F10"),
+            (tr("Show the first view"), "<Alt>1"),
+            (tr("Show the second view"), "<Alt>2"),
+            (tr("Show the third view"), "<Alt>3"),
+        ],
+    );
+    let canvas = shortcut_group(
+        &tr("Score"),
+        &[
+            (tr("Previous note"), "Left"),
+            (tr("Next note"), "Right"),
+            (tr("Previous system"), "Up"),
+            (tr("Next system"), "Down"),
+            (tr("First note"), "Home"),
+            (tr("Last note"), "End"),
+            (tr("Scroll up by a screen"), "Page_Up"),
+            (tr("Scroll down by a screen"), "Page_Down"),
+            (tr("Move focus to the note details"), "Return"),
+            (tr("Clear the selection"), "Escape"),
+        ],
+    );
+    let section = gtk::ShortcutsSection::builder()
+        .section_name("shortcuts")
+        .title(tr("Shortcuts"))
+        .build();
+    section.add_group(&general);
+    section.add_group(&canvas);
+    let window = gtk::ShortcutsWindow::builder()
+        .transient_for(parent)
+        .modal(true)
+        .build();
+    window.add_section(&section);
+    window
 }

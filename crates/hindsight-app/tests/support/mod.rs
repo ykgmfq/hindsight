@@ -109,6 +109,13 @@ impl TestSession {
     }
 }
 
+impl TestSession {
+    /// The engine's work directory, where it keeps the stored copies of recordings.
+    pub fn work_dir(&self) -> &Path {
+        self._dir.path()
+    }
+}
+
 impl Drop for TestSession {
     fn drop(&mut self) {
         self.session.shutdown();

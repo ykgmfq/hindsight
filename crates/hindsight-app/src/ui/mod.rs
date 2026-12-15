@@ -8,6 +8,8 @@ pub mod overview;
 pub mod preferences;
 pub mod score_canvas;
 pub mod score_list;
+pub mod score_page;
+pub mod take_page;
 pub mod window;
 
 pub const APP_ID: &str = "io.github.ykgmfq.Hindsight";

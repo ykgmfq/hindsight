@@ -15,9 +15,13 @@ mod support;
 
 mod canvas;
 mod compositor;
+mod gate;
+mod import;
+mod report;
 #[path = "session.rs"]
 mod session_tests;
 mod smoke;
+mod takes;
 mod widgets;
 
 use std::panic::{self, AssertUnwindSafe};
@@ -43,9 +47,13 @@ impl Test {
 fn all_tests() -> Vec<Test> {
     let mut tests = Vec::new();
     tests.extend(canvas::tests());
+    tests.extend(import::tests());
+    tests.extend(takes::tests());
     tests.extend(smoke::tests());
     tests.extend(session_tests::tests());
     tests.extend(widgets::tests());
+    tests.extend(report::tests());
+    tests.extend(gate::tests());
     tests
 }
 
