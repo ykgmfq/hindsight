@@ -1,0 +1,660 @@
+//! The engine session: handle, caches, attach queue, polling and report history.
+//! Free of widget types: it uses glib and gio only, so it is testable under a main context.
+
+use std::cell::{Cell, RefCell};
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Duration;
+
+use hindsight_core::{
+    Analysis, AnalysisId, AnalysisState, Engine, EngineConfig, Error, ErrorKind, Include, Notation,
+    ReportId, Result, ReviewStatus, Score, ScoreId, ScoreSummary, Take, TakeId, TakeReport,
+    Versions,
+};
+use hindsight_io::FileSource;
+
+use crate::i18n::tr;
+use crate::present::errors::{ErrorContext, error_sentence};
+use crate::present::gate::{Visibility, gate};
+use crate::present::import::{ImportOutcome, PendingImport};
+
+/// How often analyses are re-read while some is queued or running.
+const POLL_INTERVAL: Duration = Duration::from_millis(200);
+
+/// A report the app has received for a take.
+///
+/// The engine returns only the latest report per take, so the app remembers the earlier ones.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReportRecord {
+    pub report_id: ReportId,
+    pub analysis_id: AnalysisId,
+    pub versions: Versions,
+    /// Equal to the previous record's digest means the result did not change.
+    pub result_digest: Option<String>,
+}
+
+/// A media file chosen for a take but not yet copied into the engine.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingMedia {
+    pub take_id: TakeId,
+    pub path: PathBuf,
+}
+
+/// A part the engine cannot choose between.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartChoice {
+    pub id: String,
+    pub name: String,
+}
+
+/// How an import ended.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ImportReply {
+    Imported(ScoreSummary),
+    /// Imported, but another score has the same title and different content.
+    NameClash(ScoreSummary),
+    /// The score is already open; `existing` is that score when it can be found.
+    Duplicate {
+        existing: Option<ScoreSummary>,
+    },
+    NeedsPart(Vec<PartChoice>),
+    /// The sentence for the player.
+    Failed(String),
+}
+
+impl ImportReply {
+    /// The outcome that moves the [`PendingImport`] out of `Importing`.
+    pub fn outcome(&self) -> ImportOutcome {
+        match self {
+            ImportReply::Imported(_) | ImportReply::NameClash(_) => ImportOutcome::Imported,
+            ImportReply::Duplicate { .. } => ImportOutcome::Duplicate,
+            ImportReply::NeedsPart(_) => ImportOutcome::NeedsPart,
+            ImportReply::Failed(_) => ImportOutcome::Failed,
+        }
+    }
+}
+
+/// A change callback of [`Session::connect_changed`].
+type Callback = Rc<dyn Fn()>;
+
+/// Identifies a callback of [`Session::connect_changed`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChangeHandler(u64);
+
+/// Measures that fail the time-signature check.
+pub fn inconsistent_measures(summary: &ScoreSummary) -> usize {
+    summary
+        .consistency
+        .issues
+        .iter()
+        .map(|i| i.measure_index)
+        .collect::<HashSet<_>>()
+        .len()
+}
+
+/// Why takes cannot be added to this score, as a sentence; `None` when they can.
+pub fn takes_refusal(summary: &ScoreSummary) -> Option<String> {
+    if summary.consistency.consistent {
+        return None;
+    }
+    let err = Error::new(
+        ErrorKind::ScoreInconsistent,
+        "the score failed the time-signature check",
+    );
+    let ctx = ErrorContext {
+        inconsistent_measures: Some(inconsistent_measures(summary)),
+        ..ErrorContext::default()
+    };
+    Some(error_sentence(&err, &ctx))
+}
+
+/// The name shown to the player for a file, or the whole path when it has none.
+fn file_name(path: &Path) -> String {
+    path.file_name().map_or_else(
+        || path.display().to_string(),
+        |n| n.to_string_lossy().into(),
+    )
+}
+
+/// Whether the analysis is still waiting for or doing its work.
+fn is_active(analysis: &Analysis) -> bool {
+    matches!(
+        analysis.state,
+        AnalysisState::Queued | AnalysisState::Running
+    )
+}
+
+/// The one engine session of the process.
+pub struct Session {
+    pub engine: Engine,
+    /// Oldest first.
+    pub report_history: RefCell<HashMap<TakeId, Vec<ReportRecord>>>,
+    pub attach_queue: RefCell<VecDeque<PendingMedia>>,
+    /// Set only while some analysis is queued or running.
+    pub polling: RefCell<Option<glib::SourceId>>,
+    attach_running: Cell<bool>,
+    closed: Cell<bool>,
+    scores: RefCell<Option<Rc<Vec<ScoreSummary>>>>,
+    score_cache: RefCell<HashMap<ScoreId, Rc<Score>>>,
+    notation_cache: RefCell<HashMap<ScoreId, Rc<Notation>>>,
+    media_failures: RefCell<HashMap<TakeId, String>>,
+    handlers: RefCell<Vec<(u64, Callback)>>,
+    next_handler: Cell<u64>,
+}
+
+impl Session {
+    /// A session over a new engine with the default configuration.
+    pub fn new() -> Result<Session> {
+        Session::with_config(EngineConfig::default())
+    }
+
+    /// A session over a new engine with `config` (tests use a private work directory).
+    pub fn with_config(config: EngineConfig) -> Result<Session> {
+        Ok(Session {
+            engine: Engine::new(config)?,
+            report_history: RefCell::new(HashMap::new()),
+            attach_queue: RefCell::new(VecDeque::new()),
+            polling: RefCell::new(None),
+            attach_running: Cell::new(false),
+            closed: Cell::new(false),
+            scores: RefCell::new(None),
+            score_cache: RefCell::new(HashMap::new()),
+            notation_cache: RefCell::new(HashMap::new()),
+            media_failures: RefCell::new(HashMap::new()),
+            handlers: RefCell::new(Vec::new()),
+            next_handler: Cell::new(0),
+        })
+    }
+
+    /// Stops polling and the engine, and removes the engine's work directory.
+    pub fn shutdown(&self) {
+        self.closed.set(true);
+        self.attach_queue.borrow_mut().clear();
+        if let Some(source) = self.polling.borrow_mut().take() {
+            source.remove();
+        }
+        self.engine.shutdown();
+    }
+
+    /// `callback` runs after anything the UI shows may have changed: imports, review changes,
+    /// new takes, finished attaches and every polling step.
+    pub fn connect_changed(&self, callback: impl Fn() + 'static) -> ChangeHandler {
+        let id = self.next_handler.get();
+        self.next_handler.set(id + 1);
+        self.handlers.borrow_mut().push((id, Rc::new(callback)));
+        ChangeHandler(id)
+    }
+
+    /// Removes a callback added by [`connect_changed`](Session::connect_changed).
+    pub fn disconnect_changed(&self, handler: ChangeHandler) {
+        self.handlers
+            .borrow_mut()
+            .retain(|(id, _)| *id != handler.0);
+    }
+
+    /// Runs every change callback.
+    fn notify(&self) {
+        let callbacks: Vec<_> = self
+            .handlers
+            .borrow()
+            .iter()
+            .map(|(_, f)| f.clone())
+            .collect();
+        for callback in callbacks {
+            callback();
+        }
+    }
+
+    /// Drops the cached score list and scores, so the next read asks the engine.
+    fn forget_scores(&self) {
+        self.scores.borrow_mut().take();
+        self.score_cache.borrow_mut().clear();
+    }
+
+    /// Opens a score file. The caller has moved `pending` to `Importing` (`start`,
+    /// `confirm_origin` or `choose_part`); it is finished here with the outcome.
+    pub async fn import(&self, pending: &mut PendingImport) -> ImportReply {
+        self.import_with(pending, None).await
+    }
+
+    /// Like [`import`](Session::import), with an OMR sidecar the player chose explicitly.
+    pub async fn import_with(
+        &self,
+        pending: &mut PendingImport,
+        sidecar: Option<PathBuf>,
+    ) -> ImportReply {
+        let mut request = pending.request();
+        request.sidecar_path = sidecar;
+        let file = file_name(&request.path);
+        let engine = self.engine.clone();
+        let reply = match gio::spawn_blocking(move || engine.import_score(request)).await {
+            Ok(Ok(summary)) => {
+                self.forget_scores();
+                if summary.warnings.iter().any(|w| w.code == "name_conflict") {
+                    ImportReply::NameClash(summary)
+                } else {
+                    ImportReply::Imported(summary)
+                }
+            }
+            Ok(Err(err)) => self.import_failure(&err, &file),
+            Err(_) => ImportReply::Failed(tr("The score could not be imported.")),
+        };
+        pending.finish(reply.outcome());
+        if matches!(reply, ImportReply::Imported(_) | ImportReply::NameClash(_)) {
+            self.notify();
+        }
+        reply
+    }
+
+    /// Turns an engine error into the reply the import dialogs act on; `file` names the score in
+    /// the sentence.
+    fn import_failure(&self, err: &Error, file: &str) -> ImportReply {
+        match err.kind {
+            ErrorKind::AmbiguousPart => {
+                let parts = parts_of(err);
+                if parts.is_empty() {
+                    ImportReply::Failed(err.message.clone())
+                } else {
+                    ImportReply::NeedsPart(parts)
+                }
+            }
+            ErrorKind::DuplicateScore => {
+                let existing = err
+                    .detail
+                    .get("existing_score_id")
+                    .and_then(|v| v.as_str())
+                    .and_then(|id| id.parse::<ScoreId>().ok())
+                    .and_then(|id| self.summary(&id).ok());
+                ImportReply::Duplicate { existing }
+            }
+            _ => {
+                let ctx = ErrorContext {
+                    file: Some(file),
+                    ..ErrorContext::default()
+                };
+                ImportReply::Failed(error_sentence(err, &ctx))
+            }
+        }
+    }
+
+    /// Every score in import order. Cached until an import, review change or new take.
+    pub fn scores(&self) -> Result<Rc<Vec<ScoreSummary>>> {
+        if let Some(cached) = self.scores.borrow().as_ref() {
+            return Ok(cached.clone());
+        }
+        let fresh = Rc::new(self.engine.scores()?);
+        *self.scores.borrow_mut() = Some(fresh.clone());
+        Ok(fresh)
+    }
+
+    /// The summary of one score, from the cached list.
+    ///
+    /// # Errors
+    /// `NotFound` when no score has this id.
+    pub fn summary(&self, id: &ScoreId) -> Result<ScoreSummary> {
+        self.scores()?
+            .iter()
+            .find(|s| &s.id == id)
+            .cloned()
+            .ok_or_else(|| Error::new(ErrorKind::NotFound, format!("unknown score {id}")))
+    }
+
+    /// The score with its measures, notes, playing order and sections.
+    pub fn score(&self, id: &ScoreId) -> Result<Rc<Score>> {
+        if let Some(cached) = self.score_cache.borrow().get(id) {
+            return Ok(cached.clone());
+        }
+        let fresh = Rc::new(self.engine.score(id, Include::ALL)?);
+        self.score_cache
+            .borrow_mut()
+            .insert(id.clone(), fresh.clone());
+        Ok(fresh)
+    }
+
+    /// The written notation, which never changes after import.
+    pub fn notation(&self, id: &ScoreId) -> Result<Rc<Notation>> {
+        if let Some(cached) = self.notation_cache.borrow().get(id) {
+            return Ok(cached.clone());
+        }
+        let fresh = Rc::new(self.engine.notation(id)?);
+        self.notation_cache
+            .borrow_mut()
+            .insert(id.clone(), fresh.clone());
+        Ok(fresh)
+    }
+
+    /// Sets the score's review status and tells the UI.
+    pub fn set_review_status(&self, id: &ScoreId, status: ReviewStatus) -> Result<ScoreSummary> {
+        let summary = self.engine.set_review_status(id, status)?;
+        self.forget_scores();
+        self.notify();
+        Ok(summary)
+    }
+
+    /// Creates a take for each file at once, then copies the files one after the other in the
+    /// background and starts each take's analysis when its media is complete. Refused with a
+    /// sentence, without calling the engine, for an inconsistent score.
+    pub fn add_takes(
+        self: &Rc<Self>,
+        score: &ScoreId,
+        paths: &[PathBuf],
+    ) -> std::result::Result<Vec<Take>, String> {
+        let summary = self.summary(score).map_err(|e| e.message)?;
+        if let Some(sentence) = takes_refusal(&summary) {
+            return Err(sentence);
+        }
+        let mut created = Vec::new();
+        let mut failure = None;
+        for path in paths {
+            match self.engine.create_take(score, Some(file_name(path))) {
+                Ok(take) => {
+                    self.attach_queue.borrow_mut().push_back(PendingMedia {
+                        take_id: take.id.clone(),
+                        path: path.clone(),
+                    });
+                    created.push(take);
+                }
+                Err(err) => {
+                    failure = Some(err.message);
+                    break;
+                }
+            }
+        }
+        if created.is_empty()
+            && let Some(message) = failure
+        {
+            return Err(message);
+        }
+        self.forget_scores();
+        self.notify();
+        self.drain_attach_queue();
+        Ok(created)
+    }
+
+    /// Copies `path` into a take whose earlier media was rejected.
+    pub fn retry_media(self: &Rc<Self>, take: &TakeId, path: PathBuf) {
+        self.media_failures.borrow_mut().remove(take);
+        {
+            let mut queue = self.attach_queue.borrow_mut();
+            queue.retain(|m| &m.take_id != take);
+            queue.push_back(PendingMedia {
+                take_id: take.clone(),
+                path,
+            });
+        }
+        self.notify();
+        self.drain_attach_queue();
+    }
+
+    /// Whether files are being copied now or are waiting for it.
+    pub fn attaching(&self) -> bool {
+        self.attach_running.get()
+    }
+
+    /// Why the last attach of `take` failed, naming the file.
+    pub fn media_failure(&self, take: &TakeId) -> Option<String> {
+        self.media_failures.borrow().get(take).cloned()
+    }
+
+    /// Copies queued media one file at a time; a second call while a drain runs does nothing.
+    fn drain_attach_queue(self: &Rc<Self>) {
+        if self.attach_running.replace(true) {
+            return;
+        }
+        let session = self.clone();
+        glib::spawn_future_local(async move {
+            loop {
+                let next = session.attach_queue.borrow_mut().pop_front();
+                let Some(media) = next else { break };
+                session.attach_one(media).await;
+            }
+            session.attach_running.set(false);
+        });
+    }
+
+    /// Copies one file into its take, then starts the analysis or records why it was rejected.
+    async fn attach_one(self: &Rc<Self>, media: PendingMedia) {
+        let name = file_name(&media.path);
+        let engine = self.engine.clone();
+        let take = media.take_id.clone();
+        let source = Arc::new(FileSource::new(media.path));
+        let attached = gio::spawn_blocking(move || engine.attach_source(&take, source)).await;
+        match attached {
+            Ok(Ok(_)) => {
+                self.media_failures.borrow_mut().remove(&media.take_id);
+                let _ = self.begin_analysis(&media.take_id);
+            }
+            Ok(Err(err)) => {
+                let ctx = ErrorContext {
+                    file: Some(&name),
+                    ..ErrorContext::default()
+                };
+                let sentence = error_sentence(&err, &ctx);
+                self.media_failures
+                    .borrow_mut()
+                    .insert(media.take_id, sentence);
+            }
+            Err(_) => {
+                let sentence = tr("“{file}” could not be copied.").replace("{file}", &name);
+                self.media_failures
+                    .borrow_mut()
+                    .insert(media.take_id, sentence);
+            }
+        }
+        self.notify();
+    }
+
+    /// Starts an analysis and makes sure its progress is polled.
+    fn begin_analysis(self: &Rc<Self>, take: &TakeId) -> Result<Analysis> {
+        let analysis = self.engine.start_analysis(take)?;
+        self.ensure_polling();
+        Ok(analysis)
+    }
+
+    /// Queues a new analysis of a complete take. Earlier reports stay available.
+    pub fn analyse_again(self: &Rc<Self>, take: &TakeId) -> std::result::Result<Analysis, String> {
+        match self.begin_analysis(take) {
+            Ok(analysis) => {
+                self.notify();
+                Ok(analysis)
+            }
+            Err(err) => Err(self.analysis_refusal(take, &err)),
+        }
+    }
+
+    /// The sentence for an engine refusal to start an analysis.
+    fn analysis_refusal(&self, take: &TakeId, err: &Error) -> String {
+        let measures = (err.kind == ErrorKind::ScoreInconsistent)
+            .then(|| {
+                let score = self.engine.take(take).ok()?.score_id;
+                self.summary(&score).ok().map(|s| inconsistent_measures(&s))
+            })
+            .flatten();
+        let ctx = ErrorContext {
+            inconsistent_measures: measures,
+            ..ErrorContext::default()
+        };
+        error_sentence(err, &ctx)
+    }
+
+    /// Reads the engine again, records reports of analyses that finished, and tells the UI.
+    /// Starts polling when some analysis is queued or running.
+    pub fn refresh(self: &Rc<Self>) {
+        self.forget_scores();
+        let active = self.scan();
+        self.notify();
+        if active {
+            self.ensure_polling();
+        }
+    }
+
+    /// Whether some analysis is queued or running. Takes whose analysis just finished get their
+    /// report recorded, except under ear training: there the take page asks for it, after the
+    /// player has rated, and asking earlier would lock the rating.
+    fn scan(&self) -> bool {
+        let Ok(scores) = self.engine.scores() else {
+            return false;
+        };
+        let fetch = self
+            .engine
+            .settings()
+            .is_ok_and(|s| !s.ear_training_enabled);
+        let mut active = false;
+        for score in scores {
+            for take in self.engine.takes(&score.id).unwrap_or_default() {
+                let analyses = self.engine.analyses(&take.id).unwrap_or_default();
+                let Some(latest) = analyses.last() else {
+                    continue;
+                };
+                active |= is_active(latest);
+                if fetch
+                    && latest.state == AnalysisState::Succeeded
+                    && self.last_analysis_recorded(&take.id) != Some(latest.id.clone())
+                {
+                    let _ = self.take_report(&take.id);
+                }
+            }
+        }
+        active
+    }
+
+    /// The analysis behind the newest report held for the take.
+    fn last_analysis_recorded(&self, take: &TakeId) -> Option<AnalysisId> {
+        let history = self.report_history.borrow();
+        history.get(take)?.last().map(|r| r.analysis_id.clone())
+    }
+
+    /// Starts the polling source unless one runs or the session is closed.
+    ///
+    /// The source holds only a weak reference, so it ends when the session is dropped.
+    fn ensure_polling(self: &Rc<Self>) {
+        if self.closed.get() || self.polling.borrow().is_some() {
+            return;
+        }
+        let weak = Rc::downgrade(self);
+        let source = glib::timeout_add_local(POLL_INTERVAL, move || {
+            let Some(session) = weak.upgrade() else {
+                return glib::ControlFlow::Break;
+            };
+            let active = session.scan();
+            if !active {
+                // Returning Break destroys the source, so it must not be removed again.
+                session.polling.borrow_mut().take();
+            }
+            session.notify();
+            if active {
+                glib::ControlFlow::Continue
+            } else {
+                glib::ControlFlow::Break
+            }
+        });
+        *self.polling.borrow_mut() = Some(source);
+    }
+
+    /// The take's report for display, or `None` while the ear-training gate holds it back. The
+    /// engine is not asked for a gated take. A new report is added to the history.
+    pub fn take_report(&self, take: &TakeId) -> Result<Option<TakeReport>> {
+        let settings = self.engine.settings()?;
+        let current = self.engine.take(take)?;
+        let returned = self
+            .report_history
+            .borrow()
+            .get(take)
+            .is_some_and(|h| !h.is_empty());
+        if matches!(
+            gate(&settings, &current, returned),
+            Visibility::Hidden { .. }
+        ) {
+            return Ok(None);
+        }
+        match self.engine.take_report(take) {
+            Ok(report) => {
+                self.record(&report);
+                Ok(Some(report))
+            }
+            Err(err) if err.kind == ErrorKind::RatingRequired => Ok(None),
+            Err(err) => Err(err),
+        }
+    }
+
+    /// Adds the report to the take's history unless it is already there.
+    fn record(&self, report: &TakeReport) {
+        let take = &report.take_id;
+        if self
+            .report_history
+            .borrow()
+            .get(take)
+            .is_some_and(|h| h.iter().any(|r| r.report_id == report.common.id))
+        {
+            return;
+        }
+        let Some(analysis) = self
+            .engine
+            .analyses(take)
+            .ok()
+            .and_then(|all| all.into_iter().find(|a| a.id == report.analysis_id))
+        else {
+            return;
+        };
+        self.report_history
+            .borrow_mut()
+            .entry(take.clone())
+            .or_default()
+            .push(ReportRecord {
+                report_id: report.common.id.clone(),
+                analysis_id: analysis.id,
+                versions: analysis.versions,
+                result_digest: analysis.result_digest,
+            });
+    }
+
+    /// The reports the app has received for the take, oldest first.
+    pub fn report_records(&self, take: &TakeId) -> Vec<ReportRecord> {
+        self.report_history
+            .borrow()
+            .get(take)
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// The take's latest report, which a failed analysis keeps in view.
+    pub fn earlier_report(&self, take: &TakeId) -> Option<ReportId> {
+        self.report_history
+            .borrow()
+            .get(take)?
+            .last()
+            .map(|r| r.report_id.clone())
+    }
+
+    /// An earlier report of a take, as the engine built it.
+    pub fn report_by_id(&self, id: &ReportId) -> Result<TakeReport> {
+        match self.engine.report(id)? {
+            hindsight_core::Report::Take(report) => Ok(*report),
+            hindsight_core::Report::Aggregate(_) => Err(Error::new(
+                ErrorKind::InvalidArgument,
+                format!("report {id} is not a take report"),
+            )),
+        }
+    }
+}
+
+/// The parts an ambiguous-part error offers; empty when the error lists none.
+fn parts_of(err: &Error) -> Vec<PartChoice> {
+    err.detail
+        .get("parts")
+        .and_then(|v| v.as_array())
+        .map(|parts| {
+            parts
+                .iter()
+                .filter_map(|p| {
+                    Some(PartChoice {
+                        id: p.get("id")?.as_str()?.to_string(),
+                        name: p.get("name")?.as_str()?.to_string(),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
