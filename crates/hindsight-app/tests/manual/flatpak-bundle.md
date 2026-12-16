@@ -27,4 +27,4 @@ Fixtures: `crates/hindsight-core/tests/fixtures/scores/scale_g_major.musicxml` a
 
 | Date | Version | Machine type | Tester | Result |
 |---|---|---|---|---|
-| | | | | |
+| 2026-12-15 | 0.1.0 | x86_64 | maintainer | Section 1: menu entry, icon and window switcher confirmed on GNOME (search shows "Hindsight" with its icon; the running window shows it in the dock and overview). About shows 0.1.0. GNOME Software and sections 2 and 3 not done. |
