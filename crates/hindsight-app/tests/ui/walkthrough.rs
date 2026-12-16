@@ -48,6 +48,10 @@ pub fn tests() -> Vec<Test> {
             restart_jump,
         ),
         Test::new(
+            "walkthrough::the_score_fills_the_score_tab",
+            score_fills_tab,
+        ),
+        Test::new(
             "walkthrough::the_app_answers_at_once_while_analysing",
             responsive_while_analysing,
         ),
@@ -349,6 +353,24 @@ fn write_silent_wav(path: &Path, seconds: f64) {
     bytes.extend(data_len.to_le_bytes());
     bytes.extend(std::iter::repeat_n(0u8, data_len as usize));
     fs::write(path, bytes).unwrap();
+}
+
+/// The canvas is as tall as the whole layout, so the page scrolls and the canvas does not.
+fn score_fills_tab() {
+    let fx = Fixture::new();
+    fx.open_with_defaults(&support::score("suite_prelude.musicxml"));
+    let canvas = fx.window.score_page().canvas().clone();
+    let fills = || {
+        canvas
+            .layout()
+            .is_some_and(|l| l.systems.len() > 1 && canvas.height() as f32 >= l.height.floor())
+    };
+    assert!(
+        support::wait_for(fills),
+        "the canvas is {} px tall for a layout of {:?} px",
+        canvas.height(),
+        canvas.layout().map(|l| l.height)
+    );
 }
 
 /// Repeat dots and ending numbers are drawn for a score with repeats and not for a plain one.

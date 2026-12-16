@@ -464,6 +464,7 @@ impl ScorePage {
         let canvas_scroller = gtk::ScrolledWindow::builder()
             .child(&canvas)
             .min_content_height(300)
+            .propagate_natural_height(true)
             .hscrollbar_policy(gtk::PolicyType::Automatic)
             .vscrollbar_policy(gtk::PolicyType::Automatic)
             .css_classes(["card"])
@@ -477,9 +478,16 @@ impl ScorePage {
         score_column.append(&issues_box);
         score_column.append(&facts);
         score_column.append(&canvas_scroller);
+        // The viewport allocates the natural height, so the canvas card shows the whole layout and
+        // the page, not the card, scrolls.
+        let score_viewport = gtk::Viewport::builder()
+            .vscroll_policy(gtk::ScrollablePolicy::Natural)
+            .child(&score_column)
+            .build();
         let score_scroller = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Never)
-            .child(&score_column)
+            .vexpand(true)
+            .child(&score_viewport)
             .build();
         let score_tab = gtk::Box::new(gtk::Orientation::Vertical, 0);
         score_tab.append(&clash);
