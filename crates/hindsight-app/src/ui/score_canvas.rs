@@ -27,6 +27,9 @@ use hindsight_app::present::palette::{self, Style};
 const MIN_TEXT_SIZE: f32 = 3.0;
 /// The system text scale is followed within these bounds.
 const TEXT_SCALE_RANGE: (f32, f32) = (0.5, 4.0);
+/// Space between the notation and the edge of the scroller that holds it, in px.
+pub const CANVAS_INSET: i32 = 12;
+
 /// Margin kept around the selection when scrolling it into view, in staff spaces.
 const SCROLL_MARGIN: f32 = 2.0;
 /// Px per Xft dpi unit at the default scale: GTK reports dpi times 1024, 96 being scale 1.

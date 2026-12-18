@@ -19,7 +19,7 @@ use crate::i18n::tr;
 use crate::session::{ReportRecord, Session};
 use crate::ui::notes_table::{self, NotesTable};
 use crate::ui::overview;
-use crate::ui::score_canvas::ScoreCanvas;
+use crate::ui::score_canvas::{CANVAS_INSET, ScoreCanvas};
 use hindsight_app::present::compare::{ComparisonOutcome, ReportComparison, compare};
 use hindsight_app::present::errors::{
     ErrorContext, error_sentence, reason_sentence, unreviewed_notice_words,
@@ -517,7 +517,11 @@ impl TakePage {
     pub fn new(session: Rc<Session>, score: ScoreId, take: TakeId) -> TakePage {
         let canvas = ScoreCanvas::new();
         canvas.set_reserve_mark_room(true);
-        // The canvas paints its whole layout; the clip keeps it inside its scroller.
+        // Inset inside the scroller; the clip keeps scrolled content out of the inset.
+        canvas.set_margin_top(CANVAS_INSET);
+        canvas.set_margin_bottom(CANVAS_INSET);
+        canvas.set_margin_start(CANVAS_INSET);
+        canvas.set_margin_end(CANVAS_INSET);
         canvas.set_overflow(gtk::Overflow::Hidden);
         let table = NotesTable::new();
 

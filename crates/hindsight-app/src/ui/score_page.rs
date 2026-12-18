@@ -15,7 +15,7 @@ use libadwaita::prelude::*;
 use crate::i18n::{ntr, tr};
 use crate::ui::dialogs;
 use crate::ui::overview::Overview;
-use crate::ui::score_canvas::ScoreCanvas;
+use crate::ui::score_canvas::{CANVAS_INSET, ScoreCanvas};
 use crate::ui::score_list::{provenance_words, review_status_words};
 use hindsight_app::present::errors::{ErrorContext, reason_sentence};
 use hindsight_app::present::format;
@@ -45,9 +45,6 @@ pub mod names {
     pub const CANVAS: &str = "score-canvas";
     pub const TAKE_LIST: &str = "take-list";
 }
-
-/// Space between the notation and the edge of its card, in px.
-const CANVAS_INSET: i32 = 12;
 
 /// Names of the pages of the view stack.
 pub mod views {
