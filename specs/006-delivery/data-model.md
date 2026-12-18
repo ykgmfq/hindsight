@@ -15,7 +15,7 @@ No data is stored. These are the things the pipeline names and checks.
 - **name**: `hindsight-<version>-<arch>.flatpak`.
 - **arch**: `x86_64` or `aarch64`.
 - **application id**: `io.github.ykgmfq.Hindsight`, fixed.
-- **runtime**: `org.gnome.Platform//50`, with the repository hint for Flathub.
+- **runtime**: `org.gnome.Platform//51`, with the repository hint for Flathub.
 - **contents**: the `hindsight-app` executable, the desktop entry, the metainfo, two icons, the licence texts and the third-party list. No FFmpeg, no CLI, no translations yet.
 - **checksum**: SHA-256 of the file, in `hindsight-<version>-<arch>.flatpak.sha256`, in the `sha256sum` format.
 

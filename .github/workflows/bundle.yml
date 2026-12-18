@@ -39,14 +39,14 @@ jobs:
             flatpak flatpak-builder appstream desktop-file-utils jq mutter dbus-daemon libglib2.0-bin
           # Newer Ubuntu images restrict the user namespaces that Flatpak's sandbox needs.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
-      - name: Install the GNOME 50 SDK
+      - name: Install the GNOME 51 SDK
         run: |
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y flathub \
-            org.gnome.Platform//50 org.gnome.Sdk//50 \
-            org.freedesktop.Sdk.Extension.rust-stable//25.08 \
-            org.freedesktop.Sdk.Extension.llvm21//25.08
-      # Steps metadata, build (with the decode tests) and bundle.
+            org.gnome.Platform//51 org.gnome.Sdk//51 \
+            org.freedesktop.Sdk.Extension.rust-stable//26.08 \
+            org.freedesktop.Sdk.Extension.llvm23//26.08
+      # Steps build (which runs the Meson tests: metadata and decode) and bundle.
       - name: Build
         run: tools/build-bundle.sh "${{ matrix.arch }}" "${{ inputs.version }}"
       - name: Install into an empty installation, from the file only

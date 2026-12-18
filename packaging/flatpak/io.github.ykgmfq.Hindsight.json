@@ -2,11 +2,11 @@
 {
     "id": "io.github.ykgmfq.Hindsight",
     "runtime": "org.gnome.Platform",
-    "runtime-version": "50",
+    "runtime-version": "51",
     "sdk": "org.gnome.Sdk",
     "sdk-extensions": [
         "org.freedesktop.Sdk.Extension.rust-stable",
-        "org.freedesktop.Sdk.Extension.llvm21"
+        "org.freedesktop.Sdk.Extension.llvm23"
     ],
     "command": "hindsight-app",
     /* Display, GPU and IPC only: the file chooser portal is the only way to a file. Mirrored in permissions.expected, which the bundle check compares. */
@@ -20,9 +20,9 @@
         "append-path": "/usr/lib/sdk/rust-stable/bin",
         "env": {
             "CARGO_HOME": "/run/build/hindsight-app/cargo",
-            "LIBCLANG_PATH": "/usr/lib/sdk/llvm21/lib",
+            "LIBCLANG_PATH": "/usr/lib/sdk/llvm23/lib",
             /* bindgen cannot find limits.h without clang's resource headers. */
-            "BINDGEN_EXTRA_CLANG_ARGS": "-I/usr/lib/sdk/llvm21/lib/clang/21/include"
+            "BINDGEN_EXTRA_CLANG_ARGS": "-I/usr/lib/sdk/llvm23/lib/clang/23/include"
         }
     },
     "modules": [

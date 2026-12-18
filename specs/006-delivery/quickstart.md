@@ -5,7 +5,7 @@ Commands that are only named here are written in the tasks; this file says what 
 
 ## Prerequisites
 
-`flatpak`, `flatpak-builder`, `appstreamcli`, `desktop-file-validate`, `jq`, `mutter` and a D-Bus session tool on the machine; the GNOME 50 platform and SDK, and the `rust-stable` and `llvm21` SDK extensions (branch 25.08), as in the README's sandbox section.
+`flatpak`, `flatpak-builder`, `appstreamcli`, `desktop-file-validate`, `jq`, `mutter` and a D-Bus session tool on the machine; the GNOME 51 platform and SDK, and the `rust-stable` and `llvm23` SDK extensions (branch 26.08), as in the README's build section.
 
 ## 1. Build and install from the file (User Stories 1 and 3)
 

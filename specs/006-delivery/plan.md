@@ -18,7 +18,7 @@ The app crate gets no new behaviour and no new dependency.
 
 **Language/Version**: Rust (unchanged, pinned by `rust-toolchain.toml` for development; the bundle builds with the SDK's `rust-stable` extension). Packaging glue is POSIX shell and YAML; build tooling is exempt from the compiled-code rule (constitution, Technical Constraints).
 
-**Primary Dependencies**: `flatpak-builder`, the GNOME 50 runtime and SDK (which ship Meson 1.9 and Ninja 1.13), SDK extensions `rust-stable` and `llvm21` (branch 25.08), `appstreamcli` and `desktop-file-validate` for validation, `jq` for the third-party list. None enters the shipped code.
+**Primary Dependencies**: `flatpak-builder`, the GNOME 51 runtime and SDK (which ship Meson 1.12 and Ninja 1.13), SDK extensions `rust-stable` and `llvm23` (branch 26.08), `appstreamcli` and `desktop-file-validate` for validation, `jq` for the third-party list. None enters the shipped code.
 
 **Storage**: N/A. The app keeps nothing after it quits (spec 002).
 
@@ -106,4 +106,5 @@ LICENSE                     # GPL-3.0 text, absent before; the bundle ships it
 - FR-013, User Story 3 scenario 5 and SC-002: the automated fixture check is the media decode tests inside the runtime plus install and start; the portal chooser walkthrough is a manual check on each release candidate.
 - Key Entities, "Permission set": it lists display, GPU and the file chooser portal, not only the file chooser, because a window needs the first two.
 - FR-016 (clarified 2026-12-18): the metadata validation and the decode check are Meson tests, not a script step and a manifest test command. A missing installed file now fails at Meson configuration, which is the `build` step.
+- Runtime: GNOME 51 instead of 50, with the 26.08 extensions (research R1). A Meson-compiled workspace was tried and rejected because it needs overlays in third-party crates (research R12); third-party crates stay unmodified and Meson keeps driving Cargo.
 - Assumptions: the desktop app is merged on `main`, so the dependency note is satisfied.

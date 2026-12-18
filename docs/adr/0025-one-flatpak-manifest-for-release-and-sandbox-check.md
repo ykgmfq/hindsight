@@ -32,7 +32,7 @@ Two manifests would let two permission lists drift apart.
 - **A bundled LGPL FFmpeg**: a long extra build per machine type and a version to track; only needed if a later runtime drops the decoders the fixtures use.
 - **An "open this file" command line in the app**: product code that exists only for the check.
 - **CMake or Autotools**: the same shape as Meson with less use among GNOME apps and more files, for no gain.
-- **Meson's own Rust support**: `rust.workspace()` needs Meson 1.11 (the GNOME 50 SDK has 1.9.2) and would build all crates itself, with a wrap per crate, instead of the `cargo` build that development uses.
+- **Meson's own Rust support**: `rust.workspace()` (Meson 1.12 in the GNOME 51 SDK) fetches the crates of `Cargo.lock` and compiled all but six of 114 targets unchanged, but Meson does not run `build.rs`. The six crates (`serde_core`, `ffmpeg-sys-next`, `rustix`, `zip`, `serde_derive`, `thiserror-impl`) would each need an overlay or patch inside third-party code, which the project does not make, so Cargo stays the compiler.
 
 ## Consequences
 - The sandbox claim and the shipped permissions are one file.

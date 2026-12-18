@@ -24,6 +24,7 @@ The release page is the delivery channel. Publishing to an app store (Flathub) i
 
 - Q: Which Flatpak-supported build system should the app's manifest module use in place of the `simple` command list? → A: Meson (with Ninja).
 - Q: Should the metadata validation and the decode check run as Meson `test()` entries that `flatpak-builder` runs after the build, instead of a shell step and the manifest's test command? → A: Yes, both are Meson tests; the build script no longer validates.
+- Q: Should Meson compile the whole workspace itself with its Rust module, on the newest GNOME runtime? → A: The runtime moves to GNOME 51 (Meson 1.12). Meson does not compile the crates: it would need overlays inside third-party crates, which the project does not make, so Meson keeps driving Cargo.
 
 ## User Scenarios
 
@@ -219,8 +220,8 @@ The walkthrough in `crates/hindsight-app/tests/manual/flatpak-bundle.md` (instal
 - **Decoder**: audio only is decoded ([ADR 0003](../../docs/adr/0003-ffmpeg-for-media-decoding.md)), and the runtime supplies FFmpeg, so the bundle ships none and has no codec to relicense.
 - **Network**: installing needs network once, to fetch the runtime. The installed app has none. Building fetches crates; the app never does.
 - **Target users**: the cellist is on a GNOME-based Linux desktop where Flatpak is available; the bundle does not install Flatpak itself.
-- **Build system**: Meson (with Ninja) comes from the GNOME SDK. Cargo stays the compiler driver, and `Cargo.lock` stays the source of what is built.
-- **Runtime**: GNOME 50. Moving to a newer runtime changes the FFmpeg major version and is its own change with its own run of the decode check.
+- **Build system**: Meson (with Ninja) comes from the GNOME SDK. Cargo stays the compiler driver, and `Cargo.lock` stays the source of what is built. Third-party crates are built as published, with no patch, overlay or build-file of ours inside them (a build that compiled crates with Meson itself was tried and rejected for that reason, see research R12).
+- **Runtime**: GNOME 51 (FFmpeg 8 from the runtime; GNOME 50 before 2026-12-18). Moving to another runtime changes the FFmpeg major version and is its own change with its own run of the decode check.
 
 ## Out of scope
 

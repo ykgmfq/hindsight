@@ -1,17 +1,18 @@
 # Research: Delivery
 
-All findings marked "checked" were observed on this machine on 2026-12-15 with the installed GNOME 50 runtime and the test-only `Devel` build of the app.
+All findings marked "checked" were observed on this machine on 2026-12-15 with the installed GNOME 50 runtime and the test-only `Devel` build of the app. R1 and R12 were re-checked on GNOME 51 on 2026-12-18.
 
 ## R1. Which runtime and which FFmpeg
 
-- **Decision**: build and run on `org.gnome.Platform//50` and `org.gnome.Sdk//50`, as the sandbox check already does ([ADR 0023](../../docs/adr/0023-sandbox-is-verified-with-a-test-only-flatpak.md)). Take FFmpeg from the runtime, not from the bundle.
+- **Decision**: build and run on `org.gnome.Platform//51` and `org.gnome.Sdk//51` (moved from 50 on 2026-12-18, as the newest). Take FFmpeg from the runtime, not from the bundle. The SDK extensions are `rust-stable` and `llvm23` on branch 26.08.
 - **Checked**: the installed app resolves `libavformat.so.61`, `libavcodec.so.61`, `libavutil.so.59` and `libswresample.so.5` from `/usr/lib/x86_64-linux-gnu/codecs-extra/lib/`, which is the `org.freedesktop.Platform.codecs-extra` extension (branch `25.08-extra`) that the runtime mounts.
   The runtime also holds the base `libavcodec.so.61`, but the extension wins on the loader path, and ADR 0023 says the AAC and H.264 fixtures need it.
 - **Checked**: the extension is declared in the runtime metadata without `no-autodownload`, so installing an app that uses the runtime pulls it in.
 - **Rationale**: the bundle then ships no FFmpeg, so there is nothing to relicense or patch-audit (ADR 0003 deferred "bundling a static FFmpeg" to packaging; this settles it by not bundling). The app decodes audio only.
 - **Alternatives**: a bundled LGPL FFmpeg module with demuxers and decoders only (ADR 0023's fallback) costs a long extra build per machine type and a version to track. Choose it only if a later runtime drops the decoders the fixtures use.
 - **Confirmed in implementation**: installing the single-file bundle into an empty user and system installation (`FLATPAK_USER_DIR` and `FLATPAK_SYSTEM_DIR` pointing at empty directories) fetched the runtime, `org.freedesktop.Platform.codecs-extra//25.08-extra` and the GL and VAAPI extensions from Flathub without a manual step, so the install instructions need no extra command.
-- **Risk to confirm**: GNOME 51 is already out. Staying on 50 is the tested choice. Moving to 51 changes the SDK extension branch to 26.08 and the FFmpeg major version, so it is a separate change with its own run of the decode tests.
+- **Checked on GNOME 51 (2026-12-18)**: the runtime and the `codecs-extra` extension (branch `26.08-extra`) hold `libavcodec.so.62`, which is FFmpeg 8, inside the 6 to 8 range of ADR 0003. The bundle built on the 51 SDK with `llvm23` ran its three Meson tests, `metadata-desktop`, `metadata-appstream` and `decode`, all OK (decode 62 s).
+  The library names and the extension branch in the paragraphs above are those of GNOME 50 and stay as the record of the first run; the decode check is re-run on every runtime change.
 
 ## R2. How a single-file bundle gets its runtime
 
@@ -84,9 +85,12 @@ All findings marked "checked" were observed on this machine on 2026-12-15 with t
 ## R12. A Flatpak-supported build system instead of a command list (FR-016)
 
 - **Decision**: the module uses `"buildsystem": "meson"`. A `meson.build` at the repository root holds one build target that runs `cargo build --release --locked -p hindsight-app`, and the install rules for the executable, the desktop entry, both icons, the metainfo, the licence texts and the generated third-party list. The manifest keeps the network build argument and the SDK environment (`CARGO_HOME`, `LIBCLANG_PATH`, the clang include path) and loses every `install -Dm…` line.
-- **Checked**: the GNOME 50 SDK ships Meson 1.9.2 and Ninja 1.13.2, with `msgfmt`, `appstreamcli` and `desktop-file-validate`, so nothing is fetched to use it.
+- **Checked**: the GNOME 51 SDK ships Meson 1.12.1 and Ninja 1.13.2 (the GNOME 50 SDK had 1.9.2), with `msgfmt`, `appstreamcli` and `desktop-file-validate`, so nothing is fetched to use it.
 - **Rationale**: Meson is the build system that GNOME Rust apps use, and Flatpak builds it natively (configure, compile, install into `/app`). Install locations stay declarative and move out of the manifest, so the manifest, a local `meson install` and the bundle agree on what is installed. Cargo stays the compiler driver and `Cargo.lock` stays the source of what is built, so `cargo build` and `cargo test` keep working unchanged outside Flatpak.
-- **Alternatives**: CMake with Ninja (same shape, less used for GNOME apps and for Rust); Autotools (a `configure` and `make` step for a Cargo project, more files for no gain); Meson's own Rust support (`rust.workspace()` reads `Cargo.toml` and `Cargo.lock` but needs Meson 1.11 and the GNOME 50 SDK has 1.9.2; it still builds the 254 crates itself, which needs a wrap or subproject per crate and would replace the `cargo` build that development and the tests use).
+- **Alternatives**: CMake with Ninja (same shape, less used for GNOME apps and for Rust); Autotools (a `configure` and `make` step for a Cargo project, more files for no gain);
+  **Meson's own Rust support, rejected after a spike (2026-12-18)**. `rust.workspace()` needs Meson 1.11 (`extra_members` 1.12) and the GNOME 51 SDK has 1.12.1, so it can be tried. On a scratch copy, with the five members declared in dependency order, `meson setup` fetched every crate of `Cargo.lock` itself and `ninja -k 0` compiled 108 of 114 targets unchanged (gtk4, libadwaita, glib and the other `-sys` crates included). Six failed because Meson does not run `build.rs`:
+  `serde_core` and `ffmpeg-sys-next` (generated `OUT_DIR` files, the latter bindgen output), `rustix` (`cfg` flags that choose the Linux backend), and `zip`, `serde_derive` and `thiserror-impl` (`CARGO_PKG_VERSION*` read with `env!`; Meson sets those variables for converted build scripts only). Meson documents that a `build.rs` "needs to be converted manually", and its Cargo support is marked experimental.
+  Fixing the six means an overlay or a source patch for each third-party crate, which the project does not do: third-party crates are built exactly as published. The `[profile]` settings are also ignored by Meson (the DSP tests' `opt-level = 2`). So Cargo stays the compiler; Meson drives it. Revisit when Meson runs build scripts or the crates in question need none.
 - **Design**:
   - The Cargo target is a `custom_target` with `build_by_default: true`, `console: true` and the build directory as `CARGO_TARGET_DIR`, installed to `bindir`. It needs one copy of the produced executable into the target's output; the GNOME Rust templates do it in the same command. `cargo build --artifact-dir` is nightly-only in the SDK's Rust 1.98.1 (checked: "the `--artifact-dir` flag is unstable"), so the target runs `cargo build --target-dir <private dir>` and copies the executable into its output.
   - The third-party list is a second `custom_target` that runs `tools/third-party.sh`, installed under the licence directory, so the script stays and the manifest line goes.
