@@ -25,6 +25,7 @@ The app is a native executable built from source for the GNOME desktop on Linux.
 - Q: How finely should the note fraction be rounded, and what is shown below that? → A: Nearest of 1/4, 1/8, 1/16 and 1/32 note; under 1/64 note reads "on the beat".
 - Q: Should the onset chevron's size follow the same note fractions as the details text? → A: Yes; tiers 1/32 or on the beat, 1/16, 1/8, 1/4 or over.
 - Q: Should the overall report show its onset figures as note fractions too? → A: Group means and spread, yes (milliseconds as a byline when the preference is on); the engine's findings keep the engine's wording.
+- Q: How should the Overview show a group's onset mean and spread as note fractions? → A: The mean uses the single-note wording and rounding, with direction; the spread is a size, written with "±" on the same rounding grid.
 
 ## Screens and navigation
 
@@ -254,11 +255,12 @@ Comparing one's own judgement with the measured result trains the ear; the const
   Exact figures belong to the selected note on the notation and to the overall report.
 
 - **FR-036**: A note's onset deviation MUST be shown relative to the written music, as a fraction of a whole note with its direction (for example "about 1/32 note late"), not as milliseconds.
-  The fraction is the engine's onset deviation in beats at the note's local tempo (an engine field, see Assumptions), turned into a note value by the app.
+  The fraction is the engine's onset deviation in quarter-note beats at the note's local tempo (`onset_deviation_beats`, see Assumptions), divided by 4 into a fraction of a whole note by the app.
   A Preferences switch, off by default, adds the milliseconds as a byline under the fraction (for example "18 ms"); the setting applies at once to every shown note and to the screen-reader text.
   The fraction is rounded to the nearest of 1/4, 1/8, 1/16 and 1/32 note; a deviation under 1/64 note reads "on the beat" with no direction, and one over 1/4 note reads "over 1/4 note early" or "late".
   These cut-offs are named presentation constants, adjustable from the usability test (SC-008), and change nothing the engine reports.
   Where the engine gives no fraction for a note, the app shows no onset figure for it.
+  In the Overview, a group's mean reads like a note's figure (rounded the same way, with direction, "on the beat" under 1/64 note), and its spread is a size without direction (for example "±1/16 note", "±1/64 note" for anything under 1/64 note, "over ±1/4 note" above 1/4 note), from the engine's `rhythm_beats` statistics.
 
 **Ear training**
 
@@ -317,7 +319,7 @@ Comparing one's own judgement with the measured result trains the ear; the const
 - **Analyse Again** shows one sentence under the tiles, and again behind **About this analysis**, either "Same result as before" or "Result changed: concert pitch {a} → {b} Hz, {n} of {m} notes differ".
   The versions behind each report ("Analysis {analysis version} · Reference {name} {version} · Decoder {decoder}") sit behind **About this analysis**, away from the tiles.
   Earlier reports stay reachable from a "Previous reports" list.
-- The **Overview** shows groups with mean, spread and n (onset figures as note fractions per FR-036, with milliseconds as a byline when that preference is on; cents unchanged), findings with their n, a "Low sample" banner where it applies, left-out takes by reason, and the count of notes left out of the string and position groups.
+- The **Overview** shows groups with mean, spread and n (onset mean and spread as note fractions per FR-036, with milliseconds as a byline when that preference is on; cents unchanged), findings with their n, a "Low sample" banner where it applies, left-out takes by reason, and the count of notes left out of the string and position groups.
 
 ### Error and state wording
 
@@ -386,9 +388,9 @@ Every control can be reached with Tab and Shift+Tab, and every dialog has a defa
   The score's Overview keeps its groups and findings (FR-019), now for the loaded score.
 - The app builds on the engine and does not change what the engine analyses or reports.
   Where the app needs something the engine lacks, that is a separate engine change.
-  FR-036 needs one such change: a per-note onset deviation in beats at the local tempo, and the same figure for each group's mean and spread, next to the millisecond ones, which the engine's tempo fit already has the means to give.
+  FR-036 rests on one such change, now delivered (FR-029 of [001-headless-backend](../001-headless-backend/spec.md), `API_VERSION` 2.1.0): each note's `onset_deviation_beats` and each group's `rhythm_beats` statistics, in quarter notes at the note's local tempo, next to the millisecond ones.
+  The app divides them by 4 to get a fraction of a whole note.
   Findings keep the engine's own wording, so a finding about timing may still be phrased in milliseconds until the engine changes it.
-  The engine change is specified in [001-headless-backend](../001-headless-backend/spec.md), not here.
 - The player records with a tool of their choice and hands over one finished audio or video file per take, as the engine requires.
   Recording inside the app is a later feature and must then keep the silence rule of constitution Principle I.
 - Nothing is kept after the app quits: the session is the unit of use, as for the engine.
