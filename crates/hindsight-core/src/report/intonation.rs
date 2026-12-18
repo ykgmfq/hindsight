@@ -87,6 +87,7 @@ pub(crate) fn build(
                 reference_cents: reference,
                 deviation_cents: (status == MatchStatus::Correct).then_some(deviation_cents),
                 onset_deviation_ms: None,
+                onset_deviation_beats: None,
                 status,
                 after_shift,
             },
@@ -100,6 +101,7 @@ pub(crate) fn withhold_deviations(measured: &mut [MeasuredNote]) {
     for n in measured {
         n.m.deviation_cents = None;
         n.m.onset_deviation_ms = None;
+        n.m.onset_deviation_beats = None;
     }
 }
 
@@ -249,11 +251,13 @@ mod tests {
         let a = align(&notes, &events, 0.0);
         let mut measured = build(&score, &notes, &a);
         assert!(measured.iter().all(|m| m.m.deviation_cents.is_some()));
+        for m in &mut measured {
+            m.m.onset_deviation_ms = Some(4.0);
+            m.m.onset_deviation_beats = Some(0.01);
+        }
         withhold_deviations(&mut measured);
-        assert!(
-            measured
-                .iter()
-                .all(|m| m.m.deviation_cents.is_none() && m.m.onset_deviation_ms.is_none())
-        );
+        assert!(measured.iter().all(|m| m.m.deviation_cents.is_none()
+            && m.m.onset_deviation_ms.is_none()
+            && m.m.onset_deviation_beats.is_none()));
     }
 }

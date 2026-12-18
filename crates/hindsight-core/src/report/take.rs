@@ -233,6 +233,7 @@ pub(crate) fn report_notes(
                 status: m.status,
                 deviation_cents: m.deviation_cents,
                 onset_deviation_ms: m.onset_deviation_ms,
+                onset_deviation_beats: m.onset_deviation_beats,
                 after_shift: m.after_shift,
                 attempt,
             })
@@ -455,6 +456,7 @@ pub(crate) mod fixtures {
             reference_cents: 6000.0,
             deviation_cents: dev,
             onset_deviation_ms: ms,
+            onset_deviation_beats: None,
             status: if dev.is_some() {
                 MatchStatus::Correct
             } else {

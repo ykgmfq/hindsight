@@ -68,7 +68,7 @@ pub(crate) fn result_digest(outcome: Outcome, result: Option<&AnalysisResult>) -
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::{AlignmentInfo, ExcludedCounts, Tempo};
+    use crate::types::{AlignmentInfo, ExcludedCounts, Match, MatchStatus, Tempo};
 
     /// A minimal result with the given tuning offset.
     fn result(tuning: f64) -> AnalysisResult {
@@ -153,5 +153,32 @@ mod tests {
             base,
             result_digest(Outcome::Analysed, Some(&result(-35.0 + 0.001)))
         );
+    }
+
+    #[test]
+    fn the_beats_figure_is_part_of_the_digest() {
+        let with_beats = |beats: Option<f64>| {
+            let mut r = result(-35.0);
+            r.matches.push(Match {
+                event_index: 0,
+                note_id: "n0".into(),
+                onset_seconds: 1.0,
+                offset_seconds: 1.4,
+                measured_cents: 6000.0,
+                reference_cents: 6000.0,
+                deviation_cents: Some(0.0),
+                onset_deviation_ms: Some(-12.0),
+                onset_deviation_beats: beats,
+                status: MatchStatus::Correct,
+                after_shift: false,
+            });
+            result_digest(Outcome::Analysed, Some(&r))
+        };
+        let base = with_beats(Some(-0.02));
+        assert_eq!(base, with_beats(Some(-0.02)), "same result, same digest");
+        assert_ne!(base, with_beats(Some(-0.021)));
+        assert_ne!(base, with_beats(None));
+        // Below the serialised rounding (0.001 beat) nothing changes.
+        assert_eq!(base, with_beats(Some(-0.02 + 0.0001)));
     }
 }

@@ -1,6 +1,6 @@
 # Contract: `hindsight-core` Engine API and `hindsight` CLI
 
-**Version**: API 2.0.0 (`hindsight_core::API_VERSION`) | **Types**: [hindsight-types.schema.json](./hindsight-types.schema.json) | **Sidecar**: [omr-sidecar.schema.json](./omr-sidecar.schema.json)
+**Version**: API 2.1.0 (`hindsight_core::API_VERSION`) | **Types**: [hindsight-types.schema.json](./hindsight-types.schema.json) | **Sidecar**: [omr-sidecar.schema.json](./omr-sidecar.schema.json)
 
 This is the contract any client relies on (FR-002): the later in-process GUI, a Rust program, or a script using the CLI.
 The Rust signatures below are normative.
@@ -14,13 +14,15 @@ A public-API snapshot test enforces that.
   Within 1.x, changes are additive only: new methods, new optional fields, new `ErrorKind` variants (the enum is `#[non_exhaustive]`), and new enum values in fields documented as open.
 - 2.0.0 is the one major bump so far: `attach_media` is replaced by `attach_source` and `SystemInfo.decoder` is removed.
   The audio source API behind it is in the [005-io-module living spec](../../005-io-module/spec.md).
+- 2.1.0 adds the onset deviation in beats (FR-029): `Match.onset_deviation_beats`, `ReportNote.onset_deviation_beats` and `GroupStat.rhythm_beats`, in quarter notes.
+  Results carry them from `analysis_version` 1.2.0; the milliseconds are unchanged.
 - Every top-level document the engine or CLI serialises carries `api_version`.
 - `analysis_version` and the reference `{id, version}` version the *results*, separately from the API (ADR 0007).
 
 ## Construction and lifetime
 
 ```rust
-pub const API_VERSION: &str = "2.0.0";
+pub const API_VERSION: &str = "2.1.0";
 
 pub struct EngineConfig {
     pub ear_training_enabled: bool,  // default false

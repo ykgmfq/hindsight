@@ -15,7 +15,7 @@ fn info_prints_system_info() {
     let v = stdout_json(&out);
     assert_valid("CliSystemInfo", &v);
     assert_eq!(v["reference"]["id"], "melodic-pythagorean-a");
-    assert_eq!(v["api_version"], "2.0.0");
+    assert_eq!(v["api_version"], "2.1.0");
     assert!(
         String::from_utf8_lossy(&out.stdout).contains("\n  "),
         "--pretty indents"
@@ -254,7 +254,7 @@ fn run_analyses_every_take_and_builds_the_aggregate() {
     let v = stdout_json(&out);
     assert_valid("RunOutput", &v);
 
-    assert_eq!(v["api_version"], "2.0.0");
+    assert_eq!(v["api_version"], "2.1.0");
     assert!(v["error"].is_null());
     assert_eq!(v["score"]["title"], "G Major Scale");
     assert_eq!(v["score"]["take_count"], 2);

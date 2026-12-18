@@ -160,6 +160,24 @@ pub fn rhythm_n(groups: &[GroupStat]) -> usize {
     groups.iter().map(|g| g.rhythm_ms.n).sum()
 }
 
+/// The number of beats samples of a dimension.
+pub fn rhythm_beats_n(groups: &[GroupStat]) -> usize {
+    groups.iter().map(|g| g.rhythm_beats.n).sum()
+}
+
+/// Every group of a dimension has as many beats samples as millisecond samples.
+pub fn assert_beats_n_match(groups: &[GroupStat]) {
+    for g in groups {
+        assert_eq!(g.rhythm_beats.n, g.rhythm_ms.n, "group {}", g.key);
+        assert_eq!(
+            g.rhythm_beats.mean.is_some(),
+            g.rhythm_ms.mean.is_some(),
+            "group {}",
+            g.key
+        );
+    }
+}
+
 /// A group by key.
 pub fn group<'a>(groups: &'a [GroupStat], key: &str) -> &'a GroupStat {
     groups.iter().find(|g| g.key == key).unwrap_or_else(|| {
@@ -303,7 +321,7 @@ pub fn assert_json_report_shape(json: &Value) {
             .unwrap_or_else(|| panic!("{who}: groups.{dim} is not a list"));
         for g in list {
             assert!(g["key"].is_string(), "{who} {dim}: {g}");
-            for fig in ["intonation_cents", "rhythm_ms"] {
+            for fig in ["intonation_cents", "rhythm_ms", "rhythm_beats"] {
                 assert!(g[fig]["n"].is_u64(), "{who} {dim} {g}: no n on {fig}");
             }
         }

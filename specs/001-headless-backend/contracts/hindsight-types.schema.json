@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://hindsight.local/contracts/hindsight-types/1.1.0",
+  "$id": "https://hindsight.local/contracts/hindsight-types/1.2.0",
   "title": "Hindsight core: serialised types",
   "description": "JSON form (serde) of every public data type of the hindsight-core Engine API, and of the hindsight CLI output. Method signatures are in engine-api.md. Within api_version 1.x, changes are additive only. Timestamps are RFC 3339 UTC.",
   "$defs": {
@@ -1446,6 +1446,17 @@
             }
           ]
         },
+        "onset_deviation_beats": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Onset deviation in quarter notes (the tempo unit of the engine): the same residual as onset_deviation_ms divided by the local tempo, which is the slope of the run's fitted curve at this note. Negative is early, positive is late. Null exactly when onset_deviation_ms is null. Rounded to 0.001."
+        },
         "status": {
           "type": "string",
           "enum": [
@@ -1466,6 +1477,7 @@
         "reference_cents",
         "deviation_cents",
         "onset_deviation_ms",
+        "onset_deviation_beats",
         "status",
         "after_shift"
       ]
@@ -1781,6 +1793,10 @@
         "rhythm_ms": {
           "$ref": "#/$defs/Stat"
         },
+        "rhythm_beats": {
+          "$ref": "#/$defs/Stat",
+          "description": "Onset deviations in quarter notes: the statistics of the per-note onset_deviation_beats values of the same samples as rhythm_ms."
+        },
         "takes": {
           "type": "integer"
         }
@@ -1789,6 +1805,7 @@
         "key",
         "intonation_cents",
         "rhythm_ms",
+        "rhythm_beats",
         "takes"
       ]
     },
@@ -2114,6 +2131,17 @@
             }
           ]
         },
+        "onset_deviation_beats": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Onset deviation in quarter notes (the tempo unit of the engine): the same residual as onset_deviation_ms divided by the local tempo, which is the slope of the run's fitted curve at this note. Negative is early, positive is late. Null exactly when onset_deviation_ms is null. Rounded to 0.001."
+        },
         "after_shift": {
           "type": "boolean"
         },
@@ -2136,6 +2164,7 @@
         "status",
         "deviation_cents",
         "onset_deviation_ms",
+        "onset_deviation_beats",
         "after_shift",
         "attempt"
       ]

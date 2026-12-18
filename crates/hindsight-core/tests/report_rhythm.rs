@@ -98,9 +98,28 @@ fn scenario_4_4_a_10_percent_speed_up_across_a_section_is_drift_not_error() {
     for n in r.notes.iter().filter(|n| n.section_id == SPEEDUP_SECTION) {
         assert!(n.onset_deviation_ms.unwrap().abs() <= 30.0, "{n:?}");
     }
+    let by_section = &r.common.groups.by_section;
+    // The figure in beats is the drift-free residual over the local tempo (FR-029), so it stays
+    // small too, and milliseconds over beats is a plausible seconds per beat (the take runs
+    // between 90 and 110 qpm throughout).
+    for n in &r.notes {
+        let (ms, beats) = (
+            n.onset_deviation_ms.unwrap(),
+            n.onset_deviation_beats.unwrap(),
+        );
+        assert!(
+            beats.abs() <= 0.06,
+            "{n:?}: drift counted as error in beats?"
+        );
+        if ms.abs() >= 5.0 {
+            assert_eq!(ms.signum(), beats.signum(), "{n:?}");
+            let spb = ms / 1000.0 / beats;
+            assert!((0.5..=0.72).contains(&spb), "{n:?}: {spb} s per beat");
+        }
+    }
+    assert_eq!(rhythm_beats_n(by_section), ETUDE_NOTES);
 
     // The rhythm statistics in the groups are the same small figures.
-    let by_section = &r.common.groups.by_section;
     assert_eq!(rhythm_n(by_section), ETUDE_NOTES);
     for g in by_section {
         let mean = g.rhythm_ms.mean.unwrap();

@@ -54,6 +54,31 @@ fn scenario_4_2_four_takes_with_c_sharp_4_flat_give_groups_with_n_and_a_finding(
     let total = 4 * ETUDE_NOTES;
     assert_eq!(intonation_n(&g.by_pitch), total);
     assert_eq!(rhythm_n(&g.by_pitch), total);
+    // The beats statistics combine the takes' per-note beats values, group by group.
+    assert_eq!(rhythm_beats_n(&g.by_pitch), total);
+    for dim in [
+        &g.by_pitch,
+        &g.by_string,
+        &g.by_position,
+        &g.by_section,
+        &g.by_subdivision,
+    ] {
+        assert_beats_n_match(dim);
+    }
+    let values: Vec<f64> = takes
+        .iter()
+        .flat_map(|(t, _)| report_of(&engine, t).notes)
+        .filter(|n| n.pitch == "C#4")
+        .filter_map(|n| n.onset_deviation_beats)
+        .collect();
+    let c = &group(&g.by_pitch, "C#4").rhythm_beats;
+    assert_eq!(c.n, values.len());
+    let mean = values.iter().sum::<f64>() / values.len() as f64;
+    assert!(
+        (c.mean.unwrap() - mean).abs() <= 0.006,
+        "{:?} vs {mean}",
+        c.mean
+    );
     assert_eq!(intonation_n(&g.by_string), 4 * marks.with_string);
     assert_eq!(intonation_n(&g.by_position), 4 * marks.with_position);
     assert_eq!(intonation_n(&g.by_section), total);

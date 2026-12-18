@@ -362,6 +362,8 @@ pub(crate) mod round {
     rounder!(cents, cents_opt, 100.0);
     // milliseconds: 0.1
     rounder!(ms, ms_opt, 10.0);
+    // quarter-note beats: 0.001
+    rounder!(beats, beats_opt, 1_000.0);
     // seconds and ratios: 0.0001
     rounder!(sec, sec_opt, 10_000.0);
 
@@ -881,6 +883,10 @@ pub struct Match {
     /// Onset residual from the tempo fit; `None` when not fitted.
     #[serde(serialize_with = "round::ms_opt")]
     pub onset_deviation_ms: Option<f64>,
+    /// The same residual in quarter notes at the run's local tempo: negative early, positive
+    /// late. `None` exactly when `onset_deviation_ms` is.
+    #[serde(serialize_with = "round::beats_opt")]
+    pub onset_deviation_beats: Option<f64>,
     /// Pitch status.
     pub status: MatchStatus,
     /// Whether the position differs from the previous measured note.
@@ -988,6 +994,8 @@ pub struct GroupStat {
     pub intonation_cents: Stat,
     /// Onset deviations in milliseconds.
     pub rhythm_ms: Stat,
+    /// Onset deviations in quarter notes, over the per-note beats values.
+    pub rhythm_beats: Stat,
     /// Number of takes contributing.
     pub takes: usize,
 }
@@ -1163,6 +1171,9 @@ pub struct ReportNote {
     /// Onset deviation in ms.
     #[serde(serialize_with = "round::ms_opt")]
     pub onset_deviation_ms: Option<f64>,
+    /// Onset deviation in quarter notes.
+    #[serde(serialize_with = "round::beats_opt")]
+    pub onset_deviation_beats: Option<f64>,
     /// After a shift.
     pub after_shift: bool,
     /// Play-through of this note's unfolded event: 1 the first time, higher after a restart.
@@ -1493,6 +1504,7 @@ mod tests {
                     reference_cents: 6_200.0,
                     deviation_cents: Some(7.8),
                     onset_deviation_ms: Some(-3.0),
+                    onset_deviation_beats: Some(-0.00449),
                     status: MatchStatus::Correct,
                     after_shift: true,
                 },
@@ -1505,6 +1517,7 @@ mod tests {
                     reference_cents: 6_300.0,
                     deviation_cents: None,
                     onset_deviation_ms: None,
+                    onset_deviation_beats: None,
                     status: MatchStatus::WrongPitch,
                     after_shift: false,
                 },
@@ -1594,6 +1607,8 @@ mod tests {
         assert_eq!(json["duration_seconds"], 12.3457);
         assert_eq!(json["tuning_offset_cents"], -35.0);
         assert_eq!(json["matches"][0]["onset_deviation_ms"], -3.0);
+        assert_eq!(json["matches"][0]["onset_deviation_beats"], -0.004);
+        assert!(json["matches"][1]["onset_deviation_beats"].is_null());
         assert!(json["matches"][1]["deviation_cents"].is_null());
         assert_eq!(json["alignment"]["jumps"][0]["kind"], "restart");
         assert_eq!(json["alignment"]["jumps"][1]["kind"], "skip_forward");

@@ -104,6 +104,7 @@ Findings are phrased as patterns the player can act on.
 6. **Given** notes without string or fingering markings, **Then** they appear in the pitch, section and subdivision groups, are left out of the string and position groups, and are counted.
 7. **Given** an analysed take with missed notes, extra notes and a restart, **When** its report is built, **Then** the report lists each missed note by score note, each extra note by time, nearest written pitch and the last matched note before it, and each jump with its kind and its from and to notes and measures.
    Notes played again after a restart carry an attempt number, and the listed counts equal the report's totals.
+8. **Given** an analysed take, **When** its report is built, **Then** each note's onset deviation in beats agrees with its milliseconds at the note's local tempo within rounding, and each group's beats statistic has the same n as its milliseconds statistic.
 
 ### User Story 5 - Self-rating before the report (Priority: P3)
 
@@ -290,6 +291,7 @@ The set can grow (it is non-exhaustive).
 - **SC-007**: In 100% of test cases, no performance-derived data is available for a take before its audio has been fully received.
 - **SC-008**: 100% of reports state their intonation reference, their sample counts, and the review status of their score.
 - **SC-011**: On fixture takes of a different piece from the selected score, 100% are marked low confidence, give no per-note deviations, and are left out of the score's aggregate.
+- **SC-012**: On fixture takes, a note's onset deviation in beats equals its milliseconds divided by 1000 and by its local seconds per beat, within rounding, and the beats figure is present exactly where the milliseconds are; each group's beats statistic has the same n as its milliseconds statistic.
 
 ## Assumptions and constraints
 
@@ -333,3 +335,4 @@ The set can grow (it is non-exhaustive).
 - [0011 Notation JSON is flat, reuses the structure's types, and leaves out what has no score note](../../docs/adr/0011-notation-json-shape.md)
 - [0012 Report itemisation is derived at report time and never stored in the analysis](../../docs/adr/0012-report-itemisation-derived-at-report-time.md)
 - [0015 The engine reads audio through a source trait in `hindsight-audio`, and `hindsight-io` provides the sources](../../docs/adr/0015-audio-source-seam-and-io-crate.md)
+- [0027 Onset deviation in beats uses the fitted local tempo](../../docs/adr/0027-onset-beats-use-the-fitted-local-tempo.md)

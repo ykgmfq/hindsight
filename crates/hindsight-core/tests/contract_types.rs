@@ -520,3 +520,49 @@ fn take_report_itemisation_validates_and_the_old_shape_does_not() {
     zero["notes"][0]["attempt"] = 0.into();
     assert!(std::panic::catch_unwind(|| assert_valid("TakeReport", &zero)).is_err());
 }
+
+#[test]
+fn onset_deviation_in_beats_validates_with_and_without_a_figure_and_is_required() {
+    let engine = test_engine();
+    let (id, score) = import(&engine, "scale_g_major.musicxml");
+    let perf = presets::clean(1).perform(&score);
+    let (take, analysis) = analysed_take(&engine, &id, &perf, "beats");
+    let report = report_of(&engine, &take);
+    assert!(
+        report
+            .notes
+            .iter()
+            .any(|n| n.onset_deviation_beats.is_some())
+    );
+
+    // A report with figures, an analysis record with figures, and one note without.
+    let json = check("TakeReport", &report);
+    assert!(json["notes"][0]["onset_deviation_beats"].is_number());
+    assert!(json["groups"]["by_pitch"][0]["rhythm_beats"]["n"].is_u64());
+    check("Analysis", &analysis);
+    let mut bare = report.clone();
+    bare.notes[0].onset_deviation_beats = None;
+    bare.notes[0].onset_deviation_ms = None;
+    let json = check("TakeReport", &bare);
+    assert!(json["notes"][0]["onset_deviation_beats"].is_null());
+
+    // The figures are required: a document without one no longer validates.
+    let mut old = json.clone();
+    old["notes"][1]
+        .as_object_mut()
+        .unwrap()
+        .remove("onset_deviation_beats");
+    assert!(std::panic::catch_unwind(|| assert_valid("TakeReport", &old)).is_err());
+    let mut old = json.clone();
+    old["groups"]["by_pitch"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("rhythm_beats");
+    assert!(std::panic::catch_unwind(|| assert_valid("TakeReport", &old)).is_err());
+    let mut old = serde_json::to_value(&analysis).unwrap();
+    old["result"]["matches"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("onset_deviation_beats");
+    assert!(std::panic::catch_unwind(|| assert_valid("Analysis", &old)).is_err());
+}

@@ -72,10 +72,10 @@
         "error": null,
         "outcome": "analysed",
         "outcome_reason": null,
-        "result_digest": "488809d46b14f816c843b6433b951f9f7a617a822081d4a93889b8c4e11c9c93",
+        "result_digest": "da1020c5029fdf7acf7bb140e2dfeba6d484700d63d12b29b41ce7dc02eefa70",
         "state": "succeeded",
         "versions": {
-          "analysis_version": "1.1.0",
+          "analysis_version": "1.2.0",
           "decoder": "63.24.100",
           "reference": {
             "id": "melodic-pythagorean-a",
@@ -140,6 +140,13 @@
                 "se": 0.34
               },
               "key": "G2",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -0.23,
                 "median": -0.55,
@@ -158,6 +165,13 @@
                 "se": 0.63
               },
               "key": "A2",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 5,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 0.96,
                 "median": -2.03,
@@ -176,6 +190,13 @@
                 "se": 0.9
               },
               "key": "B2",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 5,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -1.68,
                 "median": -1.1,
@@ -194,6 +215,13 @@
                 "se": 0.69
               },
               "key": "C3",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 5,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -0.27,
                 "median": -0.23,
@@ -212,6 +240,13 @@
                 "se": 0.55
               },
               "key": "D3",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 5,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 0.55,
                 "median": -0.23,
@@ -230,6 +265,13 @@
                 "se": 0.49
               },
               "key": "E3",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 5,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -0.38,
                 "median": -0.08,
@@ -248,6 +290,13 @@
                 "se": 0.42
               },
               "key": "F#3",
+              "rhythm_beats": {
+                "mean": 0.01,
+                "median": 0.0,
+                "n": 5,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 2.75,
                 "median": 0.78,
@@ -266,6 +315,13 @@
                 "se": 1.44
               },
               "key": "G3",
+              "rhythm_beats": {
+                "mean": 0.01,
+                "median": 0.01,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 2.85,
                 "median": 4.24,
@@ -284,6 +340,13 @@
                 "se": 1.57
               },
               "key": "A3",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 0.71,
                 "median": -1.62,
@@ -302,6 +365,13 @@
                 "se": 1.22
               },
               "key": "B3",
+              "rhythm_beats": {
+                "mean": -0.01,
+                "median": -0.01,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -5.05,
                 "median": -5.12,
@@ -320,6 +390,13 @@
                 "se": 0.76
               },
               "key": "C4",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 1.51,
                 "median": 1.85,
@@ -338,6 +415,13 @@
                 "se": 0.73
               },
               "key": "D4",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.02,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": -0.65,
                 "median": 0.27,
@@ -356,6 +440,13 @@
                 "se": 1.27
               },
               "key": "E4",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -0.63,
                 "median": -2.01,
@@ -374,6 +465,13 @@
                 "se": 0.54
               },
               "key": "F#4",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": -0.01,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -2.07,
                 "median": -3.45,
@@ -392,6 +490,13 @@
                 "se": 1.91
               },
               "key": "G4",
+              "rhythm_beats": {
+                "mean": 0.01,
+                "median": 0.01,
+                "n": 2,
+                "sd": 0.0,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 2.29,
                 "median": 2.29,
@@ -412,6 +517,13 @@
                 "se": 0.67
               },
               "key": "open",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 3,
+                "sd": 0.02,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 1.04,
                 "median": -1.82,
@@ -430,6 +542,13 @@
                 "se": 0.68
               },
               "key": "I",
+              "rhythm_beats": {
+                "mean": 0.01,
+                "median": 0.01,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 4.22,
                 "median": 4.33,
@@ -448,6 +567,13 @@
                 "se": 0.03
               },
               "key": "II",
+              "rhythm_beats": {
+                "mean": -0.01,
+                "median": -0.01,
+                "n": 2,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": -3.8,
                 "median": -3.8,
@@ -468,6 +594,13 @@
                 "se": 0.23
               },
               "key": "s1",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 64,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 0.0,
                 "median": -0.23,
@@ -488,6 +621,13 @@
                 "se": null
               },
               "key": "A",
+              "rhythm_beats": {
+                "mean": 0.02,
+                "median": 0.02,
+                "n": 1,
+                "sd": null,
+                "se": null
+              },
               "rhythm_ms": {
                 "mean": 9.16,
                 "median": 9.16,
@@ -506,6 +646,13 @@
                 "se": 0.68
               },
               "key": "D",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 0.85,
                 "median": -0.52,
@@ -524,6 +671,13 @@
                 "se": 0.5
               },
               "key": "G",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.02,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": -0.04,
                 "median": -2.22,
@@ -544,6 +698,13 @@
                 "se": 0.23
               },
               "key": "beat",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 64,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 0.0,
                 "median": -0.23,
@@ -560,7 +721,7 @@
         "low_sample": false,
         "methods": {
           "analysis_versions": [
-            "1.1.0"
+            "1.2.0"
           ],
           "confidence_threshold": 0.6,
           "finding_thresholds": {
@@ -580,6 +741,7 @@
             "beat": "0",
             "deviation_cents": -1.62,
             "measure_number": "1",
+            "onset_deviation_beats": -0.009,
             "onset_deviation_ms": -4.2,
             "pass": 1,
             "pitch": "G2",
@@ -594,6 +756,7 @@
             "beat": "1",
             "deviation_cents": 0.31,
             "measure_number": "1",
+            "onset_deviation_beats": 0.026,
             "onset_deviation_ms": 11.6,
             "pass": 1,
             "pitch": "A2",
@@ -608,6 +771,7 @@
             "beat": "2",
             "deviation_cents": 0.41,
             "measure_number": "1",
+            "onset_deviation_beats": -0.016,
             "onset_deviation_ms": -7.4,
             "pass": 1,
             "pitch": "B2",
@@ -622,6 +786,7 @@
             "beat": "3",
             "deviation_cents": 0.47,
             "measure_number": "1",
+            "onset_deviation_beats": -0.001,
             "onset_deviation_ms": -0.2,
             "pass": 1,
             "pitch": "C3",
@@ -636,6 +801,7 @@
             "beat": "4",
             "deviation_cents": 0.65,
             "measure_number": "2",
+            "onset_deviation_beats": -0.004,
             "onset_deviation_ms": -1.8,
             "pass": 1,
             "pitch": "D3",
@@ -650,6 +816,7 @@
             "beat": "5",
             "deviation_cents": 2.49,
             "measure_number": "2",
+            "onset_deviation_beats": -0.008,
             "onset_deviation_ms": -3.4,
             "pass": 1,
             "pitch": "E3",
@@ -664,6 +831,7 @@
             "beat": "6",
             "deviation_cents": -0.29,
             "measure_number": "2",
+            "onset_deviation_beats": 0.002,
             "onset_deviation_ms": 0.8,
             "pass": 1,
             "pitch": "F#3",
@@ -678,6 +846,7 @@
             "beat": "7",
             "deviation_cents": -0.51,
             "measure_number": "2",
+            "onset_deviation_beats": 0.017,
             "onset_deviation_ms": 7.9,
             "pass": 1,
             "pitch": "G3",
@@ -692,6 +861,7 @@
             "beat": "8",
             "deviation_cents": -0.89,
             "measure_number": "3",
+            "onset_deviation_beats": 0.02,
             "onset_deviation_ms": 9.2,
             "pass": 1,
             "pitch": "A3",
@@ -706,6 +876,7 @@
             "beat": "9",
             "deviation_cents": 2.01,
             "measure_number": "3",
+            "onset_deviation_beats": -0.009,
             "onset_deviation_ms": -4.1,
             "pass": 1,
             "pitch": "B3",
@@ -720,6 +891,7 @@
             "beat": "10",
             "deviation_cents": 2.22,
             "measure_number": "3",
+            "onset_deviation_beats": 0.0,
             "onset_deviation_ms": 0.1,
             "pass": 1,
             "pitch": "C4",
@@ -734,6 +906,7 @@
             "beat": "11",
             "deviation_cents": -1.06,
             "measure_number": "3",
+            "onset_deviation_beats": -0.01,
             "onset_deviation_ms": -4.4,
             "pass": 1,
             "pitch": "D4",
@@ -748,6 +921,7 @@
             "beat": "12",
             "deviation_cents": 2.69,
             "measure_number": "4",
+            "onset_deviation_beats": 0.012,
             "onset_deviation_ms": 5.5,
             "pass": 1,
             "pitch": "E4",
@@ -762,6 +936,7 @@
             "beat": "13",
             "deviation_cents": 1.76,
             "measure_number": "4",
+            "onset_deviation_beats": -0.011,
             "onset_deviation_ms": -4.8,
             "pass": 1,
             "pitch": "F#4",
@@ -776,6 +951,7 @@
             "beat": "14",
             "deviation_cents": -1.86,
             "measure_number": "4",
+            "onset_deviation_beats": 0.005,
             "onset_deviation_ms": 2.2,
             "pass": 1,
             "pitch": "G4",
@@ -790,6 +966,7 @@
             "beat": "15",
             "deviation_cents": -0.08,
             "measure_number": "4",
+            "onset_deviation_beats": 0.008,
             "onset_deviation_ms": 3.5,
             "pass": 1,
             "pitch": "F#4",
@@ -804,6 +981,7 @@
             "beat": "16",
             "deviation_cents": -2.9,
             "measure_number": "5",
+            "onset_deviation_beats": -0.009,
             "onset_deviation_ms": -4.0,
             "pass": 1,
             "pitch": "E4",
@@ -818,6 +996,7 @@
             "beat": "17",
             "deviation_cents": 2.41,
             "measure_number": "5",
+            "onset_deviation_beats": -0.032,
             "onset_deviation_ms": -14.4,
             "pass": 1,
             "pitch": "D4",
@@ -832,6 +1011,7 @@
             "beat": "18",
             "deviation_cents": 0.36,
             "measure_number": "5",
+            "onset_deviation_beats": -0.003,
             "onset_deviation_ms": -1.6,
             "pass": 1,
             "pitch": "C4",
@@ -846,6 +1026,7 @@
             "beat": "19",
             "deviation_cents": -2.97,
             "measure_number": "5",
+            "onset_deviation_beats": -0.014,
             "onset_deviation_ms": -6.2,
             "pass": 1,
             "pitch": "B3",
@@ -860,6 +1041,7 @@
             "beat": "20",
             "deviation_cents": -1.22,
             "measure_number": "6",
+            "onset_deviation_beats": -0.005,
             "onset_deviation_ms": -2.1,
             "pass": 1,
             "pitch": "A3",
@@ -874,6 +1056,7 @@
             "beat": "21",
             "deviation_cents": -4.8,
             "measure_number": "6",
+            "onset_deviation_beats": 0.017,
             "onset_deviation_ms": 7.8,
             "pass": 1,
             "pitch": "G3",
@@ -888,6 +1071,7 @@
             "beat": "22",
             "deviation_cents": 0.59,
             "measure_number": "6",
+            "onset_deviation_beats": 0.001,
             "onset_deviation_ms": 0.3,
             "pass": 1,
             "pitch": "F#3",
@@ -902,6 +1086,7 @@
             "beat": "23",
             "deviation_cents": 0.61,
             "measure_number": "6",
+            "onset_deviation_beats": 0.01,
             "onset_deviation_ms": 4.4,
             "pass": 1,
             "pitch": "E3",
@@ -916,6 +1101,7 @@
             "beat": "24",
             "deviation_cents": 0.07,
             "measure_number": "7",
+            "onset_deviation_beats": -0.001,
             "onset_deviation_ms": -0.2,
             "pass": 1,
             "pitch": "D3",
@@ -930,6 +1116,7 @@
             "beat": "25",
             "deviation_cents": -1.29,
             "measure_number": "7",
+            "onset_deviation_beats": 0.002,
             "onset_deviation_ms": 0.9,
             "pass": 1,
             "pitch": "C3",
@@ -944,6 +1131,7 @@
             "beat": "26",
             "deviation_cents": 1.44,
             "measure_number": "7",
+            "onset_deviation_beats": 0.005,
             "onset_deviation_ms": 2.1,
             "pass": 1,
             "pitch": "B2",
@@ -958,6 +1146,7 @@
             "beat": "27",
             "deviation_cents": -1.45,
             "measure_number": "7",
+            "onset_deviation_beats": 0.007,
             "onset_deviation_ms": 3.3,
             "pass": 1,
             "pitch": "A2",
@@ -972,6 +1161,7 @@
             "beat": "28",
             "deviation_cents": -0.94,
             "measure_number": "8",
+            "onset_deviation_beats": 0.01,
             "onset_deviation_ms": 4.4,
             "pass": 1,
             "pitch": "G2",
@@ -986,6 +1176,7 @@
             "beat": "29",
             "deviation_cents": -0.01,
             "measure_number": "8",
+            "onset_deviation_beats": -0.007,
             "onset_deviation_ms": -3.2,
             "pass": 1,
             "pitch": "A2",
@@ -1000,6 +1191,7 @@
             "beat": "30",
             "deviation_cents": -2.75,
             "measure_number": "8",
+            "onset_deviation_beats": -0.004,
             "onset_deviation_ms": -2.0,
             "pass": 1,
             "pitch": "B2",
@@ -1014,6 +1206,7 @@
             "beat": "31",
             "deviation_cents": 3.03,
             "measure_number": "8",
+            "onset_deviation_beats": -0.008,
             "onset_deviation_ms": -3.8,
             "pass": 1,
             "pitch": "C3",
@@ -1028,6 +1221,7 @@
             "beat": "32",
             "deviation_cents": 2.45,
             "measure_number": "9",
+            "onset_deviation_beats": 0.013,
             "onset_deviation_ms": 6.0,
             "pass": 1,
             "pitch": "D3",
@@ -1042,6 +1236,7 @@
             "beat": "33",
             "deviation_cents": -0.15,
             "measure_number": "9",
+            "onset_deviation_beats": -0.01,
             "onset_deviation_ms": -4.5,
             "pass": 1,
             "pitch": "E3",
@@ -1056,6 +1251,7 @@
             "beat": "34",
             "deviation_cents": -0.72,
             "measure_number": "9",
+            "onset_deviation_beats": -0.001,
             "onset_deviation_ms": -0.5,
             "pass": 1,
             "pitch": "F#3",
@@ -1070,6 +1266,7 @@
             "beat": "35",
             "deviation_cents": -1.82,
             "measure_number": "9",
+            "onset_deviation_beats": 0.001,
             "onset_deviation_ms": 0.6,
             "pass": 1,
             "pitch": "G3",
@@ -1084,6 +1281,7 @@
             "beat": "36",
             "deviation_cents": 4.16,
             "measure_number": "10",
+            "onset_deviation_beats": -0.003,
             "onset_deviation_ms": -1.2,
             "pass": 1,
             "pitch": "A3",
@@ -1098,6 +1296,7 @@
             "beat": "37",
             "deviation_cents": -1.7,
             "measure_number": "10",
+            "onset_deviation_beats": 0.0,
             "onset_deviation_ms": -0.1,
             "pass": 1,
             "pitch": "B3",
@@ -1112,6 +1311,7 @@
             "beat": "38",
             "deviation_cents": 0.45,
             "measure_number": "10",
+            "onset_deviation_beats": 0.009,
             "onset_deviation_ms": 3.9,
             "pass": 1,
             "pitch": "C4",
@@ -1126,6 +1326,7 @@
             "beat": "39",
             "deviation_cents": -0.03,
             "measure_number": "10",
+            "onset_deviation_beats": 0.011,
             "onset_deviation_ms": 5.0,
             "pass": 1,
             "pitch": "D4",
@@ -1140,6 +1341,7 @@
             "beat": "40",
             "deviation_cents": -1.18,
             "measure_number": "11",
+            "onset_deviation_beats": -0.006,
             "onset_deviation_ms": -2.7,
             "pass": 1,
             "pitch": "E4",
@@ -1154,6 +1356,7 @@
             "beat": "41",
             "deviation_cents": 2.44,
             "measure_number": "11",
+            "onset_deviation_beats": -0.01,
             "onset_deviation_ms": -4.5,
             "pass": 1,
             "pitch": "F#4",
@@ -1168,6 +1371,7 @@
             "beat": "42",
             "deviation_cents": 1.95,
             "measure_number": "11",
+            "onset_deviation_beats": 0.005,
             "onset_deviation_ms": 2.4,
             "pass": 1,
             "pitch": "G4",
@@ -1182,6 +1386,7 @@
             "beat": "43",
             "deviation_cents": 0.95,
             "measure_number": "11",
+            "onset_deviation_beats": -0.005,
             "onset_deviation_ms": -2.4,
             "pass": 1,
             "pitch": "F#4",
@@ -1196,6 +1401,7 @@
             "beat": "44",
             "deviation_cents": -2.47,
             "measure_number": "12",
+            "onset_deviation_beats": -0.003,
             "onset_deviation_ms": -1.4,
             "pass": 1,
             "pitch": "E4",
@@ -1210,6 +1416,7 @@
             "beat": "45",
             "deviation_cents": 0.08,
             "measure_number": "12",
+            "onset_deviation_beats": 0.025,
             "onset_deviation_ms": 11.3,
             "pass": 1,
             "pitch": "D4",
@@ -1224,6 +1431,7 @@
             "beat": "46",
             "deviation_cents": 3.52,
             "measure_number": "12",
+            "onset_deviation_beats": 0.008,
             "onset_deviation_ms": 3.6,
             "pass": 1,
             "pitch": "C4",
@@ -1238,6 +1446,7 @@
             "beat": "47",
             "deviation_cents": -3.34,
             "measure_number": "12",
+            "onset_deviation_beats": -0.022,
             "onset_deviation_ms": -9.9,
             "pass": 1,
             "pitch": "B3",
@@ -1252,6 +1461,7 @@
             "beat": "48",
             "deviation_cents": -3.24,
             "measure_number": "13",
+            "onset_deviation_beats": -0.007,
             "onset_deviation_ms": -3.1,
             "pass": 1,
             "pitch": "A3",
@@ -1266,6 +1476,7 @@
             "beat": "49",
             "deviation_cents": 2.15,
             "measure_number": "13",
+            "onset_deviation_beats": -0.011,
             "onset_deviation_ms": -5.0,
             "pass": 1,
             "pitch": "G3",
@@ -1280,6 +1491,7 @@
             "beat": "50",
             "deviation_cents": -1.26,
             "measure_number": "13",
+            "onset_deviation_beats": 0.023,
             "onset_deviation_ms": 10.5,
             "pass": 1,
             "pitch": "F#3",
@@ -1294,6 +1506,7 @@
             "beat": "51",
             "deviation_cents": -0.27,
             "measure_number": "13",
+            "onset_deviation_beats": 0.0,
             "onset_deviation_ms": -0.1,
             "pass": 1,
             "pitch": "E3",
@@ -1308,6 +1521,7 @@
             "beat": "52",
             "deviation_cents": -0.81,
             "measure_number": "14",
+            "onset_deviation_beats": -0.004,
             "onset_deviation_ms": -2.0,
             "pass": 1,
             "pitch": "D3",
@@ -1322,6 +1536,7 @@
             "beat": "53",
             "deviation_cents": 0.89,
             "measure_number": "14",
+            "onset_deviation_beats": 0.011,
             "onset_deviation_ms": 4.8,
             "pass": 1,
             "pitch": "C3",
@@ -1336,6 +1551,7 @@
             "beat": "54",
             "deviation_cents": 2.03,
             "measure_number": "14",
+            "onset_deviation_beats": 0.0,
             "onset_deviation_ms": 0.0,
             "pass": 1,
             "pitch": "B2",
@@ -1350,6 +1566,7 @@
             "beat": "55",
             "deviation_cents": 0.86,
             "measure_number": "14",
+            "onset_deviation_beats": -0.011,
             "onset_deviation_ms": -4.9,
             "pass": 1,
             "pitch": "A2",
@@ -1364,6 +1581,7 @@
             "beat": "56",
             "deviation_cents": 0.04,
             "measure_number": "15",
+            "onset_deviation_beats": -0.009,
             "onset_deviation_ms": -3.9,
             "pass": 1,
             "pitch": "G2",
@@ -1378,6 +1596,7 @@
             "beat": "57",
             "deviation_cents": -0.68,
             "measure_number": "15",
+            "onset_deviation_beats": 0.006,
             "onset_deviation_ms": 2.8,
             "pass": 1,
             "pitch": "G2",
@@ -1392,6 +1611,7 @@
             "beat": "58",
             "deviation_cents": -2.58,
             "measure_number": "15",
+            "onset_deviation_beats": -0.004,
             "onset_deviation_ms": -2.0,
             "pass": 1,
             "pitch": "A2",
@@ -1406,6 +1626,7 @@
             "beat": "59",
             "deviation_cents": -1.51,
             "measure_number": "15",
+            "onset_deviation_beats": -0.002,
             "onset_deviation_ms": -1.1,
             "pass": 1,
             "pitch": "B2",
@@ -1420,6 +1641,7 @@
             "beat": "60",
             "deviation_cents": 0.7,
             "measure_number": "16",
+            "onset_deviation_beats": -0.007,
             "onset_deviation_ms": -3.1,
             "pass": 1,
             "pitch": "C3",
@@ -1434,6 +1656,7 @@
             "beat": "61",
             "deviation_cents": 0.01,
             "measure_number": "16",
+            "onset_deviation_beats": 0.002,
             "onset_deviation_ms": 0.8,
             "pass": 1,
             "pitch": "D3",
@@ -1448,6 +1671,7 @@
             "beat": "62",
             "deviation_cents": 0.57,
             "measure_number": "16",
+            "onset_deviation_beats": 0.004,
             "onset_deviation_ms": 1.7,
             "pass": 1,
             "pitch": "E3",
@@ -1462,6 +1686,7 @@
             "beat": "63",
             "deviation_cents": -1.88,
             "measure_number": "16",
+            "onset_deviation_beats": 0.006,
             "onset_deviation_ms": 2.6,
             "pass": 1,
             "pitch": "F#3",
@@ -1504,10 +1729,10 @@
         "error": null,
         "outcome": "analysed",
         "outcome_reason": null,
-        "result_digest": "488809d46b14f816c843b6433b951f9f7a617a822081d4a93889b8c4e11c9c93",
+        "result_digest": "da1020c5029fdf7acf7bb140e2dfeba6d484700d63d12b29b41ce7dc02eefa70",
         "state": "succeeded",
         "versions": {
-          "analysis_version": "1.1.0",
+          "analysis_version": "1.2.0",
           "decoder": "63.24.100",
           "reference": {
             "id": "melodic-pythagorean-a",
@@ -1572,6 +1797,13 @@
                 "se": 0.34
               },
               "key": "G2",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -0.23,
                 "median": -0.55,
@@ -1590,6 +1822,13 @@
                 "se": 0.63
               },
               "key": "A2",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 5,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 0.96,
                 "median": -2.03,
@@ -1608,6 +1847,13 @@
                 "se": 0.9
               },
               "key": "B2",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 5,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -1.68,
                 "median": -1.1,
@@ -1626,6 +1872,13 @@
                 "se": 0.69
               },
               "key": "C3",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 5,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -0.27,
                 "median": -0.23,
@@ -1644,6 +1897,13 @@
                 "se": 0.55
               },
               "key": "D3",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 5,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 0.55,
                 "median": -0.23,
@@ -1662,6 +1922,13 @@
                 "se": 0.49
               },
               "key": "E3",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 5,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -0.38,
                 "median": -0.08,
@@ -1680,6 +1947,13 @@
                 "se": 0.42
               },
               "key": "F#3",
+              "rhythm_beats": {
+                "mean": 0.01,
+                "median": 0.0,
+                "n": 5,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 2.75,
                 "median": 0.78,
@@ -1698,6 +1972,13 @@
                 "se": 1.44
               },
               "key": "G3",
+              "rhythm_beats": {
+                "mean": 0.01,
+                "median": 0.01,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 2.85,
                 "median": 4.24,
@@ -1716,6 +1997,13 @@
                 "se": 1.57
               },
               "key": "A3",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 0.71,
                 "median": -1.62,
@@ -1734,6 +2022,13 @@
                 "se": 1.22
               },
               "key": "B3",
+              "rhythm_beats": {
+                "mean": -0.01,
+                "median": -0.01,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -5.05,
                 "median": -5.12,
@@ -1752,6 +2047,13 @@
                 "se": 0.76
               },
               "key": "C4",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 1.51,
                 "median": 1.85,
@@ -1770,6 +2072,13 @@
                 "se": 0.73
               },
               "key": "D4",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.02,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": -0.65,
                 "median": 0.27,
@@ -1788,6 +2097,13 @@
                 "se": 1.27
               },
               "key": "E4",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -0.63,
                 "median": -2.01,
@@ -1806,6 +2122,13 @@
                 "se": 0.54
               },
               "key": "F#4",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": -0.01,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -2.07,
                 "median": -3.45,
@@ -1824,6 +2147,13 @@
                 "se": 1.91
               },
               "key": "G4",
+              "rhythm_beats": {
+                "mean": 0.01,
+                "median": 0.01,
+                "n": 2,
+                "sd": 0.0,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 2.29,
                 "median": 2.29,
@@ -1844,6 +2174,13 @@
                 "se": 0.67
               },
               "key": "open",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 3,
+                "sd": 0.02,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 1.04,
                 "median": -1.82,
@@ -1862,6 +2199,13 @@
                 "se": 0.68
               },
               "key": "I",
+              "rhythm_beats": {
+                "mean": 0.01,
+                "median": 0.01,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 4.22,
                 "median": 4.33,
@@ -1880,6 +2224,13 @@
                 "se": 0.03
               },
               "key": "II",
+              "rhythm_beats": {
+                "mean": -0.01,
+                "median": -0.01,
+                "n": 2,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": -3.8,
                 "median": -3.8,
@@ -1900,6 +2251,13 @@
                 "se": 0.23
               },
               "key": "s1",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 64,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 0.0,
                 "median": -0.23,
@@ -1920,6 +2278,13 @@
                 "se": null
               },
               "key": "A",
+              "rhythm_beats": {
+                "mean": 0.02,
+                "median": 0.02,
+                "n": 1,
+                "sd": null,
+                "se": null
+              },
               "rhythm_ms": {
                 "mean": 9.16,
                 "median": 9.16,
@@ -1938,6 +2303,13 @@
                 "se": 0.68
               },
               "key": "D",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 0.85,
                 "median": -0.52,
@@ -1956,6 +2328,13 @@
                 "se": 0.5
               },
               "key": "G",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.02,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": -0.04,
                 "median": -2.22,
@@ -1976,6 +2355,13 @@
                 "se": 0.23
               },
               "key": "beat",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 64,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 0.0,
                 "median": -0.23,
@@ -1992,7 +2378,7 @@
         "low_sample": false,
         "methods": {
           "analysis_versions": [
-            "1.1.0"
+            "1.2.0"
           ],
           "confidence_threshold": 0.6,
           "finding_thresholds": {
@@ -2012,6 +2398,7 @@
             "beat": "0",
             "deviation_cents": -1.62,
             "measure_number": "1",
+            "onset_deviation_beats": -0.009,
             "onset_deviation_ms": -4.2,
             "pass": 1,
             "pitch": "G2",
@@ -2026,6 +2413,7 @@
             "beat": "1",
             "deviation_cents": 0.31,
             "measure_number": "1",
+            "onset_deviation_beats": 0.026,
             "onset_deviation_ms": 11.6,
             "pass": 1,
             "pitch": "A2",
@@ -2040,6 +2428,7 @@
             "beat": "2",
             "deviation_cents": 0.41,
             "measure_number": "1",
+            "onset_deviation_beats": -0.016,
             "onset_deviation_ms": -7.4,
             "pass": 1,
             "pitch": "B2",
@@ -2054,6 +2443,7 @@
             "beat": "3",
             "deviation_cents": 0.47,
             "measure_number": "1",
+            "onset_deviation_beats": -0.001,
             "onset_deviation_ms": -0.2,
             "pass": 1,
             "pitch": "C3",
@@ -2068,6 +2458,7 @@
             "beat": "4",
             "deviation_cents": 0.65,
             "measure_number": "2",
+            "onset_deviation_beats": -0.004,
             "onset_deviation_ms": -1.8,
             "pass": 1,
             "pitch": "D3",
@@ -2082,6 +2473,7 @@
             "beat": "5",
             "deviation_cents": 2.49,
             "measure_number": "2",
+            "onset_deviation_beats": -0.008,
             "onset_deviation_ms": -3.4,
             "pass": 1,
             "pitch": "E3",
@@ -2096,6 +2488,7 @@
             "beat": "6",
             "deviation_cents": -0.29,
             "measure_number": "2",
+            "onset_deviation_beats": 0.002,
             "onset_deviation_ms": 0.8,
             "pass": 1,
             "pitch": "F#3",
@@ -2110,6 +2503,7 @@
             "beat": "7",
             "deviation_cents": -0.51,
             "measure_number": "2",
+            "onset_deviation_beats": 0.017,
             "onset_deviation_ms": 7.9,
             "pass": 1,
             "pitch": "G3",
@@ -2124,6 +2518,7 @@
             "beat": "8",
             "deviation_cents": -0.89,
             "measure_number": "3",
+            "onset_deviation_beats": 0.02,
             "onset_deviation_ms": 9.2,
             "pass": 1,
             "pitch": "A3",
@@ -2138,6 +2533,7 @@
             "beat": "9",
             "deviation_cents": 2.01,
             "measure_number": "3",
+            "onset_deviation_beats": -0.009,
             "onset_deviation_ms": -4.1,
             "pass": 1,
             "pitch": "B3",
@@ -2152,6 +2548,7 @@
             "beat": "10",
             "deviation_cents": 2.22,
             "measure_number": "3",
+            "onset_deviation_beats": 0.0,
             "onset_deviation_ms": 0.1,
             "pass": 1,
             "pitch": "C4",
@@ -2166,6 +2563,7 @@
             "beat": "11",
             "deviation_cents": -1.06,
             "measure_number": "3",
+            "onset_deviation_beats": -0.01,
             "onset_deviation_ms": -4.4,
             "pass": 1,
             "pitch": "D4",
@@ -2180,6 +2578,7 @@
             "beat": "12",
             "deviation_cents": 2.69,
             "measure_number": "4",
+            "onset_deviation_beats": 0.012,
             "onset_deviation_ms": 5.5,
             "pass": 1,
             "pitch": "E4",
@@ -2194,6 +2593,7 @@
             "beat": "13",
             "deviation_cents": 1.76,
             "measure_number": "4",
+            "onset_deviation_beats": -0.011,
             "onset_deviation_ms": -4.8,
             "pass": 1,
             "pitch": "F#4",
@@ -2208,6 +2608,7 @@
             "beat": "14",
             "deviation_cents": -1.86,
             "measure_number": "4",
+            "onset_deviation_beats": 0.005,
             "onset_deviation_ms": 2.2,
             "pass": 1,
             "pitch": "G4",
@@ -2222,6 +2623,7 @@
             "beat": "15",
             "deviation_cents": -0.08,
             "measure_number": "4",
+            "onset_deviation_beats": 0.008,
             "onset_deviation_ms": 3.5,
             "pass": 1,
             "pitch": "F#4",
@@ -2236,6 +2638,7 @@
             "beat": "16",
             "deviation_cents": -2.9,
             "measure_number": "5",
+            "onset_deviation_beats": -0.009,
             "onset_deviation_ms": -4.0,
             "pass": 1,
             "pitch": "E4",
@@ -2250,6 +2653,7 @@
             "beat": "17",
             "deviation_cents": 2.41,
             "measure_number": "5",
+            "onset_deviation_beats": -0.032,
             "onset_deviation_ms": -14.4,
             "pass": 1,
             "pitch": "D4",
@@ -2264,6 +2668,7 @@
             "beat": "18",
             "deviation_cents": 0.36,
             "measure_number": "5",
+            "onset_deviation_beats": -0.003,
             "onset_deviation_ms": -1.6,
             "pass": 1,
             "pitch": "C4",
@@ -2278,6 +2683,7 @@
             "beat": "19",
             "deviation_cents": -2.97,
             "measure_number": "5",
+            "onset_deviation_beats": -0.014,
             "onset_deviation_ms": -6.2,
             "pass": 1,
             "pitch": "B3",
@@ -2292,6 +2698,7 @@
             "beat": "20",
             "deviation_cents": -1.22,
             "measure_number": "6",
+            "onset_deviation_beats": -0.005,
             "onset_deviation_ms": -2.1,
             "pass": 1,
             "pitch": "A3",
@@ -2306,6 +2713,7 @@
             "beat": "21",
             "deviation_cents": -4.8,
             "measure_number": "6",
+            "onset_deviation_beats": 0.017,
             "onset_deviation_ms": 7.8,
             "pass": 1,
             "pitch": "G3",
@@ -2320,6 +2728,7 @@
             "beat": "22",
             "deviation_cents": 0.59,
             "measure_number": "6",
+            "onset_deviation_beats": 0.001,
             "onset_deviation_ms": 0.3,
             "pass": 1,
             "pitch": "F#3",
@@ -2334,6 +2743,7 @@
             "beat": "23",
             "deviation_cents": 0.61,
             "measure_number": "6",
+            "onset_deviation_beats": 0.01,
             "onset_deviation_ms": 4.4,
             "pass": 1,
             "pitch": "E3",
@@ -2348,6 +2758,7 @@
             "beat": "24",
             "deviation_cents": 0.07,
             "measure_number": "7",
+            "onset_deviation_beats": -0.001,
             "onset_deviation_ms": -0.2,
             "pass": 1,
             "pitch": "D3",
@@ -2362,6 +2773,7 @@
             "beat": "25",
             "deviation_cents": -1.29,
             "measure_number": "7",
+            "onset_deviation_beats": 0.002,
             "onset_deviation_ms": 0.9,
             "pass": 1,
             "pitch": "C3",
@@ -2376,6 +2788,7 @@
             "beat": "26",
             "deviation_cents": 1.44,
             "measure_number": "7",
+            "onset_deviation_beats": 0.005,
             "onset_deviation_ms": 2.1,
             "pass": 1,
             "pitch": "B2",
@@ -2390,6 +2803,7 @@
             "beat": "27",
             "deviation_cents": -1.45,
             "measure_number": "7",
+            "onset_deviation_beats": 0.007,
             "onset_deviation_ms": 3.3,
             "pass": 1,
             "pitch": "A2",
@@ -2404,6 +2818,7 @@
             "beat": "28",
             "deviation_cents": -0.94,
             "measure_number": "8",
+            "onset_deviation_beats": 0.01,
             "onset_deviation_ms": 4.4,
             "pass": 1,
             "pitch": "G2",
@@ -2418,6 +2833,7 @@
             "beat": "29",
             "deviation_cents": -0.01,
             "measure_number": "8",
+            "onset_deviation_beats": -0.007,
             "onset_deviation_ms": -3.2,
             "pass": 1,
             "pitch": "A2",
@@ -2432,6 +2848,7 @@
             "beat": "30",
             "deviation_cents": -2.75,
             "measure_number": "8",
+            "onset_deviation_beats": -0.004,
             "onset_deviation_ms": -2.0,
             "pass": 1,
             "pitch": "B2",
@@ -2446,6 +2863,7 @@
             "beat": "31",
             "deviation_cents": 3.03,
             "measure_number": "8",
+            "onset_deviation_beats": -0.008,
             "onset_deviation_ms": -3.8,
             "pass": 1,
             "pitch": "C3",
@@ -2460,6 +2878,7 @@
             "beat": "32",
             "deviation_cents": 2.45,
             "measure_number": "9",
+            "onset_deviation_beats": 0.013,
             "onset_deviation_ms": 6.0,
             "pass": 1,
             "pitch": "D3",
@@ -2474,6 +2893,7 @@
             "beat": "33",
             "deviation_cents": -0.15,
             "measure_number": "9",
+            "onset_deviation_beats": -0.01,
             "onset_deviation_ms": -4.5,
             "pass": 1,
             "pitch": "E3",
@@ -2488,6 +2908,7 @@
             "beat": "34",
             "deviation_cents": -0.72,
             "measure_number": "9",
+            "onset_deviation_beats": -0.001,
             "onset_deviation_ms": -0.5,
             "pass": 1,
             "pitch": "F#3",
@@ -2502,6 +2923,7 @@
             "beat": "35",
             "deviation_cents": -1.82,
             "measure_number": "9",
+            "onset_deviation_beats": 0.001,
             "onset_deviation_ms": 0.6,
             "pass": 1,
             "pitch": "G3",
@@ -2516,6 +2938,7 @@
             "beat": "36",
             "deviation_cents": 4.16,
             "measure_number": "10",
+            "onset_deviation_beats": -0.003,
             "onset_deviation_ms": -1.2,
             "pass": 1,
             "pitch": "A3",
@@ -2530,6 +2953,7 @@
             "beat": "37",
             "deviation_cents": -1.7,
             "measure_number": "10",
+            "onset_deviation_beats": 0.0,
             "onset_deviation_ms": -0.1,
             "pass": 1,
             "pitch": "B3",
@@ -2544,6 +2968,7 @@
             "beat": "38",
             "deviation_cents": 0.45,
             "measure_number": "10",
+            "onset_deviation_beats": 0.009,
             "onset_deviation_ms": 3.9,
             "pass": 1,
             "pitch": "C4",
@@ -2558,6 +2983,7 @@
             "beat": "39",
             "deviation_cents": -0.03,
             "measure_number": "10",
+            "onset_deviation_beats": 0.011,
             "onset_deviation_ms": 5.0,
             "pass": 1,
             "pitch": "D4",
@@ -2572,6 +2998,7 @@
             "beat": "40",
             "deviation_cents": -1.18,
             "measure_number": "11",
+            "onset_deviation_beats": -0.006,
             "onset_deviation_ms": -2.7,
             "pass": 1,
             "pitch": "E4",
@@ -2586,6 +3013,7 @@
             "beat": "41",
             "deviation_cents": 2.44,
             "measure_number": "11",
+            "onset_deviation_beats": -0.01,
             "onset_deviation_ms": -4.5,
             "pass": 1,
             "pitch": "F#4",
@@ -2600,6 +3028,7 @@
             "beat": "42",
             "deviation_cents": 1.95,
             "measure_number": "11",
+            "onset_deviation_beats": 0.005,
             "onset_deviation_ms": 2.4,
             "pass": 1,
             "pitch": "G4",
@@ -2614,6 +3043,7 @@
             "beat": "43",
             "deviation_cents": 0.95,
             "measure_number": "11",
+            "onset_deviation_beats": -0.005,
             "onset_deviation_ms": -2.4,
             "pass": 1,
             "pitch": "F#4",
@@ -2628,6 +3058,7 @@
             "beat": "44",
             "deviation_cents": -2.47,
             "measure_number": "12",
+            "onset_deviation_beats": -0.003,
             "onset_deviation_ms": -1.4,
             "pass": 1,
             "pitch": "E4",
@@ -2642,6 +3073,7 @@
             "beat": "45",
             "deviation_cents": 0.08,
             "measure_number": "12",
+            "onset_deviation_beats": 0.025,
             "onset_deviation_ms": 11.3,
             "pass": 1,
             "pitch": "D4",
@@ -2656,6 +3088,7 @@
             "beat": "46",
             "deviation_cents": 3.52,
             "measure_number": "12",
+            "onset_deviation_beats": 0.008,
             "onset_deviation_ms": 3.6,
             "pass": 1,
             "pitch": "C4",
@@ -2670,6 +3103,7 @@
             "beat": "47",
             "deviation_cents": -3.34,
             "measure_number": "12",
+            "onset_deviation_beats": -0.022,
             "onset_deviation_ms": -9.9,
             "pass": 1,
             "pitch": "B3",
@@ -2684,6 +3118,7 @@
             "beat": "48",
             "deviation_cents": -3.24,
             "measure_number": "13",
+            "onset_deviation_beats": -0.007,
             "onset_deviation_ms": -3.1,
             "pass": 1,
             "pitch": "A3",
@@ -2698,6 +3133,7 @@
             "beat": "49",
             "deviation_cents": 2.15,
             "measure_number": "13",
+            "onset_deviation_beats": -0.011,
             "onset_deviation_ms": -5.0,
             "pass": 1,
             "pitch": "G3",
@@ -2712,6 +3148,7 @@
             "beat": "50",
             "deviation_cents": -1.26,
             "measure_number": "13",
+            "onset_deviation_beats": 0.023,
             "onset_deviation_ms": 10.5,
             "pass": 1,
             "pitch": "F#3",
@@ -2726,6 +3163,7 @@
             "beat": "51",
             "deviation_cents": -0.27,
             "measure_number": "13",
+            "onset_deviation_beats": 0.0,
             "onset_deviation_ms": -0.1,
             "pass": 1,
             "pitch": "E3",
@@ -2740,6 +3178,7 @@
             "beat": "52",
             "deviation_cents": -0.81,
             "measure_number": "14",
+            "onset_deviation_beats": -0.004,
             "onset_deviation_ms": -2.0,
             "pass": 1,
             "pitch": "D3",
@@ -2754,6 +3193,7 @@
             "beat": "53",
             "deviation_cents": 0.89,
             "measure_number": "14",
+            "onset_deviation_beats": 0.011,
             "onset_deviation_ms": 4.8,
             "pass": 1,
             "pitch": "C3",
@@ -2768,6 +3208,7 @@
             "beat": "54",
             "deviation_cents": 2.03,
             "measure_number": "14",
+            "onset_deviation_beats": 0.0,
             "onset_deviation_ms": 0.0,
             "pass": 1,
             "pitch": "B2",
@@ -2782,6 +3223,7 @@
             "beat": "55",
             "deviation_cents": 0.86,
             "measure_number": "14",
+            "onset_deviation_beats": -0.011,
             "onset_deviation_ms": -4.9,
             "pass": 1,
             "pitch": "A2",
@@ -2796,6 +3238,7 @@
             "beat": "56",
             "deviation_cents": 0.04,
             "measure_number": "15",
+            "onset_deviation_beats": -0.009,
             "onset_deviation_ms": -3.9,
             "pass": 1,
             "pitch": "G2",
@@ -2810,6 +3253,7 @@
             "beat": "57",
             "deviation_cents": -0.68,
             "measure_number": "15",
+            "onset_deviation_beats": 0.006,
             "onset_deviation_ms": 2.8,
             "pass": 1,
             "pitch": "G2",
@@ -2824,6 +3268,7 @@
             "beat": "58",
             "deviation_cents": -2.58,
             "measure_number": "15",
+            "onset_deviation_beats": -0.004,
             "onset_deviation_ms": -2.0,
             "pass": 1,
             "pitch": "A2",
@@ -2838,6 +3283,7 @@
             "beat": "59",
             "deviation_cents": -1.51,
             "measure_number": "15",
+            "onset_deviation_beats": -0.002,
             "onset_deviation_ms": -1.1,
             "pass": 1,
             "pitch": "B2",
@@ -2852,6 +3298,7 @@
             "beat": "60",
             "deviation_cents": 0.7,
             "measure_number": "16",
+            "onset_deviation_beats": -0.007,
             "onset_deviation_ms": -3.1,
             "pass": 1,
             "pitch": "C3",
@@ -2866,6 +3313,7 @@
             "beat": "61",
             "deviation_cents": 0.01,
             "measure_number": "16",
+            "onset_deviation_beats": 0.002,
             "onset_deviation_ms": 0.8,
             "pass": 1,
             "pitch": "D3",
@@ -2880,6 +3328,7 @@
             "beat": "62",
             "deviation_cents": 0.57,
             "measure_number": "16",
+            "onset_deviation_beats": 0.004,
             "onset_deviation_ms": 1.7,
             "pass": 1,
             "pitch": "E3",
@@ -2894,6 +3343,7 @@
             "beat": "63",
             "deviation_cents": -1.88,
             "measure_number": "16",
+            "onset_deviation_beats": 0.006,
             "onset_deviation_ms": 2.6,
             "pass": 1,
             "pitch": "F#3",
@@ -2941,10 +3391,10 @@
         "error": null,
         "outcome": "analysed",
         "outcome_reason": null,
-        "result_digest": "1eac716ae00478b1377032e8bdd73bbfb5ec68a32ffb8d250f94aded4304dc45",
+        "result_digest": "45f2ca5463e6ce496495365f4fe9e798271235bbd61ee04dc847f219cd7c65d5",
         "state": "succeeded",
         "versions": {
-          "analysis_version": "1.1.0",
+          "analysis_version": "1.2.0",
           "decoder": "63.24.100",
           "reference": {
             "id": "melodic-pythagorean-a",
@@ -3009,6 +3459,13 @@
                 "se": 0.78
               },
               "key": "G2",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": -0.03,
                 "median": 1.23,
@@ -3027,6 +3484,13 @@
                 "se": 0.45
               },
               "key": "A2",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 5,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 0.09,
                 "median": -0.54,
@@ -3045,6 +3509,13 @@
                 "se": 0.86
               },
               "key": "B2",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 5,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 0.88,
                 "median": 0.55,
@@ -3063,6 +3534,13 @@
                 "se": 0.63
               },
               "key": "C3",
+              "rhythm_beats": {
+                "mean": -0.01,
+                "median": -0.02,
+                "n": 5,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": -5.29,
                 "median": -7.06,
@@ -3081,6 +3559,13 @@
                 "se": 0.81
               },
               "key": "D3",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 6,
+                "sd": 0.0,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -0.45,
                 "median": 0.03,
@@ -3099,6 +3584,13 @@
                 "se": 0.52
               },
               "key": "E3",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 6,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -1.02,
                 "median": -0.89,
@@ -3117,6 +3609,13 @@
                 "se": 0.54
               },
               "key": "F#3",
+              "rhythm_beats": {
+                "mean": 0.01,
+                "median": 0.02,
+                "n": 5,
+                "sd": 0.02,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 4.17,
                 "median": 7.88,
@@ -3135,6 +3634,13 @@
                 "se": 0.6
               },
               "key": "G3",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": -0.01,
+                "n": 4,
+                "sd": 0.0,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -2.08,
                 "median": -2.68,
@@ -3153,6 +3659,13 @@
                 "se": 1.16
               },
               "key": "A3",
+              "rhythm_beats": {
+                "mean": 0.01,
+                "median": 0.01,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 3.01,
                 "median": 4.35,
@@ -3171,6 +3684,13 @@
                 "se": 0.53
               },
               "key": "B3",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 0.85,
                 "median": 1.76,
@@ -3189,6 +3709,13 @@
                 "se": 0.74
               },
               "key": "C4",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": -1.32,
                 "median": -0.91,
@@ -3207,6 +3734,13 @@
                 "se": 1.09
               },
               "key": "D4",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.0,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 0.14,
                 "median": 0.09,
@@ -3225,6 +3759,13 @@
                 "se": 0.9
               },
               "key": "E4",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.01,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 0.87,
                 "median": 2.54,
@@ -3243,6 +3784,13 @@
                 "se": 0.85
               },
               "key": "F#4",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 1.6,
                 "median": 1.62,
@@ -3261,6 +3809,13 @@
                 "se": 0.14
               },
               "key": "G4",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 2,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -1.3,
                 "median": -1.3,
@@ -3281,6 +3836,13 @@
                 "se": 1.17
               },
               "key": "open",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 3,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 0.85,
                 "median": -0.16,
@@ -3299,6 +3861,13 @@
                 "se": 0.8
               },
               "key": "I",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 0.7,
                 "median": -1.24,
@@ -3317,6 +3886,13 @@
                 "se": 1.05
               },
               "key": "II",
+              "rhythm_beats": {
+                "mean": -0.01,
+                "median": -0.01,
+                "n": 2,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": -3.26,
                 "median": -3.26,
@@ -3337,6 +3913,13 @@
                 "se": 0.24
               },
               "key": "s1",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 66,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 0.0,
                 "median": 0.01,
@@ -3357,6 +3940,13 @@
                 "se": null
               },
               "key": "A",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 1,
+                "sd": null,
+                "se": null
+              },
               "rhythm_ms": {
                 "mean": -1.48,
                 "median": -1.48,
@@ -3375,6 +3965,13 @@
                 "se": 1.17
               },
               "key": "D",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 0.79,
                 "median": -1.05,
@@ -3393,6 +3990,13 @@
                 "se": 0.57
               },
               "key": "G",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": -0.72,
                 "median": 0.0,
@@ -3413,6 +4017,13 @@
                 "se": 0.24
               },
               "key": "beat",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 66,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 0.0,
                 "median": 0.01,
@@ -3436,7 +4047,7 @@
         "low_sample": false,
         "methods": {
           "analysis_versions": [
-            "1.1.0"
+            "1.2.0"
           ],
           "confidence_threshold": 0.6,
           "finding_thresholds": {
@@ -3456,6 +4067,7 @@
             "beat": "0",
             "deviation_cents": -1.84,
             "measure_number": "1",
+            "onset_deviation_beats": 0.009,
             "onset_deviation_ms": 4.2,
             "pass": 1,
             "pitch": "G2",
@@ -3470,6 +4082,7 @@
             "beat": "1",
             "deviation_cents": -0.45,
             "measure_number": "1",
+            "onset_deviation_beats": -0.001,
             "onset_deviation_ms": -0.5,
             "pass": 1,
             "pitch": "A2",
@@ -3484,6 +4097,7 @@
             "beat": "2",
             "deviation_cents": -1.34,
             "measure_number": "1",
+            "onset_deviation_beats": 0.001,
             "onset_deviation_ms": 0.5,
             "pass": 1,
             "pitch": "B2",
@@ -3498,6 +4112,7 @@
             "beat": "3",
             "deviation_cents": 0.76,
             "measure_number": "1",
+            "onset_deviation_beats": -0.016,
             "onset_deviation_ms": -7.1,
             "pass": 1,
             "pitch": "C3",
@@ -3512,6 +4127,7 @@
             "beat": "4",
             "deviation_cents": -2.56,
             "measure_number": "2",
+            "onset_deviation_beats": 0.0,
             "onset_deviation_ms": -0.2,
             "pass": 1,
             "pitch": "D3",
@@ -3526,6 +4142,7 @@
             "beat": "5",
             "deviation_cents": 1.61,
             "measure_number": "2",
+            "onset_deviation_beats": -0.004,
             "onset_deviation_ms": -1.9,
             "pass": 1,
             "pitch": "E3",
@@ -3540,6 +4157,7 @@
             "beat": "6",
             "deviation_cents": -0.55,
             "measure_number": "2",
+            "onset_deviation_beats": 0.017,
             "onset_deviation_ms": 7.9,
             "pass": 1,
             "pitch": "F#3",
@@ -3554,6 +4172,7 @@
             "beat": "7",
             "deviation_cents": 2.72,
             "measure_number": "2",
+            "onset_deviation_beats": -0.006,
             "onset_deviation_ms": -2.6,
             "pass": 1,
             "pitch": "G3",
@@ -3568,6 +4187,7 @@
             "beat": "8",
             "deviation_cents": 1.26,
             "measure_number": "3",
+            "onset_deviation_beats": -0.003,
             "onset_deviation_ms": -1.5,
             "pass": 1,
             "pitch": "A3",
@@ -3582,6 +4202,7 @@
             "beat": "9",
             "deviation_cents": 1.09,
             "measure_number": "3",
+            "onset_deviation_beats": 0.012,
             "onset_deviation_ms": 5.5,
             "pass": 1,
             "pitch": "B3",
@@ -3596,6 +4217,7 @@
             "beat": "10",
             "deviation_cents": -4.25,
             "measure_number": "3",
+            "onset_deviation_beats": -0.017,
             "onset_deviation_ms": -7.9,
             "pass": 1,
             "pitch": "C4",
@@ -3610,6 +4232,7 @@
             "beat": "11",
             "deviation_cents": -2.54,
             "measure_number": "3",
+            "onset_deviation_beats": 0.004,
             "onset_deviation_ms": 2.0,
             "pass": 1,
             "pitch": "D4",
@@ -3624,6 +4247,7 @@
             "beat": "12",
             "deviation_cents": -0.66,
             "measure_number": "4",
+            "onset_deviation_beats": 0.013,
             "onset_deviation_ms": 6.0,
             "pass": 1,
             "pitch": "E4",
@@ -3638,6 +4262,7 @@
             "beat": "13",
             "deviation_cents": 0.9,
             "measure_number": "4",
+            "onset_deviation_beats": -0.003,
             "onset_deviation_ms": -1.5,
             "pass": 1,
             "pitch": "F#4",
@@ -3652,6 +4277,7 @@
             "beat": "14",
             "deviation_cents": -3.13,
             "measure_number": "4",
+            "onset_deviation_beats": -0.007,
             "onset_deviation_ms": -3.2,
             "pass": 1,
             "pitch": "G4",
@@ -3666,6 +4292,7 @@
             "beat": "15",
             "deviation_cents": 2.51,
             "measure_number": "4",
+            "onset_deviation_beats": -0.011,
             "onset_deviation_ms": -5.0,
             "pass": 1,
             "pitch": "F#4",
@@ -3680,6 +4307,7 @@
             "beat": "16",
             "deviation_cents": -1.42,
             "measure_number": "5",
+            "onset_deviation_beats": -0.002,
             "onset_deviation_ms": -0.9,
             "pass": 1,
             "pitch": "E4",
@@ -3694,6 +4322,7 @@
             "beat": "17",
             "deviation_cents": 0.38,
             "measure_number": "5",
+            "onset_deviation_beats": 0.001,
             "onset_deviation_ms": 0.3,
             "pass": 1,
             "pitch": "D4",
@@ -3708,6 +4337,7 @@
             "beat": "18",
             "deviation_cents": -3.29,
             "measure_number": "5",
+            "onset_deviation_beats": 0.01,
             "onset_deviation_ms": 4.4,
             "pass": 1,
             "pitch": "C4",
@@ -3722,6 +4352,7 @@
             "beat": "19",
             "deviation_cents": -0.89,
             "measure_number": "5",
+            "onset_deviation_beats": 0.006,
             "onset_deviation_ms": 2.8,
             "pass": 1,
             "pitch": "B3",
@@ -3736,6 +4367,7 @@
             "beat": "20",
             "deviation_cents": -2.92,
             "measure_number": "6",
+            "onset_deviation_beats": 0.009,
             "onset_deviation_ms": 4.0,
             "pass": 1,
             "pitch": "A3",
@@ -3750,6 +4382,7 @@
             "beat": "21",
             "deviation_cents": 0.64,
             "measure_number": "6",
+            "onset_deviation_beats": -0.008,
             "onset_deviation_ms": -3.5,
             "pass": 1,
             "pitch": "G3",
@@ -3764,6 +4397,7 @@
             "beat": "22",
             "deviation_cents": 0.52,
             "measure_number": "6",
+            "onset_deviation_beats": -0.005,
             "onset_deviation_ms": -2.3,
             "pass": 1,
             "pitch": "F#3",
@@ -3778,6 +4412,7 @@
             "beat": "23",
             "deviation_cents": 1.04,
             "measure_number": "6",
+            "onset_deviation_beats": -0.009,
             "onset_deviation_ms": -3.9,
             "pass": 1,
             "pitch": "E3",
@@ -3792,6 +4427,7 @@
             "beat": "24",
             "deviation_cents": 0.26,
             "measure_number": "7",
+            "onset_deviation_beats": 0.0,
             "onset_deviation_ms": 0.2,
             "pass": 1,
             "pitch": "D3",
@@ -3806,6 +4442,7 @@
             "beat": "25",
             "deviation_cents": 3.2,
             "measure_number": "7",
+            "onset_deviation_beats": 0.01,
             "onset_deviation_ms": 4.4,
             "pass": 1,
             "pitch": "C3",
@@ -3820,6 +4457,7 @@
             "beat": "26",
             "deviation_cents": -2.86,
             "measure_number": "7",
+            "onset_deviation_beats": 0.006,
             "onset_deviation_ms": 2.7,
             "pass": 1,
             "pitch": "B2",
@@ -3834,6 +4472,7 @@
             "beat": "27",
             "deviation_cents": 0.03,
             "measure_number": "7",
+            "onset_deviation_beats": -0.01,
             "onset_deviation_ms": -4.7,
             "pass": 1,
             "pitch": "A2",
@@ -3848,6 +4487,7 @@
             "beat": "28",
             "deviation_cents": -1.82,
             "measure_number": "8",
+            "onset_deviation_beats": -0.001,
             "onset_deviation_ms": -0.5,
             "pass": 1,
             "pitch": "G2",
@@ -3862,6 +4502,7 @@
             "beat": "29",
             "deviation_cents": -1.69,
             "measure_number": "8",
+            "onset_deviation_beats": 0.014,
             "onset_deviation_ms": 6.6,
             "pass": 1,
             "pitch": "A2",
@@ -3876,6 +4517,7 @@
             "beat": "30",
             "deviation_cents": 2.08,
             "measure_number": "8",
+            "onset_deviation_beats": 0.011,
             "onset_deviation_ms": 5.0,
             "pass": 1,
             "pitch": "B2",
@@ -3890,6 +4532,7 @@
             "beat": "31",
             "deviation_cents": 1.27,
             "measure_number": "8",
+            "onset_deviation_beats": -0.025,
             "onset_deviation_ms": -11.2,
             "pass": 1,
             "pitch": "C3",
@@ -3904,6 +4547,7 @@
             "beat": "32",
             "deviation_cents": -4.43,
             "measure_number": "9",
+            "onset_deviation_beats": 0.004,
             "onset_deviation_ms": 1.8,
             "pass": 1,
             "pitch": "D3",
@@ -3918,6 +4562,7 @@
             "beat": "33",
             "deviation_cents": 1.94,
             "measure_number": "9",
+            "onset_deviation_beats": 0.0,
             "onset_deviation_ms": 0.2,
             "pass": 1,
             "pitch": "E3",
@@ -3932,6 +4577,7 @@
             "beat": "32",
             "deviation_cents": -1.62,
             "measure_number": "9",
+            "onset_deviation_beats": -0.008,
             "onset_deviation_ms": -3.4,
             "pass": 1,
             "pitch": "D3",
@@ -3946,6 +4592,7 @@
             "beat": "33",
             "deviation_cents": -1.21,
             "measure_number": "9",
+            "onset_deviation_beats": -0.017,
             "onset_deviation_ms": -7.9,
             "pass": 1,
             "pitch": "E3",
@@ -3960,6 +4607,7 @@
             "beat": "34",
             "deviation_cents": -1.89,
             "measure_number": "9",
+            "onset_deviation_beats": 0.024,
             "onset_deviation_ms": 10.8,
             "pass": 1,
             "pitch": "F#3",
@@ -3974,6 +4622,7 @@
             "beat": "35",
             "deviation_cents": 2.35,
             "measure_number": "9",
+            "onset_deviation_beats": 0.001,
             "onset_deviation_ms": 0.5,
             "pass": 1,
             "pitch": "G3",
@@ -3988,6 +4637,7 @@
             "beat": "36",
             "deviation_cents": 2.19,
             "measure_number": "10",
+            "onset_deviation_beats": 0.01,
             "onset_deviation_ms": 4.7,
             "pass": 1,
             "pitch": "A3",
@@ -4002,6 +4652,7 @@
             "beat": "37",
             "deviation_cents": -0.92,
             "measure_number": "10",
+            "onset_deviation_beats": -0.012,
             "onset_deviation_ms": -5.6,
             "pass": 1,
             "pitch": "B3",
@@ -4016,6 +4667,7 @@
             "beat": "38",
             "deviation_cents": -1.94,
             "measure_number": "10",
+            "onset_deviation_beats": -0.01,
             "onset_deviation_ms": -4.3,
             "pass": 1,
             "pitch": "C4",
@@ -4030,6 +4682,7 @@
             "beat": "39",
             "deviation_cents": -4.76,
             "measure_number": "10",
+            "onset_deviation_beats": 0.0,
             "onset_deviation_ms": -0.2,
             "pass": 1,
             "pitch": "D4",
@@ -4044,6 +4697,7 @@
             "beat": "40",
             "deviation_cents": 2.63,
             "measure_number": "11",
+            "onset_deviation_beats": -0.017,
             "onset_deviation_ms": -7.6,
             "pass": 1,
             "pitch": "E4",
@@ -4058,6 +4712,7 @@
             "beat": "41",
             "deviation_cents": -1.52,
             "measure_number": "11",
+            "onset_deviation_beats": 0.018,
             "onset_deviation_ms": 8.1,
             "pass": 1,
             "pitch": "F#4",
@@ -4072,6 +4727,7 @@
             "beat": "42",
             "deviation_cents": -2.86,
             "measure_number": "11",
+            "onset_deviation_beats": 0.001,
             "onset_deviation_ms": 0.6,
             "pass": 1,
             "pitch": "G4",
@@ -4086,6 +4742,7 @@
             "beat": "43",
             "deviation_cents": -0.03,
             "measure_number": "11",
+            "onset_deviation_beats": 0.01,
             "onset_deviation_ms": 4.8,
             "pass": 1,
             "pitch": "F#4",
@@ -4100,6 +4757,7 @@
             "beat": "44",
             "deviation_cents": 1.03,
             "measure_number": "12",
+            "onset_deviation_beats": 0.013,
             "onset_deviation_ms": 6.0,
             "pass": 1,
             "pitch": "E4",
@@ -4114,6 +4772,7 @@
             "beat": "45",
             "deviation_cents": -3.51,
             "measure_number": "12",
+            "onset_deviation_beats": -0.003,
             "onset_deviation_ms": -1.6,
             "pass": 1,
             "pitch": "D4",
@@ -4128,6 +4787,7 @@
             "beat": "46",
             "deviation_cents": -0.91,
             "measure_number": "12",
+            "onset_deviation_beats": 0.006,
             "onset_deviation_ms": 2.5,
             "pass": 1,
             "pitch": "C4",
@@ -4142,6 +4802,7 @@
             "beat": "47",
             "deviation_cents": -1.25,
             "measure_number": "12",
+            "onset_deviation_beats": 0.002,
             "onset_deviation_ms": 0.8,
             "pass": 1,
             "pitch": "B3",
@@ -4156,6 +4817,7 @@
             "beat": "48",
             "deviation_cents": 1.47,
             "measure_number": "13",
+            "onset_deviation_beats": 0.011,
             "onset_deviation_ms": 4.8,
             "pass": 1,
             "pitch": "A3",
@@ -4170,6 +4832,7 @@
             "beat": "49",
             "deviation_cents": 0.34,
             "measure_number": "13",
+            "onset_deviation_beats": -0.006,
             "onset_deviation_ms": -2.8,
             "pass": 1,
             "pitch": "G3",
@@ -4184,6 +4847,7 @@
             "beat": "50",
             "deviation_cents": 0.77,
             "measure_number": "13",
+            "onset_deviation_beats": -0.01,
             "onset_deviation_ms": -4.5,
             "pass": 1,
             "pitch": "F#3",
@@ -4198,6 +4862,7 @@
             "beat": "51",
             "deviation_cents": 2.31,
             "measure_number": "13",
+            "onset_deviation_beats": 0.005,
             "onset_deviation_ms": 2.4,
             "pass": 1,
             "pitch": "E3",
@@ -4212,6 +4877,7 @@
             "beat": "52",
             "deviation_cents": 0.75,
             "measure_number": "14",
+            "onset_deviation_beats": -0.005,
             "onset_deviation_ms": -2.3,
             "pass": 1,
             "pitch": "D3",
@@ -4226,6 +4892,7 @@
             "beat": "53",
             "deviation_cents": -0.3,
             "measure_number": "14",
+            "onset_deviation_beats": -0.003,
             "onset_deviation_ms": -1.2,
             "pass": 1,
             "pitch": "C3",
@@ -4240,6 +4907,7 @@
             "beat": "54",
             "deviation_cents": -0.33,
             "measure_number": "14",
+            "onset_deviation_beats": 0.0,
             "onset_deviation_ms": -0.2,
             "pass": 1,
             "pitch": "B2",
@@ -4254,6 +4922,7 @@
             "beat": "55",
             "deviation_cents": 0.21,
             "measure_number": "14",
+            "onset_deviation_beats": 0.002,
             "onset_deviation_ms": 0.9,
             "pass": 1,
             "pitch": "A2",
@@ -4268,6 +4937,7 @@
             "beat": "56",
             "deviation_cents": 1.01,
             "measure_number": "15",
+            "onset_deviation_beats": -0.015,
             "onset_deviation_ms": -6.8,
             "pass": 1,
             "pitch": "G2",
@@ -4282,6 +4952,7 @@
             "beat": "57",
             "deviation_cents": 0.68,
             "measure_number": "15",
+            "onset_deviation_beats": 0.007,
             "onset_deviation_ms": 3.0,
             "pass": 1,
             "pitch": "G2",
@@ -4296,6 +4967,7 @@
             "beat": "58",
             "deviation_cents": 1.04,
             "measure_number": "15",
+            "onset_deviation_beats": -0.004,
             "onset_deviation_ms": -1.8,
             "pass": 1,
             "pitch": "A2",
@@ -4310,6 +4982,7 @@
             "beat": "59",
             "deviation_cents": 0.95,
             "measure_number": "15",
+            "onset_deviation_beats": -0.008,
             "onset_deviation_ms": -3.7,
             "pass": 1,
             "pitch": "B2",
@@ -4324,6 +4997,7 @@
             "beat": "60",
             "deviation_cents": 2.58,
             "measure_number": "16",
+            "onset_deviation_beats": -0.025,
             "onset_deviation_ms": -11.4,
             "pass": 1,
             "pitch": "C3",
@@ -4338,6 +5012,7 @@
             "beat": "61",
             "deviation_cents": -3.05,
             "measure_number": "16",
+            "onset_deviation_beats": 0.003,
             "onset_deviation_ms": 1.2,
             "pass": 1,
             "pitch": "D3",
@@ -4352,6 +5027,7 @@
             "beat": "62",
             "deviation_cents": 1.82,
             "measure_number": "16",
+            "onset_deviation_beats": 0.011,
             "onset_deviation_ms": 5.1,
             "pass": 1,
             "pitch": "E3",
@@ -4366,6 +5042,7 @@
             "beat": "63",
             "deviation_cents": -1.62,
             "measure_number": "16",
+            "onset_deviation_beats": 0.02,
             "onset_deviation_ms": 9.0,
             "pass": 1,
             "pitch": "F#3",
@@ -4408,10 +5085,10 @@
         "error": null,
         "outcome": "analysed",
         "outcome_reason": null,
-        "result_digest": "1eac716ae00478b1377032e8bdd73bbfb5ec68a32ffb8d250f94aded4304dc45",
+        "result_digest": "45f2ca5463e6ce496495365f4fe9e798271235bbd61ee04dc847f219cd7c65d5",
         "state": "succeeded",
         "versions": {
-          "analysis_version": "1.1.0",
+          "analysis_version": "1.2.0",
           "decoder": "63.24.100",
           "reference": {
             "id": "melodic-pythagorean-a",
@@ -4476,6 +5153,13 @@
                 "se": 0.78
               },
               "key": "G2",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": -0.03,
                 "median": 1.23,
@@ -4494,6 +5178,13 @@
                 "se": 0.45
               },
               "key": "A2",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 5,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 0.09,
                 "median": -0.54,
@@ -4512,6 +5203,13 @@
                 "se": 0.86
               },
               "key": "B2",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 5,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 0.88,
                 "median": 0.55,
@@ -4530,6 +5228,13 @@
                 "se": 0.63
               },
               "key": "C3",
+              "rhythm_beats": {
+                "mean": -0.01,
+                "median": -0.02,
+                "n": 5,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": -5.29,
                 "median": -7.06,
@@ -4548,6 +5253,13 @@
                 "se": 0.81
               },
               "key": "D3",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 6,
+                "sd": 0.0,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -0.45,
                 "median": 0.03,
@@ -4566,6 +5278,13 @@
                 "se": 0.52
               },
               "key": "E3",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 6,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -1.02,
                 "median": -0.89,
@@ -4584,6 +5303,13 @@
                 "se": 0.54
               },
               "key": "F#3",
+              "rhythm_beats": {
+                "mean": 0.01,
+                "median": 0.02,
+                "n": 5,
+                "sd": 0.02,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 4.17,
                 "median": 7.88,
@@ -4602,6 +5328,13 @@
                 "se": 0.6
               },
               "key": "G3",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": -0.01,
+                "n": 4,
+                "sd": 0.0,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -2.08,
                 "median": -2.68,
@@ -4620,6 +5353,13 @@
                 "se": 1.16
               },
               "key": "A3",
+              "rhythm_beats": {
+                "mean": 0.01,
+                "median": 0.01,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 3.01,
                 "median": 4.35,
@@ -4638,6 +5378,13 @@
                 "se": 0.53
               },
               "key": "B3",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 0.85,
                 "median": 1.76,
@@ -4656,6 +5403,13 @@
                 "se": 0.74
               },
               "key": "C4",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": -1.32,
                 "median": -0.91,
@@ -4674,6 +5428,13 @@
                 "se": 1.09
               },
               "key": "D4",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.0,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 0.14,
                 "median": 0.09,
@@ -4692,6 +5453,13 @@
                 "se": 0.9
               },
               "key": "E4",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.01,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 0.87,
                 "median": 2.54,
@@ -4710,6 +5478,13 @@
                 "se": 0.85
               },
               "key": "F#4",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 1.6,
                 "median": 1.62,
@@ -4728,6 +5503,13 @@
                 "se": 0.14
               },
               "key": "G4",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 2,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": -1.3,
                 "median": -1.3,
@@ -4748,6 +5530,13 @@
                 "se": 1.17
               },
               "key": "open",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 3,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 0.85,
                 "median": -0.16,
@@ -4766,6 +5555,13 @@
                 "se": 0.8
               },
               "key": "I",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 0.7,
                 "median": -1.24,
@@ -4784,6 +5580,13 @@
                 "se": 1.05
               },
               "key": "II",
+              "rhythm_beats": {
+                "mean": -0.01,
+                "median": -0.01,
+                "n": 2,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": -3.26,
                 "median": -3.26,
@@ -4804,6 +5607,13 @@
                 "se": 0.24
               },
               "key": "s1",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 66,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 0.0,
                 "median": 0.01,
@@ -4824,6 +5634,13 @@
                 "se": null
               },
               "key": "A",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 1,
+                "sd": null,
+                "se": null
+              },
               "rhythm_ms": {
                 "mean": -1.48,
                 "median": -1.48,
@@ -4842,6 +5659,13 @@
                 "se": 1.17
               },
               "key": "D",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": 0.79,
                 "median": -1.05,
@@ -4860,6 +5684,13 @@
                 "se": 0.57
               },
               "key": "G",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 4,
+                "sd": 0.01,
+                "se": 0.01
+              },
               "rhythm_ms": {
                 "mean": -0.72,
                 "median": 0.0,
@@ -4880,6 +5711,13 @@
                 "se": 0.24
               },
               "key": "beat",
+              "rhythm_beats": {
+                "mean": 0.0,
+                "median": 0.0,
+                "n": 66,
+                "sd": 0.01,
+                "se": 0.0
+              },
               "rhythm_ms": {
                 "mean": 0.0,
                 "median": 0.01,
@@ -4903,7 +5741,7 @@
         "low_sample": false,
         "methods": {
           "analysis_versions": [
-            "1.1.0"
+            "1.2.0"
           ],
           "confidence_threshold": 0.6,
           "finding_thresholds": {
@@ -4923,6 +5761,7 @@
             "beat": "0",
             "deviation_cents": -1.84,
             "measure_number": "1",
+            "onset_deviation_beats": 0.009,
             "onset_deviation_ms": 4.2,
             "pass": 1,
             "pitch": "G2",
@@ -4937,6 +5776,7 @@
             "beat": "1",
             "deviation_cents": -0.45,
             "measure_number": "1",
+            "onset_deviation_beats": -0.001,
             "onset_deviation_ms": -0.5,
             "pass": 1,
             "pitch": "A2",
@@ -4951,6 +5791,7 @@
             "beat": "2",
             "deviation_cents": -1.34,
             "measure_number": "1",
+            "onset_deviation_beats": 0.001,
             "onset_deviation_ms": 0.5,
             "pass": 1,
             "pitch": "B2",
@@ -4965,6 +5806,7 @@
             "beat": "3",
             "deviation_cents": 0.76,
             "measure_number": "1",
+            "onset_deviation_beats": -0.016,
             "onset_deviation_ms": -7.1,
             "pass": 1,
             "pitch": "C3",
@@ -4979,6 +5821,7 @@
             "beat": "4",
             "deviation_cents": -2.56,
             "measure_number": "2",
+            "onset_deviation_beats": 0.0,
             "onset_deviation_ms": -0.2,
             "pass": 1,
             "pitch": "D3",
@@ -4993,6 +5836,7 @@
             "beat": "5",
             "deviation_cents": 1.61,
             "measure_number": "2",
+            "onset_deviation_beats": -0.004,
             "onset_deviation_ms": -1.9,
             "pass": 1,
             "pitch": "E3",
@@ -5007,6 +5851,7 @@
             "beat": "6",
             "deviation_cents": -0.55,
             "measure_number": "2",
+            "onset_deviation_beats": 0.017,
             "onset_deviation_ms": 7.9,
             "pass": 1,
             "pitch": "F#3",
@@ -5021,6 +5866,7 @@
             "beat": "7",
             "deviation_cents": 2.72,
             "measure_number": "2",
+            "onset_deviation_beats": -0.006,
             "onset_deviation_ms": -2.6,
             "pass": 1,
             "pitch": "G3",
@@ -5035,6 +5881,7 @@
             "beat": "8",
             "deviation_cents": 1.26,
             "measure_number": "3",
+            "onset_deviation_beats": -0.003,
             "onset_deviation_ms": -1.5,
             "pass": 1,
             "pitch": "A3",
@@ -5049,6 +5896,7 @@
             "beat": "9",
             "deviation_cents": 1.09,
             "measure_number": "3",
+            "onset_deviation_beats": 0.012,
             "onset_deviation_ms": 5.5,
             "pass": 1,
             "pitch": "B3",
@@ -5063,6 +5911,7 @@
             "beat": "10",
             "deviation_cents": -4.25,
             "measure_number": "3",
+            "onset_deviation_beats": -0.017,
             "onset_deviation_ms": -7.9,
             "pass": 1,
             "pitch": "C4",
@@ -5077,6 +5926,7 @@
             "beat": "11",
             "deviation_cents": -2.54,
             "measure_number": "3",
+            "onset_deviation_beats": 0.004,
             "onset_deviation_ms": 2.0,
             "pass": 1,
             "pitch": "D4",
@@ -5091,6 +5941,7 @@
             "beat": "12",
             "deviation_cents": -0.66,
             "measure_number": "4",
+            "onset_deviation_beats": 0.013,
             "onset_deviation_ms": 6.0,
             "pass": 1,
             "pitch": "E4",
@@ -5105,6 +5956,7 @@
             "beat": "13",
             "deviation_cents": 0.9,
             "measure_number": "4",
+            "onset_deviation_beats": -0.003,
             "onset_deviation_ms": -1.5,
             "pass": 1,
             "pitch": "F#4",
@@ -5119,6 +5971,7 @@
             "beat": "14",
             "deviation_cents": -3.13,
             "measure_number": "4",
+            "onset_deviation_beats": -0.007,
             "onset_deviation_ms": -3.2,
             "pass": 1,
             "pitch": "G4",
@@ -5133,6 +5986,7 @@
             "beat": "15",
             "deviation_cents": 2.51,
             "measure_number": "4",
+            "onset_deviation_beats": -0.011,
             "onset_deviation_ms": -5.0,
             "pass": 1,
             "pitch": "F#4",
@@ -5147,6 +6001,7 @@
             "beat": "16",
             "deviation_cents": -1.42,
             "measure_number": "5",
+            "onset_deviation_beats": -0.002,
             "onset_deviation_ms": -0.9,
             "pass": 1,
             "pitch": "E4",
@@ -5161,6 +6016,7 @@
             "beat": "17",
             "deviation_cents": 0.38,
             "measure_number": "5",
+            "onset_deviation_beats": 0.001,
             "onset_deviation_ms": 0.3,
             "pass": 1,
             "pitch": "D4",
@@ -5175,6 +6031,7 @@
             "beat": "18",
             "deviation_cents": -3.29,
             "measure_number": "5",
+            "onset_deviation_beats": 0.01,
             "onset_deviation_ms": 4.4,
             "pass": 1,
             "pitch": "C4",
@@ -5189,6 +6046,7 @@
             "beat": "19",
             "deviation_cents": -0.89,
             "measure_number": "5",
+            "onset_deviation_beats": 0.006,
             "onset_deviation_ms": 2.8,
             "pass": 1,
             "pitch": "B3",
@@ -5203,6 +6061,7 @@
             "beat": "20",
             "deviation_cents": -2.92,
             "measure_number": "6",
+            "onset_deviation_beats": 0.009,
             "onset_deviation_ms": 4.0,
             "pass": 1,
             "pitch": "A3",
@@ -5217,6 +6076,7 @@
             "beat": "21",
             "deviation_cents": 0.64,
             "measure_number": "6",
+            "onset_deviation_beats": -0.008,
             "onset_deviation_ms": -3.5,
             "pass": 1,
             "pitch": "G3",
@@ -5231,6 +6091,7 @@
             "beat": "22",
             "deviation_cents": 0.52,
             "measure_number": "6",
+            "onset_deviation_beats": -0.005,
             "onset_deviation_ms": -2.3,
             "pass": 1,
             "pitch": "F#3",
@@ -5245,6 +6106,7 @@
             "beat": "23",
             "deviation_cents": 1.04,
             "measure_number": "6",
+            "onset_deviation_beats": -0.009,
             "onset_deviation_ms": -3.9,
             "pass": 1,
             "pitch": "E3",
@@ -5259,6 +6121,7 @@
             "beat": "24",
             "deviation_cents": 0.26,
             "measure_number": "7",
+            "onset_deviation_beats": 0.0,
             "onset_deviation_ms": 0.2,
             "pass": 1,
             "pitch": "D3",
@@ -5273,6 +6136,7 @@
             "beat": "25",
             "deviation_cents": 3.2,
             "measure_number": "7",
+            "onset_deviation_beats": 0.01,
             "onset_deviation_ms": 4.4,
             "pass": 1,
             "pitch": "C3",
@@ -5287,6 +6151,7 @@
             "beat": "26",
             "deviation_cents": -2.86,
             "measure_number": "7",
+            "onset_deviation_beats": 0.006,
             "onset_deviation_ms": 2.7,
             "pass": 1,
             "pitch": "B2",
@@ -5301,6 +6166,7 @@
             "beat": "27",
             "deviation_cents": 0.03,
             "measure_number": "7",
+            "onset_deviation_beats": -0.01,
             "onset_deviation_ms": -4.7,
             "pass": 1,
             "pitch": "A2",
@@ -5315,6 +6181,7 @@
             "beat": "28",
             "deviation_cents": -1.82,
             "measure_number": "8",
+            "onset_deviation_beats": -0.001,
             "onset_deviation_ms": -0.5,
             "pass": 1,
             "pitch": "G2",
@@ -5329,6 +6196,7 @@
             "beat": "29",
             "deviation_cents": -1.69,
             "measure_number": "8",
+            "onset_deviation_beats": 0.014,
             "onset_deviation_ms": 6.6,
             "pass": 1,
             "pitch": "A2",
@@ -5343,6 +6211,7 @@
             "beat": "30",
             "deviation_cents": 2.08,
             "measure_number": "8",
+            "onset_deviation_beats": 0.011,
             "onset_deviation_ms": 5.0,
             "pass": 1,
             "pitch": "B2",
@@ -5357,6 +6226,7 @@
             "beat": "31",
             "deviation_cents": 1.27,
             "measure_number": "8",
+            "onset_deviation_beats": -0.025,
             "onset_deviation_ms": -11.2,
             "pass": 1,
             "pitch": "C3",
@@ -5371,6 +6241,7 @@
             "beat": "32",
             "deviation_cents": -4.43,
             "measure_number": "9",
+            "onset_deviation_beats": 0.004,
             "onset_deviation_ms": 1.8,
             "pass": 1,
             "pitch": "D3",
@@ -5385,6 +6256,7 @@
             "beat": "33",
             "deviation_cents": 1.94,
             "measure_number": "9",
+            "onset_deviation_beats": 0.0,
             "onset_deviation_ms": 0.2,
             "pass": 1,
             "pitch": "E3",
@@ -5399,6 +6271,7 @@
             "beat": "32",
             "deviation_cents": -1.62,
             "measure_number": "9",
+            "onset_deviation_beats": -0.008,
             "onset_deviation_ms": -3.4,
             "pass": 1,
             "pitch": "D3",
@@ -5413,6 +6286,7 @@
             "beat": "33",
             "deviation_cents": -1.21,
             "measure_number": "9",
+            "onset_deviation_beats": -0.017,
             "onset_deviation_ms": -7.9,
             "pass": 1,
             "pitch": "E3",
@@ -5427,6 +6301,7 @@
             "beat": "34",
             "deviation_cents": -1.89,
             "measure_number": "9",
+            "onset_deviation_beats": 0.024,
             "onset_deviation_ms": 10.8,
             "pass": 1,
             "pitch": "F#3",
@@ -5441,6 +6316,7 @@
             "beat": "35",
             "deviation_cents": 2.35,
             "measure_number": "9",
+            "onset_deviation_beats": 0.001,
             "onset_deviation_ms": 0.5,
             "pass": 1,
             "pitch": "G3",
@@ -5455,6 +6331,7 @@
             "beat": "36",
             "deviation_cents": 2.19,
             "measure_number": "10",
+            "onset_deviation_beats": 0.01,
             "onset_deviation_ms": 4.7,
             "pass": 1,
             "pitch": "A3",
@@ -5469,6 +6346,7 @@
             "beat": "37",
             "deviation_cents": -0.92,
             "measure_number": "10",
+            "onset_deviation_beats": -0.012,
             "onset_deviation_ms": -5.6,
             "pass": 1,
             "pitch": "B3",
@@ -5483,6 +6361,7 @@
             "beat": "38",
             "deviation_cents": -1.94,
             "measure_number": "10",
+            "onset_deviation_beats": -0.01,
             "onset_deviation_ms": -4.3,
             "pass": 1,
             "pitch": "C4",
@@ -5497,6 +6376,7 @@
             "beat": "39",
             "deviation_cents": -4.76,
             "measure_number": "10",
+            "onset_deviation_beats": 0.0,
             "onset_deviation_ms": -0.2,
             "pass": 1,
             "pitch": "D4",
@@ -5511,6 +6391,7 @@
             "beat": "40",
             "deviation_cents": 2.63,
             "measure_number": "11",
+            "onset_deviation_beats": -0.017,
             "onset_deviation_ms": -7.6,
             "pass": 1,
             "pitch": "E4",
@@ -5525,6 +6406,7 @@
             "beat": "41",
             "deviation_cents": -1.52,
             "measure_number": "11",
+            "onset_deviation_beats": 0.018,
             "onset_deviation_ms": 8.1,
             "pass": 1,
             "pitch": "F#4",
@@ -5539,6 +6421,7 @@
             "beat": "42",
             "deviation_cents": -2.86,
             "measure_number": "11",
+            "onset_deviation_beats": 0.001,
             "onset_deviation_ms": 0.6,
             "pass": 1,
             "pitch": "G4",
@@ -5553,6 +6436,7 @@
             "beat": "43",
             "deviation_cents": -0.03,
             "measure_number": "11",
+            "onset_deviation_beats": 0.01,
             "onset_deviation_ms": 4.8,
             "pass": 1,
             "pitch": "F#4",
@@ -5567,6 +6451,7 @@
             "beat": "44",
             "deviation_cents": 1.03,
             "measure_number": "12",
+            "onset_deviation_beats": 0.013,
             "onset_deviation_ms": 6.0,
             "pass": 1,
             "pitch": "E4",
@@ -5581,6 +6466,7 @@
             "beat": "45",
             "deviation_cents": -3.51,
             "measure_number": "12",
+            "onset_deviation_beats": -0.003,
             "onset_deviation_ms": -1.6,
             "pass": 1,
             "pitch": "D4",
@@ -5595,6 +6481,7 @@
             "beat": "46",
             "deviation_cents": -0.91,
             "measure_number": "12",
+            "onset_deviation_beats": 0.006,
             "onset_deviation_ms": 2.5,
             "pass": 1,
             "pitch": "C4",
@@ -5609,6 +6496,7 @@
             "beat": "47",
             "deviation_cents": -1.25,
             "measure_number": "12",
+            "onset_deviation_beats": 0.002,
             "onset_deviation_ms": 0.8,
             "pass": 1,
             "pitch": "B3",
@@ -5623,6 +6511,7 @@
             "beat": "48",
             "deviation_cents": 1.47,
             "measure_number": "13",
+            "onset_deviation_beats": 0.011,
             "onset_deviation_ms": 4.8,
             "pass": 1,
             "pitch": "A3",
@@ -5637,6 +6526,7 @@
             "beat": "49",
             "deviation_cents": 0.34,
             "measure_number": "13",
+            "onset_deviation_beats": -0.006,
             "onset_deviation_ms": -2.8,
             "pass": 1,
             "pitch": "G3",
@@ -5651,6 +6541,7 @@
             "beat": "50",
             "deviation_cents": 0.77,
             "measure_number": "13",
+            "onset_deviation_beats": -0.01,
             "onset_deviation_ms": -4.5,
             "pass": 1,
             "pitch": "F#3",
@@ -5665,6 +6556,7 @@
             "beat": "51",
             "deviation_cents": 2.31,
             "measure_number": "13",
+            "onset_deviation_beats": 0.005,
             "onset_deviation_ms": 2.4,
             "pass": 1,
             "pitch": "E3",
@@ -5679,6 +6571,7 @@
             "beat": "52",
             "deviation_cents": 0.75,
             "measure_number": "14",
+            "onset_deviation_beats": -0.005,
             "onset_deviation_ms": -2.3,
             "pass": 1,
             "pitch": "D3",
@@ -5693,6 +6586,7 @@
             "beat": "53",
             "deviation_cents": -0.3,
             "measure_number": "14",
+            "onset_deviation_beats": -0.003,
             "onset_deviation_ms": -1.2,
             "pass": 1,
             "pitch": "C3",
@@ -5707,6 +6601,7 @@
             "beat": "54",
             "deviation_cents": -0.33,
             "measure_number": "14",
+            "onset_deviation_beats": 0.0,
             "onset_deviation_ms": -0.2,
             "pass": 1,
             "pitch": "B2",
@@ -5721,6 +6616,7 @@
             "beat": "55",
             "deviation_cents": 0.21,
             "measure_number": "14",
+            "onset_deviation_beats": 0.002,
             "onset_deviation_ms": 0.9,
             "pass": 1,
             "pitch": "A2",
@@ -5735,6 +6631,7 @@
             "beat": "56",
             "deviation_cents": 1.01,
             "measure_number": "15",
+            "onset_deviation_beats": -0.015,
             "onset_deviation_ms": -6.8,
             "pass": 1,
             "pitch": "G2",
@@ -5749,6 +6646,7 @@
             "beat": "57",
             "deviation_cents": 0.68,
             "measure_number": "15",
+            "onset_deviation_beats": 0.007,
             "onset_deviation_ms": 3.0,
             "pass": 1,
             "pitch": "G2",
@@ -5763,6 +6661,7 @@
             "beat": "58",
             "deviation_cents": 1.04,
             "measure_number": "15",
+            "onset_deviation_beats": -0.004,
             "onset_deviation_ms": -1.8,
             "pass": 1,
             "pitch": "A2",
@@ -5777,6 +6676,7 @@
             "beat": "59",
             "deviation_cents": 0.95,
             "measure_number": "15",
+            "onset_deviation_beats": -0.008,
             "onset_deviation_ms": -3.7,
             "pass": 1,
             "pitch": "B2",
@@ -5791,6 +6691,7 @@
             "beat": "60",
             "deviation_cents": 2.58,
             "measure_number": "16",
+            "onset_deviation_beats": -0.025,
             "onset_deviation_ms": -11.4,
             "pass": 1,
             "pitch": "C3",
@@ -5805,6 +6706,7 @@
             "beat": "61",
             "deviation_cents": -3.05,
             "measure_number": "16",
+            "onset_deviation_beats": 0.003,
             "onset_deviation_ms": 1.2,
             "pass": 1,
             "pitch": "D3",
@@ -5819,6 +6721,7 @@
             "beat": "62",
             "deviation_cents": 1.82,
             "measure_number": "16",
+            "onset_deviation_beats": 0.011,
             "onset_deviation_ms": 5.1,
             "pass": 1,
             "pitch": "E3",
@@ -5833,6 +6736,7 @@
             "beat": "63",
             "deviation_cents": -1.62,
             "measure_number": "16",
+            "onset_deviation_beats": 0.02,
             "onset_deviation_ms": 9.0,
             "pass": 1,
             "pitch": "F#3",
@@ -5886,7 +6790,7 @@
         "result_digest": "bc98f466ebbc3e04b03cfbec429461e3f57f039c39a504f5ec4db9287b0177f1",
         "state": "succeeded",
         "versions": {
-          "analysis_version": "1.1.0",
+          "analysis_version": "1.2.0",
           "decoder": "63.24.100",
           "reference": {
             "id": "melodic-pythagorean-a",
@@ -5948,7 +6852,7 @@
         "low_sample": true,
         "methods": {
           "analysis_versions": [
-            "1.1.0"
+            "1.2.0"
           ],
           "confidence_threshold": 0.6,
           "finding_thresholds": {
@@ -5991,7 +6895,7 @@
         "result_digest": "bc98f466ebbc3e04b03cfbec429461e3f57f039c39a504f5ec4db9287b0177f1",
         "state": "succeeded",
         "versions": {
-          "analysis_version": "1.1.0",
+          "analysis_version": "1.2.0",
           "decoder": "63.24.100",
           "reference": {
             "id": "melodic-pythagorean-a",
@@ -6053,7 +6957,7 @@
         "low_sample": true,
         "methods": {
           "analysis_versions": [
-            "1.1.0"
+            "1.2.0"
           ],
           "confidence_threshold": 0.6,
           "finding_thresholds": {
@@ -6101,7 +7005,7 @@
         "result_digest": "bc98f466ebbc3e04b03cfbec429461e3f57f039c39a504f5ec4db9287b0177f1",
         "state": "succeeded",
         "versions": {
-          "analysis_version": "1.1.0",
+          "analysis_version": "1.2.0",
           "decoder": "63.24.100",
           "reference": {
             "id": "melodic-pythagorean-a",
@@ -6163,7 +7067,7 @@
         "low_sample": true,
         "methods": {
           "analysis_versions": [
-            "1.1.0"
+            "1.2.0"
           ],
           "confidence_threshold": 0.6,
           "finding_thresholds": {
@@ -6206,7 +7110,7 @@
         "result_digest": "bc98f466ebbc3e04b03cfbec429461e3f57f039c39a504f5ec4db9287b0177f1",
         "state": "succeeded",
         "versions": {
-          "analysis_version": "1.1.0",
+          "analysis_version": "1.2.0",
           "decoder": "63.24.100",
           "reference": {
             "id": "melodic-pythagorean-a",
@@ -6268,7 +7172,7 @@
         "low_sample": true,
         "methods": {
           "analysis_versions": [
-            "1.1.0"
+            "1.2.0"
           ],
           "confidence_threshold": 0.6,
           "finding_thresholds": {
@@ -6316,7 +7220,7 @@
         "result_digest": "bc98f466ebbc3e04b03cfbec429461e3f57f039c39a504f5ec4db9287b0177f1",
         "state": "succeeded",
         "versions": {
-          "analysis_version": "1.1.0",
+          "analysis_version": "1.2.0",
           "decoder": "63.24.100",
           "reference": {
             "id": "melodic-pythagorean-a",
@@ -6378,7 +7282,7 @@
         "low_sample": true,
         "methods": {
           "analysis_versions": [
-            "1.1.0"
+            "1.2.0"
           ],
           "confidence_threshold": 0.6,
           "finding_thresholds": {
@@ -6421,7 +7325,7 @@
         "result_digest": "bc98f466ebbc3e04b03cfbec429461e3f57f039c39a504f5ec4db9287b0177f1",
         "state": "succeeded",
         "versions": {
-          "analysis_version": "1.1.0",
+          "analysis_version": "1.2.0",
           "decoder": "63.24.100",
           "reference": {
             "id": "melodic-pythagorean-a",
@@ -6483,7 +7387,7 @@
         "low_sample": true,
         "methods": {
           "analysis_versions": [
-            "1.1.0"
+            "1.2.0"
           ],
           "confidence_threshold": 0.6,
           "finding_thresholds": {
@@ -6531,7 +7435,7 @@
         "result_digest": "bc98f466ebbc3e04b03cfbec429461e3f57f039c39a504f5ec4db9287b0177f1",
         "state": "succeeded",
         "versions": {
-          "analysis_version": "1.1.0",
+          "analysis_version": "1.2.0",
           "decoder": "63.24.100",
           "reference": {
             "id": "melodic-pythagorean-a",
@@ -6593,7 +7497,7 @@
         "low_sample": true,
         "methods": {
           "analysis_versions": [
-            "1.1.0"
+            "1.2.0"
           ],
           "confidence_threshold": 0.6,
           "finding_thresholds": {
@@ -6636,7 +7540,7 @@
         "result_digest": "bc98f466ebbc3e04b03cfbec429461e3f57f039c39a504f5ec4db9287b0177f1",
         "state": "succeeded",
         "versions": {
-          "analysis_version": "1.1.0",
+          "analysis_version": "1.2.0",
           "decoder": "63.24.100",
           "reference": {
             "id": "melodic-pythagorean-a",
@@ -6698,7 +7602,7 @@
         "low_sample": true,
         "methods": {
           "analysis_versions": [
-            "1.1.0"
+            "1.2.0"
           ],
           "confidence_threshold": 0.6,
           "finding_thresholds": {
@@ -6746,7 +7650,7 @@
         "result_digest": "bc98f466ebbc3e04b03cfbec429461e3f57f039c39a504f5ec4db9287b0177f1",
         "state": "succeeded",
         "versions": {
-          "analysis_version": "1.1.0",
+          "analysis_version": "1.2.0",
           "decoder": "63.24.100",
           "reference": {
             "id": "melodic-pythagorean-a",
@@ -6808,7 +7712,7 @@
         "low_sample": true,
         "methods": {
           "analysis_versions": [
-            "1.1.0"
+            "1.2.0"
           ],
           "confidence_threshold": 0.6,
           "finding_thresholds": {
@@ -6851,7 +7755,7 @@
         "result_digest": "bc98f466ebbc3e04b03cfbec429461e3f57f039c39a504f5ec4db9287b0177f1",
         "state": "succeeded",
         "versions": {
-          "analysis_version": "1.1.0",
+          "analysis_version": "1.2.0",
           "decoder": "63.24.100",
           "reference": {
             "id": "melodic-pythagorean-a",
@@ -6913,7 +7817,7 @@
         "low_sample": true,
         "methods": {
           "analysis_versions": [
-            "1.1.0"
+            "1.2.0"
           ],
           "confidence_threshold": 0.6,
           "finding_thresholds": {
@@ -6961,7 +7865,7 @@
         "result_digest": "bc98f466ebbc3e04b03cfbec429461e3f57f039c39a504f5ec4db9287b0177f1",
         "state": "succeeded",
         "versions": {
-          "analysis_version": "1.1.0",
+          "analysis_version": "1.2.0",
           "decoder": "63.24.100",
           "reference": {
             "id": "melodic-pythagorean-a",
@@ -7023,7 +7927,7 @@
         "low_sample": true,
         "methods": {
           "analysis_versions": [
-            "1.1.0"
+            "1.2.0"
           ],
           "confidence_threshold": 0.6,
           "finding_thresholds": {
@@ -7066,7 +7970,7 @@
         "result_digest": "bc98f466ebbc3e04b03cfbec429461e3f57f039c39a504f5ec4db9287b0177f1",
         "state": "succeeded",
         "versions": {
-          "analysis_version": "1.1.0",
+          "analysis_version": "1.2.0",
           "decoder": "63.24.100",
           "reference": {
             "id": "melodic-pythagorean-a",
@@ -7128,7 +8032,7 @@
         "low_sample": true,
         "methods": {
           "analysis_versions": [
-            "1.1.0"
+            "1.2.0"
           ],
           "confidence_threshold": 0.6,
           "finding_thresholds": {

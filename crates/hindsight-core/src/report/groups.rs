@@ -180,6 +180,8 @@ impl KindAcc {
 struct Acc {
     intonation: KindAcc,
     rhythm: KindAcc,
+    /// The per-note beats values of the same samples as `rhythm`; findings read milliseconds only.
+    rhythm_beats: Vec<f64>,
     takes: BTreeSet<usize>,
 }
 
@@ -302,6 +304,9 @@ pub(crate) fn compute(samples: &[Sample<'_>]) -> Grouped {
             if let Some(v) = n.onset_deviation_ms {
                 acc.rhythm.add(s, v);
             }
+            if let Some(v) = n.onset_deviation_beats {
+                acc.rhythm_beats.push(v);
+            }
         }
     }
 
@@ -316,6 +321,7 @@ pub(crate) fn compute(samples: &[Sample<'_>]) -> Grouped {
                 key: key.clone(),
                 intonation_cents: stat(&acc.intonation.values),
                 rhythm_ms: stat(&acc.rhythm.values),
+                rhythm_beats: stat(&acc.rhythm_beats),
                 takes: acc.takes.len(),
             });
             details.push(GroupDetail {
@@ -366,6 +372,7 @@ pub(crate) mod tests {
             },
             deviation_cents: dev,
             onset_deviation_ms: ms,
+            onset_deviation_beats: None,
             after_shift: false,
             attempt: 1,
         }
@@ -430,6 +437,35 @@ pub(crate) mod tests {
         let d = &g.groups.by_pitch[1];
         assert_eq!((d.intonation_cents.n, d.rhythm_ms.n), (1, 1));
         assert_eq!(d.intonation_cents.sd, None);
+    }
+
+    #[test]
+    fn rhythm_beats_is_computed_over_the_per_note_values() {
+        // Equal milliseconds at different local tempi give different beats; the group's beats
+        // statistics follow the notes, not a conversion of the milliseconds.
+        let mut notes: Vec<ReportNote> = [0.01, 0.02, 0.06]
+            .iter()
+            .map(|b| {
+                let mut n = note("C4", Some(1.0), Some(10.0));
+                n.onset_deviation_beats = Some(*b);
+                n
+            })
+            .collect();
+        // Pitch measured, rhythm not: adds to neither rhythm statistic.
+        notes.push(note("C4", Some(2.0), None));
+        let g = compute(&samples(&notes));
+        let c = &g.groups.by_pitch[0];
+        assert_eq!((c.rhythm_ms.n, c.rhythm_beats.n), (3, 3));
+        assert!(near(c.rhythm_ms.mean, 10.0) && near(c.rhythm_ms.sd, 0.0));
+        assert!(near(c.rhythm_beats.mean, 0.03));
+        assert!(near(c.rhythm_beats.median, 0.02));
+        let sd = (((0.02f64).powi(2) + (0.01f64).powi(2) + (0.03f64).powi(2)) / 2.0).sqrt();
+        assert!(near(c.rhythm_beats.sd, sd));
+        assert!(near(c.rhythm_beats.se, sd / 3.0f64.sqrt()));
+        // A group with no rhythm figure at all has an empty statistic.
+        let g = compute(&samples(&notes[3..]));
+        assert_eq!(g.groups.by_pitch[0].rhythm_beats.n, 0);
+        assert_eq!(g.groups.by_pitch[0].rhythm_beats.mean, None);
     }
 
     #[test]

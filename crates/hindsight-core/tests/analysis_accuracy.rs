@@ -58,6 +58,38 @@ fn scenario_3_1_clean_takes_are_matched_and_measured_within_tolerance() {
         // The overall tempo is the one played (loosely: the fit has its own tolerance).
         let qpm_found = r.tempo.overall_qpm.expect("overall tempo");
         assert!((qpm_found - qpm).abs() / qpm < 0.05, "tempo {qpm_found}");
+        // The onset deviation in beats is the true timing error over the true tempo (FR-029), and
+        // agrees with the milliseconds at the tempo found.
+        let spb = 60.0 / qpm;
+        let mut checked = 0;
+        for t in perf
+            .truth
+            .notes
+            .iter()
+            .filter(|t| t.measured && !t.wrong_pitch)
+        {
+            let id = t.note_id.as_deref().expect("truth note id");
+            let Some(m) = r.matches.iter().find(|m| m.note_id == id) else {
+                continue;
+            };
+            let (Some(ms), Some(beats)) = (m.onset_deviation_ms, m.onset_deviation_beats) else {
+                panic!(
+                    "{id}: milliseconds {:?}, beats {:?}",
+                    m.onset_deviation_ms, m.onset_deviation_beats
+                );
+            };
+            let true_beats = (t.onset_s - t.scheduled_onset_s) / spb;
+            assert!(
+                (beats - true_beats).abs() <= ONSET_TOLERANCE_S / spb,
+                "{id}: {beats:+.4} beats, true {true_beats:+.4} at {qpm} qpm"
+            );
+            assert!(
+                (ms / 1000.0 - beats * 60.0 / qpm_found).abs() <= 0.003,
+                "{id}: {ms:+.1} ms and {beats:+.4} beats disagree"
+            );
+            checked += 1;
+        }
+        assert!(checked >= 50, "only {checked} notes checked");
         // The take is kept and counts as analysed.
         let take = engine.take(&analysis.take_id).unwrap();
         assert_eq!(take.state, TakeState::Analysed);
