@@ -9,6 +9,7 @@ The engine's entities (score, take, analysis, report, rating) are unchanged; see
 | `loaded` | `RefCell<Option<Loaded>>` | The loaded score and **the engine that lives and dies with it** | `None` while no score is loaded; replaced only by `commit_staged`; the engine inside is shut down when the slot is replaced, cleared or the session ends |
 | `staged` | `RefCell<Option<Loaded>>` | A successfully imported score in its own new engine, waiting for the player's confirmation | At most one; its engine is shut down by `discard_staged` or by a later import |
 | `ear_training` | `Cell<bool>` | The player's ear-training setting | Owned by the session, written to the loaded engine on change, given to every new engine |
+| `show_milliseconds` | `Cell<bool>` | Whether the milliseconds show as a byline under each onset fraction (FR-036) | Default off; owned by the session like `ear_training`; a change refreshes every shown note and the screen-reader text at once |
 | `generation` | `Cell<u64>` | Counts swaps and clears of the loaded slot | Incremented by `commit_staged`; async tasks compare it and drop stale results |
 
 `Loaded` holds the `Engine` and the `ScoreSummary` its import produced. `Session::engine() -> Result<Engine>` and `Session::loaded() -> Option<ScoreSummary>` read the slot. The engine of a loaded score has exactly one score, so `engine.scores()` has one entry.
@@ -39,6 +40,13 @@ Pure values built from one `TakeReport` and the gate's verdict. They carry no wi
 | `StatusLine` | outcome words and reason sentence | Only for low-confidence and not-analysable reports (reuses `take_status`, `errors`) |
 
 The exact rules and wording are in the [glance contract](contracts/glance-presentation.md).
+
+| Value | Fields | Notes |
+|---|---|---|
+| `OnsetFigure` (`present/onset.rs`) | `tier: Tier`, `direction: Option<Early or Late>`, `words: String` | From one note's `onset_deviation_beats`; `direction` is `None` only for "on the beat" in the text, the mark keeps the sign |
+| `SpreadFigure` | `words: String` | From a group's `rhythm_beats` standard deviation; no direction |
+
+The rules and wording are in the [onset contract](contracts/onset-presentation.md).
 
 ## Removed
 

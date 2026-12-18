@@ -78,3 +78,23 @@ All unknowns from the plan's Technical Context are settled here. Nothing is left
 **Decision**: `review_status_words`, `provenance_words` and `inconsistent_words` are used by the score page, so they move to `ui/score_words.rs` unchanged. UI tests that select scores in the list are rewritten to open a score and read the loaded one; tests of the Notes table and of the Summary sections are deleted or replaced by tests of `present::glance` and of the panel.
 
 **Rationale**: removing a widget must not drop its words, and tests should follow behaviour (loaded score, panel contents), not the deleted widgets.
+
+## R8. Onset deviation as a note fraction
+
+**Decision**: the app does not compute timing in beats. The engine gives it: `ReportNote.onset_deviation_beats` per note and `GroupStat.rhythm_beats` per group (quarter notes at the note's local tempo, early negative, late positive; engine API 2.1.0, analysis 1.2.0, FR-029 of 001, ADR 0027 of the engine). The new `present::onset` divides by 4 for whole notes, rounds to the 1/32, 1/16, 1/8, 1/4 grid by arithmetic midpoints, reads "on the beat" under 1/64 and "over 1/4 note" above 1/4 ([contract](contracts/onset-presentation.md)). Mark tiers use the same function, so a mark and its text agree. A Preferences switch (`show_milliseconds`, owned by the session beside `ear_training`, off by default) adds the engine's milliseconds as a byline.
+
+**Rationale**:
+- The engine's figure uses the tempo of the fitted curve at that note, so a fast passage and a slow one with the same millisecond error give different fractions, which is what the player reads in the score. Converting in the app with one global tempo would be wrong in a run with drift.
+- One module owns the cut-offs, so they are adjustable from the usability test (SC-008) in one line, and the marks, details, announced text and Overview cannot drift apart.
+- The group mean and spread use the engine's own beats statistic, which is computed over the notes' beats values, so a group agrees with the notes in it.
+- Both the fraction and the byline are figures from the report and pass the ear-training gate unchanged.
+
+**Alternatives considered**:
+- *Convert milliseconds with the take's tempo in the app.* Rejected: wrong under tempo drift, and the engine already gives the right figure.
+- *Show milliseconds only, as before.* Rejected by the player (FR-036).
+- *Round the fraction on a geometric grid (midpoints at the square root of the neighbours).* More correct for musical intervals but harder to explain and test; the arithmetic midpoints are within the usability test's tuning.
+
+**Consequences**:
+- `format::ms*` stays for the byline and for `compare.rs` (which only compares rounded milliseconds to say whether deviations differ, and shows no figure).
+- Findings keep the engine's wording, so a timing finding may still quote milliseconds (Assumptions); this is accepted.
+- The test helpers that build reports (`tests/support/reports.rs`) already carry the beats fields from the engine change.

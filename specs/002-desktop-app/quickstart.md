@@ -12,7 +12,7 @@ cargo test -p hindsight-app --test ui   # private headless compositor (ADR 0024)
 tools/update-pot.sh && git diff --exit-code po/hindsight-app.pot
 ```
 
-Expected: all green; the public-API snapshot of `hindsight-core` is unchanged, which proves the engine was not touched.
+Expected: all green, including `tests/present/onset.rs`; this feature adds no engine change, so the public-API snapshot of `hindsight-core` matches the one on main.
 
 ## 2. One loaded score (FR-033, FR-009, SC-014)
 
@@ -35,6 +35,14 @@ Launch the app with the fixture score in `crates/hindsight-core/tests/fixtures` 
 6. Open a low-confidence take (the fixture with a different piece): only the status, reason and concert pitch show, no marks.
 7. Switch ear training on, add a take: neither the panel nor the header shows any figure until it is rated.
 8. Confirm there is no Notes view and that Alt+1 to Alt+3 switch views only on the score page.
+
+## 3a. Onset as a note fraction (FR-036, SC-008)
+
+1. Select a note with a clear timing error: the details read the figure as a fraction ("about 1/16 note late"), not milliseconds, and the chevron's size matches the tier in the [onset contract](contracts/onset-presentation.md).
+2. A note within 1/64 note reads "on the beat" and its chevron is the smallest.
+3. Open Preferences and switch on the milliseconds: every shown note gains the "18 ms" byline at once, and so does the announced text. Switch it off: they go.
+4. In the Overview each group's rhythm line shows the mean as a fraction with direction and the spread as "±…", with the milliseconds as a byline only while the switch is on.
+5. With ear training on and a take unrated, neither the fraction nor the byline shows.
 
 ## 4. Manual checks (cannot be automated)
 
