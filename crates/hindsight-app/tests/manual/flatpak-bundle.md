@@ -28,3 +28,5 @@ Fixtures: `crates/hindsight-core/tests/fixtures/scores/scale_g_major.musicxml` a
 | Date | Version | Machine type | Tester | Result |
 |---|---|---|---|---|
 | 2026-12-15 | 0.1.0 | x86_64 | maintainer | Section 1: menu entry, icon and window switcher confirmed on GNOME (search shows "Hindsight" with its icon; the running window shows it in the dock and overview). About shows 0.1.0. GNOME Software and sections 2 and 3 not done. |
+| 2026-12-18 | 0.1.0 | x86_64 | maintainer (scripted, no desktop interaction) | Section 1: install from the file needed no other command; About version equals Cargo.toml (0.1.0, from `flatpak info`); desktop entry and both icons exported. Section 2: `flatpak info --show-permissions` lists no filesystem entry. Section 3: uninstall removed the desktop entry and icons; fixtures unchanged (git status clean). Not done: file chooser, take analysis, GNOME Software, menu and window switcher by eye. |
+| 2026-12-18 | 0.1.0 | x86_64 | maintainer | Sections 1 to 3 done by hand on GNOME, including the file chooser with the fixture score and the audio, video and multi-track takes: all steps pass. |
