@@ -16,7 +16,7 @@ flatpak build-bundle --arch=<arch> --runtime-repo=https://dl.flathub.org/repo/fl
 FLATPAK_USER_DIR=$(mktemp -d) flatpak install --user -y hindsight-<version>-<arch>.flatpak
 ```
 
-Expected: the module builds and installs through Meson (the manifest has no `install` command list); the build's decode tests pass (the manifest sets `run-tests`); the install completes with no manual step beyond the command; the app is listed with the name Hindsight and its icon.
+Expected: the module builds and installs through Meson (the manifest has no `install` command list); the build's Meson tests pass (the manifest sets `run-tests`): the metadata validators and the decode test; the install completes with no manual step beyond the command; the app is listed with the name Hindsight and its icon.
 
 ## 2. Checks against the installed app (User Story 2)
 
@@ -28,9 +28,9 @@ Expected: the module builds and installs through Meson (the manifest has no `ins
 
 ## 3. Metadata and version (User Story 4)
 
+The metadata checks are the Meson tests `metadata-appstream` and `metadata-desktop` of step 1. To run them on their own, inside the SDK build directory: `flatpak-builder --run build-dir packaging/flatpak/io.github.ykgmfq.Hindsight.json appstreamcli validate --no-net --pedantic /app/share/metainfo/io.github.ykgmfq.Hindsight.metainfo.xml`.
+
 ```sh
-appstreamcli validate --no-net packaging/flatpak/io.github.ykgmfq.Hindsight.metainfo.xml
-desktop-file-validate packaging/flatpak/io.github.ykgmfq.Hindsight.desktop
 tools/release-version.sh v<version>
 ```
 
@@ -42,11 +42,12 @@ Seed each failure on a scratch branch and expect the proposed-change check to fa
 
 | Seeded change | Expected failing step |
 |---|---|
-| Remove the executable from the install commands | `start` |
+| Remove the executable from the `meson.build` install rules | `start` |
 | Add `--share=network` to the finish arguments | `permissions` |
 | Add `--filesystem=home` | `permissions` |
 | Bump the workspace version without a metainfo entry | `version` |
-| Drop the icon file | `metadata` |
+| Drop the icon file | `build` (Meson fails to configure) |
+| Make the metainfo invalid (for example an unknown tag) | `metadata` |
 
 ## 5. Manual, per release candidate
 

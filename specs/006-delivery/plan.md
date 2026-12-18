@@ -10,7 +10,7 @@ Every tagged release of Hindsight gets one Flatpak bundle per machine type (x86_
 One manifest, one desktop entry, one metainfo file, an icon and a permission list live under `packaging/flatpak/`.
 The same manifest builds the bundle on proposed changes, on releases, and for the manual sandbox check, so there is one permission list.
 It supersedes the test-only manifest of [ADR 0023](../../docs/adr/0023-sandbox-is-verified-with-a-test-only-flatpak.md).
-A reusable workflow builds the bundle, validates the metadata, installs the bundle into an empty Flatpak installation, checks the permissions and the sandbox, starts the app under a headless compositor, and (in the release run only) attaches the verified files.
+A reusable workflow builds the bundle (the metadata validation and the media decode check are Meson tests that the build runs), installs the bundle into an empty Flatpak installation, checks the permissions and the sandbox, starts the app under a headless compositor, and (in the release run only) attaches the verified files.
 The module builds and installs through Meson (FR-016), which drives Cargo and installs the executable, desktop entry, icons, metainfo and licence texts, so the manifest holds no list of shell commands.
 The app crate gets no new behaviour and no new dependency.
 
@@ -22,7 +22,7 @@ The app crate gets no new behaviour and no new dependency.
 
 **Storage**: N/A. The app keeps nothing after it quits (spec 002).
 
-**Testing**: shell checks run by CI against the installed bundle (see [quickstart.md](quickstart.md)); the engine's media decode tests run inside the SDK build via the manifest's test commands; the portal file-chooser walkthrough stays manual (see Complexity Tracking).
+**Testing**: the build runs Meson tests (`ninja test`, which `flatpak-builder` runs for a module with `run-tests`): `appstreamcli` and `desktop-file-validate` on the sources, and the engine's media decode tests; shell checks run by CI against the installed bundle (see [quickstart.md](quickstart.md)); the portal file-chooser walkthrough stays manual (see Complexity Tracking).
 
 **Target Platform**: Linux with Flatpak, GNOME desktop, x86_64 and aarch64.
 
@@ -88,7 +88,7 @@ tools/
 ├── bundle.yml              # reusable: build, validate, install, check; uploads the files as a run artifact
 ├── release.yml             # on a version tag: calls bundle.yml, then attaches files to the release
 └── ci.yml                  # gains a job that calls bundle.yml when `changes` reports code
-meson.build                 # repository root: Cargo build target and every install rule of the bundle
+meson.build                 # repository root: Cargo build target, every install rule of the bundle, and the metadata and decode tests
 LICENSE                     # GPL-3.0 text, absent before; the bundle ships it
 ```
 
@@ -105,4 +105,5 @@ LICENSE                     # GPL-3.0 text, absent before; the bundle ships it
 
 - FR-013, User Story 3 scenario 5 and SC-002: the automated fixture check is the media decode tests inside the runtime plus install and start; the portal chooser walkthrough is a manual check on each release candidate.
 - Key Entities, "Permission set": it lists display, GPU and the file chooser portal, not only the file chooser, because a window needs the first two.
+- FR-016 (clarified 2026-12-18): the metadata validation and the decode check are Meson tests, not a script step and a manifest test command. A missing installed file now fails at Meson configuration, which is the `build` step.
 - Assumptions: the desktop app is merged on `main`, so the dependency note is satisfied.

@@ -182,8 +182,8 @@ Each step of a run reports pass or fail by name, so a failed run says where it s
 | Step | Proves |
 |---|---|
 | `version` | The tag is `v<workspace version>`, and the newest metainfo release entry has the same version. |
-| `build` | The app builds and installs with Meson in the SDK from the checked-out tree. |
-| `metadata` | A Meson test: the desktop entry and the metainfo validate, and both icons exist. |
+| `build` | The app builds and installs with Meson in the SDK from the checked-out tree, and every file the bundle installs exists (Meson stops at configuration when an installed file is missing). |
+| `metadata` | A Meson test: the desktop entry and the metainfo validate. |
 | `decode` | A Meson test: the committed audio and video fixtures decode with the runtime's FFmpeg. |
 | `install` | The bundle installs into an empty Flatpak installation from the file alone. |
 | `permissions` | The installed app's permissions equal the permission set above. |

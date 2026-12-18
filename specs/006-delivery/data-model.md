@@ -40,4 +40,4 @@ The description states the silence rule, local-only operation and the file forma
 
 ## Check result
 
-Each check in the run reports pass or fail with the step name, so a failed release run says which step failed (spec, User Story 3 scenario 4): `version`, `metadata`, `build`, `decode`, `install`, `permissions`, `sandbox`, `start`.
+Each check in the run reports pass or fail with the step name, so a failed release run says which step failed (spec, User Story 3 scenario 4): `version`, `build`, `metadata`, `decode`, `install`, `permissions`, `sandbox`, `start`.
