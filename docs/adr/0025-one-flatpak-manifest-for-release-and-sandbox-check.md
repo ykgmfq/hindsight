@@ -22,7 +22,9 @@ Two manifests would let two permission lists drift apart.
 - **Single-file bundle**: built with `--runtime-repo` pointing at the Flathub repository file, so installing it on a machine without Flathub configured offers to add the remote and fetches the runtime (and the `codecs-extra` extension with it) without a manual step.
 - **Build system**: the module uses `"buildsystem": "meson"`. `meson.build` runs `cargo build --release --locked` and installs the executable, desktop entry, icons, metainfo, licence texts and third-party list, so the manifest holds no list of shell commands and the install locations are declared once.
   Cargo stays the compiler driver, so `cargo build` and `cargo test` work unchanged for development. `Cargo.toml` stays the only version (no `version` in `meson.build`).
-- **Decoding**: the manifest's test command runs the `hindsight-io` tests, which decode the committed audio and video fixtures with the runtime's FFmpeg.
+- **Checks**: Meson tests in `meson.build`, run by `ninja test` after the build (`run-tests`): `metadata-appstream` and `metadata-desktop` validate the metainfo and the desktop entry, and `decode` runs the `hindsight-io` tests, which decode the committed audio and video fixtures with the runtime's FFmpeg.
+  A missing icon, desktop entry or metainfo fails earlier, when Meson configures, because `install_data` needs the file.
+  The build files are the one place that says what the build checks, so the manifest has no test commands and the bundle script only builds and packs.
 - **File chooser**: the portal walkthrough stays manual, once per release candidate (`crates/hindsight-app/tests/manual/flatpak-bundle.md`), because a `GtkFileDialog` cannot be driven in CI.
 
 ## Alternatives considered

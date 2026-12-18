@@ -1,4 +1,4 @@
-/* One manifest for the release bundle, the proposed-change check and the local sandbox check. Meson (meson.build) runs Cargo and installs every file.  FFmpeg: the SDK provides the headers and the runtime mounts the codecs-extra libraries, so no FFmpeg module is needed. */
+/* One manifest for the release bundle, the proposed-change check and the local sandbox check. Meson (meson.build) runs Cargo, installs every file and runs the checks as tests.  FFmpeg: the SDK provides the headers and the runtime mounts the codecs-extra libraries, so no FFmpeg module is needed. */
 {
     "id": "io.github.ykgmfq.Hindsight",
     "runtime": "org.gnome.Platform",
@@ -35,11 +35,8 @@
                     "--share=network"
                 ]
             },
-            /* Decodes the committed audio and video fixtures with the runtime's FFmpeg (codecs-extra). */
+            /* Runs the Meson tests in meson.build: metadata, desktop entry and the media decode of the fixtures with the runtime's FFmpeg. */
             "run-tests": true,
-            "test-commands": [
-                "cargo test --release --locked -p hindsight-io"
-            ],
             "sources": [
                 {
                     "type": "dir",

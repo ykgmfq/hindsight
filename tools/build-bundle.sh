@@ -1,7 +1,7 @@
 #!/bin/sh
 # Usage: build-bundle.sh <arch> <version>
-# Validates the metadata, builds the app in the SDK (the manifest sets run-tests, so the media decode tests run in the build) and writes
-# hindsight-<version>-<arch>.flatpak and its .sha256 into the current directory.
+# Builds the app in the SDK and writes hindsight-<version>-<arch>.flatpak and its .sha256 into the current directory.
+# The checks (metadata, desktop entry, media decode) are Meson tests in meson.build, which the manifest runs after the build (run-tests).
 # Each step prints its name, so a failed run says which one failed.
 set -eu
 
@@ -13,13 +13,6 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 id=io.github.ykgmfq.Hindsight
 dir=$root/packaging/flatpak
 bundle=hindsight-$version-$arch.flatpak
-
-echo "== metadata"
-appstreamcli validate --no-net --pedantic "$dir/$id.metainfo.xml"
-desktop-file-validate "$dir/$id.desktop"
-for icon in "$id.svg" "$id-symbolic.svg"; do
-    [ -f "$dir/icons/$icon" ] || { echo "metadata: missing icon packaging/flatpak/icons/$icon" >&2; exit 1; }
-done
 
 echo "== build"
 flatpak-builder --force-clean --arch="$arch" --repo=repo build-dir "$dir/$id.json"

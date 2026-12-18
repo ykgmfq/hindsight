@@ -40,3 +40,29 @@ install_data(pkg / 'icons' / f'@app_id@.svg', install_dir: get_option('datadir')
 install_data(pkg / 'icons' / f'@app_id@-symbolic.svg', install_dir: get_option('datadir') / 'icons/hicolor/symbolic/apps')
 install_data(pkg / f'@app_id@.metainfo.xml', install_dir: get_option('datadir') / 'metainfo')
 install_data('LICENSE', 'crates/hindsight-notation/BRAVURA-OFL.txt', install_dir: licensedir)
+
+# Checks, run by `ninja test` (the bundle build sets run-tests).
+appstreamcli = find_program('appstreamcli')
+desktop_file_validate = find_program('desktop-file-validate')
+
+test(
+  'metadata-appstream',
+  appstreamcli,
+  args: ['validate', '--no-net', '--pedantic', meson.project_source_root() / pkg / f'@app_id@.metainfo.xml'],
+)
+test(
+  'metadata-desktop',
+  desktop_file_validate,
+  args: [meson.project_source_root() / pkg / f'@app_id@.desktop'],
+)
+test(
+  'decode',
+  cargo,
+  args: [
+    'test', '--release', '--locked', '-p', 'hindsight-io',
+    '--manifest-path', meson.project_source_root() / 'Cargo.toml',
+    '--target-dir', meson.project_build_root() / 'cargo-target',
+  ],
+  # Decoding the fixtures compiles the test binary the first time; the default 30 s is too short.
+  timeout: 1800,
+)

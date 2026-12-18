@@ -69,7 +69,7 @@ The manual checks (GNOME HIG review, Orca on the Notes table, note-deviation usa
 `packaging/flatpak/io.github.ykgmfq.Hindsight.json` builds the shipped bundle and is also the sandbox check: the installed app gets display, GPU and IPC access, no network and no filesystem access, and reads files only through the file chooser portal ([ADR 0025](docs/adr/0025-one-flatpak-manifest-for-release-and-sandbox-check.md), [spec](specs/006-delivery/spec.md)).
 
 ```sh
-tools/build-bundle.sh x86_64 0.1.0                 # validate metadata, build, run the decode tests, write the bundle and its checksum
+tools/build-bundle.sh x86_64 0.1.0                 # build, run the Meson tests (metadata, decode), write the bundle and its checksum
 FLATPAK_USER_DIR=$(mktemp -d) flatpak install --user -y hindsight-0.1.0-x86_64.flatpak
 FLATPAK_USER_DIR=<the same directory> tools/check-bundle.sh io.github.ykgmfq.Hindsight   # permissions, sandbox, start and quit
 tools/release-version.sh v0.1.0                    # tag, Cargo.toml and metainfo agree
