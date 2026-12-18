@@ -57,6 +57,14 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="1.0.0" date="2026-12-18">
+      <description>
+        <p>Stable release.</p>
+        <ul>
+          <li>Flatpak bundles for x86_64 and aarch64.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-15">
       <description>
         <p>First release.</p>
