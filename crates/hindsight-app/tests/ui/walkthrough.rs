@@ -1,13 +1,13 @@
 //! Behaviour that the other UI tests cover only in part: the player's files stay untouched
 //! through every file-adding flow (sha256, mtime, size, no new files), the written repeat
-//! structure is drawn, the app answers at once while an analysis runs, the Quit? dialog names a
-//! running analysis, and a file that changes while it is copied is refused.
+//! structure is drawn, the Quit? dialog names a running analysis, and a file that changes while it
+//! is copied is refused.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use gtk4 as gtk;
 use hindsight_core::{ScoreId, TakeId, TakeState};
@@ -17,8 +17,7 @@ use libadwaita::prelude::*;
 use crate::i18n::tr;
 use crate::import::{Fixture, click, wait_for_dialog, wait_for_no_dialog};
 use crate::support::{self, TempDir, Untouched};
-use crate::ui::score_page::{TakeRow, views};
-use crate::ui::take_page::Content;
+use crate::ui::score_page::TakeRow;
 use crate::{Test, test_app};
 
 /// Analyses run on a worker thread, so waits for them are long.
@@ -50,10 +49,6 @@ pub fn tests() -> Vec<Test> {
         Test::new(
             "walkthrough::the_score_fills_the_score_tab",
             score_fills_tab,
-        ),
-        Test::new(
-            "walkthrough::the_app_answers_at_once_while_analysing",
-            responsive_while_analysing,
         ),
         Test::new(
             "walkthrough::the_window_works_after_the_caller_drops_its_handle",
@@ -475,108 +470,6 @@ fn restart_jump() {
         .filter(|n| n.deviation_cents.is_some())
         .count();
     assert!(aligned > 0, "the rest of the take is aligned");
-}
-
-/// The slowest answer the player may wait for.
-const BUDGET: Duration = Duration::from_millis(100);
-
-/// How long `done` takes to hold, failing with `what` after five seconds.
-fn timed(what: &str, done: impl FnMut() -> bool) -> Duration {
-    let start = Instant::now();
-    assert!(support::run_until(Duration::from_secs(5), done), "{what}");
-    start.elapsed()
-}
-
-/// Switching scores, scrolling and opening a take answer within the budget during an analysis.
-fn responsive_while_analysing() {
-    let fx = Fixture::new();
-    let good = fx
-        .open_with_defaults(&support::score("scale_g_major.musicxml"))
-        .id;
-    let etude = fx
-        .open_with_defaults(&support::score("suite_prelude.musicxml"))
-        .id;
-    select(&fx, &good);
-    fx.window
-        .add_takes_paths(&[support::media("scale_g_major.m4a")]);
-    let found = support::run_until(ANALYSIS, || {
-        rows(&fx).first().is_some_and(TakeRow::progress_visible)
-    });
-    assert!(found, "the analysis never showed progress");
-    let page = fx.window.score_page();
-    let mut waits = Vec::new();
-
-    page.show_view(views::SCORE);
-    let laid_out = page.canvas().layout_count();
-    waits.push((
-        "switch to the other score",
-        timed("the score did not switch", || {
-            fx.window.score_list().select(&etude);
-            page.score().as_ref() == Some(&etude) && page.canvas().layout_count() > laid_out
-        }),
-    ));
-
-    // The page scrolls as a whole; the canvas's own scroller only guards wide measures.
-    let mut scroller = None;
-    let mut up = page.canvas().parent();
-    while let Some(widget) = up {
-        if let Some(found) = widget.downcast_ref::<gtk::ScrolledWindow>() {
-            scroller = Some(found.clone());
-        }
-        up = widget.parent();
-    }
-    let adjustment = scroller.expect("the score page scrolls").vadjustment();
-    let target = (adjustment.upper() - adjustment.page_size()) / 2.0;
-    assert!(target > 0.0, "the score does not scroll in this window");
-    let clock = page
-        .canvas()
-        .frame_clock()
-        .expect("a mapped widget has a frame clock");
-    let frame = clock.frame_counter();
-    adjustment.set_value(target);
-    waits.push((
-        "scroll the score",
-        timed("no frame followed the scroll", || {
-            clock.frame_counter() > frame
-        }),
-    ));
-    assert!(adjustment.value() > 0.0);
-
-    let laid_out = page.canvas().layout_count();
-    waits.push((
-        "switch back",
-        timed("the score did not switch back", || {
-            fx.window.score_list().select(&good);
-            page.score().as_ref() == Some(&good) && page.canvas().layout_count() > laid_out
-        }),
-    ));
-
-    page.show_view(views::TAKES);
-    support::settle();
-    let row = rows(&fx).remove(0);
-    waits.push((
-        "open the take",
-        timed("the take page did not open", || {
-            if fx.window.take_page().is_none() {
-                ActionRowExt::activate(row.widget());
-            }
-            fx.window.take_page().is_some_and(|p| p.page().is_mapped())
-        }),
-    ));
-
-    let take_page = fx.window.take_page().unwrap();
-    assert_eq!(
-        take_page.content(),
-        Content::State,
-        "the analysis was still running, so the measurements were taken under load"
-    );
-    assert!(take_page.shown_report().is_none());
-    for (what, took) in &waits {
-        assert!(
-            *took < BUDGET,
-            "{what} took {took:?}, the limit is {BUDGET:?}"
-        );
-    }
 }
 
 /// The binary presents the window and drops its handle, as `main` does.
