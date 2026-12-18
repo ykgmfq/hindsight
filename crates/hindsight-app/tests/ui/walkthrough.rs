@@ -124,7 +124,7 @@ fn scores_untouched() {
 
     fx.window.open_score_path(omr);
     fx.finish();
-    assert_eq!(fx.scores().len(), 2);
+    assert_eq!(fx.scores().len(), 1, "the sidecar score replaced the first");
     watch.assert_unchanged("scenario 2");
 
     fx.open_with_defaults(&bad);
@@ -136,7 +136,7 @@ fn scores_untouched() {
     fx.window.open_score_path(plain.clone());
     click(&wait_for_dialog(&fx.window), &tr("Import"));
     fx.finish();
-    assert_eq!(fx.scores().len(), 4, "the duplicate is not added");
+    assert_eq!(fx.scores().len(), 1, "there is only the loaded score");
     fx.open_with_defaults(&edited);
     watch.assert_unchanged("scenario 5");
 
@@ -144,7 +144,7 @@ fn scores_untouched() {
     click(&wait_for_dialog(&fx.window), &tr("Import"));
     let sentence = error_sentence(&fx);
     assert!(sentence.contains("broken.musicxml"), "{sentence}");
-    assert_eq!(fx.scores().len(), 5, "nothing was added");
+    assert_eq!(fx.scores().len(), 1, "nothing was added");
     watch.assert_unchanged("scenario 7");
 
     fx.window.open_score_path(parts);
@@ -153,7 +153,7 @@ fn scores_untouched() {
     assert_eq!(dialog.heading().unwrap(), tr("Which part should be used?"));
     click(&dialog, &tr("Import"));
     fx.finish();
-    assert_eq!(fx.scores().len(), 6);
+    assert_eq!(fx.scores().len(), 1);
     watch.assert_unchanged("scenario 8");
 }
 
@@ -206,9 +206,8 @@ fn rows(fx: &Fixture) -> Vec<TakeRow> {
     fx.window.score_page().take_rows()
 }
 
-/// Selects the score in the list and waits until the score page shows it.
+/// Waits until the score page shows the score.
 fn select(fx: &Fixture, score: &ScoreId) {
-    fx.window.score_list().select(score);
     assert!(support::wait_for(|| {
         fx.window.score_page().score().as_ref() == Some(score)
     }));
@@ -252,14 +251,13 @@ fn recordings_untouched() {
         &support::score("scale_g_major.musicxml"),
         "scale_g_major.musicxml",
     );
-    let other = copy_into(
+    let other_path = copy_into(
         &scores,
         &support::score("other_piece.musicxml"),
         "other_piece.musicxml",
     );
     let score_watch = Untouched::watch(scores.path());
     let main = fx.open_with_defaults(&main).id;
-    let other = fx.open_with_defaults(&other).id;
     select(&fx, &main);
 
     let m4a = copy_into(
@@ -296,16 +294,30 @@ fn recordings_untouched() {
     fx.window.add_takes_paths(&[corrupt, video_only]);
     wait_settled(&fx, 5);
     let session = &fx.session.session;
-    for take in session.engine.takes(&main).unwrap().iter().skip(3) {
+    for take in session
+        .engine()
+        .unwrap()
+        .takes(&main)
+        .unwrap()
+        .iter()
+        .skip(3)
+    {
         assert_eq!(take.state, TakeState::Receiving);
         assert!(
-            session.engine.analyses(&take.id).unwrap().is_empty(),
+            session
+                .engine()
+                .unwrap()
+                .analyses(&take.id)
+                .unwrap()
+                .is_empty(),
             "a rejected file produces no analysis"
         );
         assert!(session.take_report(&take.id).unwrap().is_none());
         assert!(session.report_records(&take.id).is_empty());
     }
-    let first_rejected = session.engine.takes(&main).unwrap()[3].id.clone();
+    let first_rejected = session.engine().unwrap().takes(&main).unwrap()[3]
+        .id
+        .clone();
     watch.assert_unchanged("scenario 11");
     fx.window.retry_media_path(&first_rejected, m4a);
     wait_settled(&fx, 5);
@@ -320,6 +332,7 @@ fn recordings_untouched() {
     wait_settled(&fx, 7);
     watch.assert_unchanged("scenario 16");
 
+    let other = fx.open_replacing(&other_path).id;
     select(&fx, &other);
     fx.window
         .add_takes_paths(&[dir.path().join("scale_g_major.m4a")]);
@@ -453,17 +466,6 @@ fn restart_jump() {
     );
     assert_eq!(s.page.mark_count(), drawn.len());
 
-    let jumps = s
-        .page
-        .summary_sections()
-        .into_iter()
-        .find(|g| g.title == tr("Jumps"))
-        .expect("the Jumps section");
-    let listed = tr("Restart from m. {from} to m. {to}")
-        .replace("{from}", &restart.from_measure_number)
-        .replace("{to}", &restart.to_measure_number);
-    assert!(jumps.rows.iter().any(|(t, _)| *t == listed), "{jumps:?}");
-
     let aligned = report
         .notes
         .iter()
@@ -521,13 +523,14 @@ fn quit_with_running_analysis() {
     wait_for_no_dialog(&fx.window);
     assert!(win.is_visible());
     let session = &fx.session.session;
-    assert_eq!(session.engine.takes(&score).unwrap().len(), 1);
+    assert_eq!(session.engine().unwrap().takes(&score).unwrap().len(), 1);
 
     wait_settled(&fx, 1);
     assert!(rows(&fx)[0].text().contains(&tr("Analysed")));
     assert_eq!(
         session
-            .engine
+            .engine()
+            .unwrap()
             .analyses(&rows(&fx)[0].id().clone())
             .unwrap()
             .len(),
@@ -583,7 +586,7 @@ fn source_changes_while_copied() {
     assert!(text.contains(&sentence), "{text}");
     assert!(rows(&fx)[0].choose_button().is_visible());
     let take: TakeId = rows(&fx)[0].id().clone();
-    let state = fx.session.session.engine.take(&take).unwrap();
+    let state = fx.session.session.engine().unwrap().take(&take).unwrap();
     assert_eq!(state.state, TakeState::Receiving);
     assert!(state.media.is_none());
 

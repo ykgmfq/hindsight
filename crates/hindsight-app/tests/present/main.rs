@@ -3,6 +3,7 @@
 mod compare;
 mod errors;
 mod format;
+mod glance;
 mod import;
 mod loss;
 mod palette;

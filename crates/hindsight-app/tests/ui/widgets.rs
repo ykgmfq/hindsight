@@ -1,22 +1,20 @@
-//! The notes table, the overview and the preferences dialog, fed with reports the engine made
-//! from the fixture score and recording.
+//! The overview and the preferences dialog, fed with reports the engine made from the fixture
+//! score and recording.
 
 use std::cell::RefCell;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use gtk4 as gtk;
 use hindsight_app::present::format;
 use hindsight_core::{
-    AggregateReport, AnalysisState, DeclaredProvenance, Finding, FindingGroup, FindingKind,
-    ImportScore, ReviewStatus, TakeReport, Unit,
+    AggregateReport, AnalysisState, DeclaredProvenance, Engine, EngineConfig, Finding,
+    FindingGroup, FindingKind, ImportScore, ReviewStatus, TakeReport, Unit,
 };
 use hindsight_io::FileSource;
 use libadwaita::prelude::*;
 
 use crate::i18n::tr;
 use crate::support::{self, TestSession};
-use crate::ui::notes_table::NotesTable;
 use crate::ui::overview::{self, Overview};
 use crate::ui::preferences;
 use crate::{Test, test_app};
@@ -24,8 +22,6 @@ use crate::{Test, test_app};
 /// The tests of this module.
 pub fn tests() -> Vec<Test> {
     vec![
-        Test::new("widgets::notes_table_shows_the_report", notes_table_rows),
-        Test::new("widgets::notes_table_selection", notes_table_selection),
         Test::new("widgets::overview_shows_the_aggregate", overview_content),
         Test::new(
             "widgets::preferences_switch_sets_ear_training",
@@ -40,8 +36,7 @@ fn reports() -> (TakeReport, AggregateReport) {
     if let Some(cached) = CACHE.with(|c| c.borrow().clone()) {
         return cached;
     }
-    let session = TestSession::new();
-    let engine = &session.session.engine;
+    let engine = &Engine::new(EngineConfig::default()).expect("engine");
     let mut request = ImportScore::new(support::score("scale_g_major.musicxml"));
     request.detect_sidecar = false;
     request.provenance = Some(DeclaredProvenance::HandAuthored);
@@ -125,78 +120,6 @@ fn find_named(widget: &gtk::Widget, name: &str) -> Option<gtk::Widget> {
     None
 }
 
-/// The Notes table has one row per note, with the cells of the report.
-fn notes_table_rows() {
-    let (report, _) = reports();
-    assert!(!report.notes.is_empty());
-    let table = NotesTable::new();
-    table.set_report(&report);
-    let _window = in_window(table.widget());
-
-    assert_eq!(table.n_rows() as usize, report.notes.len());
-    assert_eq!(
-        table.column_view().accessible_role(),
-        gtk::AccessibleRole::TreeGrid
-    );
-    assert_eq!(
-        table.column_view().columns().n_items() as usize,
-        NotesTable::column_titles().len()
-    );
-
-    let note = &report.notes[0];
-    let cells = table.row_cells(0).unwrap();
-    assert_eq!(cells[0], note.pitch);
-    assert_eq!(cells[1], note.measure_number);
-    assert_eq!(cells[5], format::cents(note.deviation_cents.unwrap()));
-    assert_eq!(cells[6], format::ms(note.onset_deviation_ms.unwrap()));
-    assert_eq!(cells[7], tr("Correct"));
-}
-
-/// Selecting by note id picks the latest occurrence, and only the player's choice is reported.
-fn notes_table_selection() {
-    let (mut report, _) = reports();
-    // A second occurrence of the first note, as after a repeat.
-    let mut again = report.notes[0].clone();
-    again.pass = 2;
-    report.notes.push(again);
-
-    let table = NotesTable::new();
-    table.set_report(&report);
-    let _window = in_window(table.widget());
-
-    let heard = Rc::new(RefCell::new(Vec::new()));
-    let sink = heard.clone();
-    table.connect_note_selected(move |id| sink.borrow_mut().push(id.to_string()));
-
-    let first_id = report.notes[0].note_id.clone();
-    assert!(table.select_note(&first_id));
-    assert_eq!(table.selected_note().as_deref(), Some(first_id.as_str()));
-    assert_eq!(
-        table.column_view().model().unwrap().selection().size(),
-        1,
-        "one row selected"
-    );
-    let last = table.n_rows() - 1;
-    assert!(
-        table.column_view().model().unwrap().is_selected(last),
-        "the latest occurrence is the one selected"
-    );
-    assert!(
-        heard.borrow().is_empty(),
-        "the API does not report its own changes"
-    );
-    assert!(!table.select_note("no-such-note"));
-
-    let second_id = report.notes[1].note_id.clone();
-    table.column_view().model().unwrap().select_item(1, true);
-    assert_eq!(*heard.borrow(), vec![second_id.clone()]);
-    assert_eq!(table.selected_note(), Some(second_id));
-
-    table.clear_selection();
-    assert_eq!(table.selected_note(), None);
-    assert_eq!(heard.borrow().len(), 1);
-}
-
 /// The overview shows the aggregate report, its banners and the left-out counts.
 fn overview_content() {
     let (_, mut aggregate) = reports();
@@ -267,13 +190,12 @@ fn overview_content() {
     assert!(!overview.shows_report());
 }
 
-/// The preferences switch sets the engine's ear-training setting and starts from it.
+/// The preferences switch sets the session's ear-training setting and starts from it.
 fn preferences_switch() {
-    let session = TestSession::new();
-    let engine = &session.session.engine;
-    assert!(!engine.settings().unwrap().ear_training_enabled);
+    let session = &TestSession::new().session;
+    assert!(!session.ear_training());
 
-    let dialog = preferences::build(engine);
+    let dialog = preferences::build(session);
     let switch = find_named(&dialog.child().unwrap(), preferences::names::EAR_TRAINING)
         .and_downcast::<libadwaita::SwitchRow>()
         .expect("the switch");
@@ -281,13 +203,13 @@ fn preferences_switch() {
     assert!(!switch.is_active());
 
     switch.set_active(true);
-    assert!(engine.settings().unwrap().ear_training_enabled);
+    assert!(session.ear_training());
     switch.set_active(false);
-    assert!(!engine.settings().unwrap().ear_training_enabled);
+    assert!(!session.ear_training());
     switch.set_active(true);
 
-    // Reopened, the dialog shows the setting the engine holds.
-    let reopened = preferences::build(engine);
+    // Reopened, the dialog shows the setting the session holds.
+    let reopened = preferences::build(session);
     let switch = find_named(&reopened.child().unwrap(), preferences::names::EAR_TRAINING)
         .and_downcast::<libadwaita::SwitchRow>()
         .expect("the switch");
@@ -295,7 +217,7 @@ fn preferences_switch() {
 
     let window = gtk::Window::builder().application(&test_app()).build();
     window.present();
-    let shown = preferences::present(&window, engine);
+    let shown = preferences::present(&window, session);
     support::settle();
     shown.close();
 }

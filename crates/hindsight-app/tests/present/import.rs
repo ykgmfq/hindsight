@@ -79,7 +79,7 @@ fn choosing_a_part_outside_needs_part_is_ignored() {
 fn finishing_ends_in_the_matching_state() {
     for (outcome, state) in [
         (ImportOutcome::Imported, ImportState::Imported),
-        (ImportOutcome::Duplicate, ImportState::Duplicate),
+        (ImportOutcome::AlreadyLoaded, ImportState::AlreadyLoaded),
         (ImportOutcome::Failed, ImportState::Failed),
     ] {
         let mut p = PendingImport::new("/scores/a.mxl", true);
@@ -130,10 +130,6 @@ fn engine_errors_map_to_outcomes() {
     assert_eq!(
         ImportOutcome::from_error_kind(ErrorKind::AmbiguousPart),
         ImportOutcome::NeedsPart
-    );
-    assert_eq!(
-        ImportOutcome::from_error_kind(ErrorKind::DuplicateScore),
-        ImportOutcome::Duplicate
     );
     assert_eq!(
         ImportOutcome::from_error_kind(ErrorKind::InvalidScore),

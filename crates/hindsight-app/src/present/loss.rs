@@ -1,4 +1,5 @@
-//! What quitting would lose, for the Quit? dialog. Nothing is persisted, so every take is at stake.
+//! What quitting or replacing the loaded score would lose, for the Quit? and Replace Score?
+//! dialogs. Nothing is persisted, so every take is at stake.
 
 use hindsight_core::{Analysis, AnalysisState, Engine, Result, Take};
 
@@ -81,8 +82,22 @@ fn count(n: usize, template: &str) -> String {
     template.replace("{n}", &n.to_string())
 }
 
-/// What quitting now would lose, read from the engine; `reports` is the number the session holds.
-pub fn loss_summary(engine: &Engine, reports: usize) -> Result<LossSummary> {
+/// The Replace Score? dialog's heading.
+pub fn replace_heading() -> String {
+    tr("Replace Score?")
+}
+
+/// The Replace Score? dialog's destructive button.
+pub fn replace_button() -> String {
+    tr("Replace")
+}
+
+/// What quitting or replacing now would lose, read from the loaded score's engine, if any;
+/// `reports` is the number the session holds.
+pub fn loss_summary(engine: Option<&Engine>, reports: usize) -> Result<LossSummary> {
+    let Some(engine) = engine else {
+        return Ok(LossSummary::from_parts(&[], &[], 0));
+    };
     let mut takes = Vec::new();
     let mut analyses = Vec::new();
     for score in engine.scores()? {

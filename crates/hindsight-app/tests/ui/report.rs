@@ -1,5 +1,6 @@
 //! The take page against reports the engine made from the fixture score and recordings:
-//! states while analysing, Summary, note details, occurrences, low confidence, Analyse Again.
+//! states while analysing, the side panel, note details, occurrences, low confidence, Analyse
+//! Again.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -12,10 +13,12 @@ use gtk4 as gtk;
 use hindsight_app::present::compare::{ComparisonOutcome, ReportComparison};
 use hindsight_app::present::errors::{ErrorContext, reason_sentence};
 use hindsight_app::present::format;
+use hindsight_app::present::glance::Glance;
+use hindsight_app::present::import::PendingImport;
 use hindsight_app::present::marks::{OccurrenceChoice, marks};
-use hindsight_app::session::Session;
+use hindsight_app::session::{ImportReply, Session};
 use hindsight_core::{
-    AnalysisState, DeclaredProvenance, EngineConfig, ImportScore, Outcome, ScoreId, TakeId,
+    AnalysisState, DeclaredProvenance, EngineConfig, Outcome, ReviewStatus, ScoreId, TakeId,
     TakeReport, Versions,
 };
 use libadwaita as adw;
@@ -23,9 +26,9 @@ use libadwaita::prelude::*;
 
 use crate::i18n::tr;
 use crate::support::{self, TempDir, TestSession};
-use crate::ui::notes_table::{self, NotesTable};
+use crate::ui::glance_panel::{comparison_line, version_line};
 use crate::ui::score_canvas::ScoreCanvas;
-use crate::ui::take_page::{self, Content, TakePage};
+use crate::ui::take_page::{self, Content, TakePage, cents_text, ms_text, status_text};
 use crate::{Test, test_app};
 
 /// The tests of this module.
@@ -35,14 +38,14 @@ pub fn tests() -> Vec<Test> {
             "report::analysing_take_shows_only_its_state",
             analysing_state_only,
         ),
-        Test::new("report::summary_shows_the_report_figures", summary_figures),
+        Test::new("report::panel_shows_the_report_figures", panel_figures),
         Test::new(
             "report::selecting_a_note_fills_details_and_announces",
             details_and_announce,
         ),
         Test::new(
-            "report::notes_table_selection_follows_the_canvas",
-            table_follows_canvas,
+            "report::hidden_panel_leaves_the_pitch_and_a_details_line",
+            hidden_panel,
         ),
         Test::new(
             "report::occurrence_switcher_only_with_several_occurrences",
@@ -71,10 +74,13 @@ pub fn tests() -> Vec<Test> {
 
 /// Imports a hand-authored score fixture without sidecar detection.
 pub fn import(session: &Session, name: &str) -> ScoreId {
-    let mut request = ImportScore::new(support::score(name));
-    request.detect_sidecar = false;
-    request.provenance = Some(DeclaredProvenance::HandAuthored);
-    session.engine.import_score(request).expect("import").id
+    let mut pending = PendingImport::new(support::score(name), false);
+    pending.start();
+    pending.confirm_origin(DeclaredProvenance::HandAuthored, ReviewStatus::Unreviewed);
+    match glib::MainContext::default().block_on(session.import(&mut pending)) {
+        ImportReply::Imported(summary) => summary.id,
+        other => panic!("{name}: {other:?}"),
+    }
 }
 
 /// Adds one take made from the file at `path`.
@@ -89,7 +95,8 @@ pub fn add_take(session: &Rc<Session>, score: &ScoreId, path: PathBuf) -> TakeId
 /// Whether the take's newest analysis has ended.
 fn settled(session: &Session, take: &TakeId) -> bool {
     session
-        .engine
+        .engine()
+        .unwrap()
         .analyses(take)
         .unwrap()
         .last()
@@ -160,6 +167,10 @@ fn collect(widget: &gtk::Widget, out: &mut Vec<String>) {
         out.push(row.title().into());
         out.push(row.subtitle().unwrap_or_default().into());
     }
+    if let Some(title) = widget.downcast_ref::<adw::WindowTitle>() {
+        out.push(title.title().into());
+        out.push(title.subtitle().into());
+    }
     if let Some(bar) = widget.downcast_ref::<gtk::ProgressBar>() {
         out.extend(bar.text().map(String::from));
     }
@@ -212,7 +223,12 @@ impl Setup {
 
     /// The report the engine holds for the take.
     pub fn report(&self) -> TakeReport {
-        self.ts.session.engine.take_report(&self.take).unwrap()
+        self.ts
+            .session
+            .engine()
+            .unwrap()
+            .take_report(&self.take)
+            .unwrap()
     }
 }
 
@@ -256,13 +272,9 @@ fn press(canvas: &ScoreCanvas, key: gdk::Key) -> bool {
     keys.emit_by_name::<bool>("key-pressed", &[&key, &0u32, &gdk::ModifierType::empty()])
 }
 
-/// The value of the summary row with this title.
-fn summary_value(page: &TakePage, title: &str) -> Option<String> {
-    page.summary_sections()
-        .into_iter()
-        .flat_map(|s| s.rows)
-        .find(|(t, _)| t == title)
-        .map(|(_, v)| v)
+/// The panel's small print and tiles as one list of strings.
+fn panel_text(page: &TakePage) -> Vec<String> {
+    all_text(page.panel().widget())
 }
 
 /// While the take is analysed the page shows its state in words and no figure.
@@ -284,8 +296,9 @@ fn analysing_state_only() {
                 let shown = all_text(page.page());
                 assert!(page.shown_report().is_none());
                 assert_eq!(page.mark_count(), 0);
-                assert_eq!(page.notes_table().n_rows(), 0);
-                assert!(page.summary_sections().is_empty());
+                assert_eq!(page.glance(), Glance::default());
+                assert!(page.about_data().previous.is_empty());
+                assert!(!page.panel_toggle().is_visible());
                 assert!(page.detail_rows().is_empty());
                 assert!(!has(&shown, &tr("Tuning offset")), "{shown:?}");
                 assert!(!has(&shown, "Reference:"), "{shown:?}");
@@ -304,8 +317,8 @@ fn analysing_state_only() {
     assert!(turns > 3, "the main loop kept running while analysing");
 }
 
-/// The Summary view shows the figures of the engine's report.
-fn summary_figures() {
+/// The side panel shows the figures of the engine's report as tiles and small print.
+fn panel_figures() {
     let s = analysed("scale_g_major.musicxml", "scale_g_major.m4a");
     let report = s.report();
     let shown = all_text(s.page.page());
@@ -330,58 +343,54 @@ fn summary_figures() {
         report.common.unreviewed_notice.as_deref().unwrap()
     );
 
+    // The concert pitch is the first tile and is read from the same report.
+    let glance = s.page.glance();
+    let pitch = glance.pitch.as_ref().expect("a pitch tile");
     let tuning = report.tuning_offset_cents.unwrap();
-    let value = summary_value(&s.page, &tr("Tuning offset")).expect("tuning offset row");
-    assert!(value.contains(&format::cents_text(tuning)), "{value}");
-    assert!(
-        value.contains(&format::n_label(report.counts.matched)),
-        "{value}"
+    assert_eq!(
+        pitch.hz,
+        hindsight_app::present::glance::concert_pitch_hz(tuning)
     );
-    assert!(has(&shown, &format::cents_text(tuning)));
-
-    let tempo = report.tempo.as_ref().expect("tempo");
-    assert!(!tempo.section_passes.is_empty());
-    for pass in &tempo.section_passes {
-        let row = s
-            .page
-            .summary_sections()
-            .into_iter()
-            .flat_map(|s| s.rows)
-            .find(|(t, _)| t.contains(&pass.section_id) && t.contains(&pass.pass.to_string()))
-            .unwrap_or_else(|| panic!("tempo row of {pass:?}"));
-        assert!(row.1.contains(&format::qpm(pass.mean_qpm)), "{row:?}");
-        assert!(row.1.contains(&format::percent_signed(pass.drift_percent)));
-        assert!(row.1.contains(&format::n_label(pass.n)));
-    }
+    let panel = panel_text(&s.page);
+    let at = |text: &str| {
+        panel
+            .iter()
+            .position(|t| t == text)
+            .unwrap_or_else(|| panic!("{text:?} not in the panel: {panel:?}"))
+    };
+    let tempo = glance.tempo.as_ref().expect("a tempo tile");
+    let accuracy = glance.accuracy.as_ref().expect("an accuracy tile");
+    assert!(
+        at(&pitch.headline) < at(&tempo.word) && at(&tempo.word) < at(&accuracy.figure),
+        "the concert pitch comes first: {panel:?}"
+    );
+    assert!(has(&panel, &pitch.note));
+    assert!(has(&panel, &format::n_label(report.counts.matched)));
+    assert!(s.page.panel().widget().is_mapped());
 
     let c = &report.counts;
-    for (title, n) in [
-        (tr("Correct notes"), c.correct),
-        (tr("Wrong-pitch notes"), c.wrong_pitch),
-        (tr("Extra notes"), c.extra),
-        (tr("Missed notes"), c.missed),
-        (tr("Double stops"), c.excluded.simultaneous),
-        (tr("Grace notes"), c.excluded.grace),
-        (tr("Ornaments"), c.excluded.ornament),
-        (tr("Harmonics"), c.excluded.harmonic),
-        (tr("Rhythm not fitted"), c.excluded.rhythm_unfitted),
-    ] {
-        assert_eq!(
-            summary_value(&s.page, &title),
-            Some(n.to_string()),
-            "{title}"
-        );
-    }
-    assert!(
-        s.page
-            .summary_sections()
-            .iter()
-            .any(|g| g.title == tr("Left out"))
+    assert_eq!(
+        accuracy.figure,
+        tr("{correct} of {written}")
+            .replace("{correct}", &c.correct.to_string())
+            .replace(
+                "{written}",
+                &(c.correct + c.wrong_pitch + c.missed).to_string()
+            )
     );
+
+    // No table, list of passes or list of counts is left on the page.
+    for gone in [
+        tr("Tempo by section"),
+        tr("Jumps recorded"),
+        tr("Double stops"),
+    ] {
+        assert!(!has(&shown, &gone), "{gone}");
+    }
     assert_eq!(report.outcome, Outcome::Analysed);
     assert!(s.page.mark_count() > 0, "an analysed take has marks");
     assert!(s.page.canvas().layout().unwrap().reserve_mark_room);
-    assert_eq!(s.page.view_stack().pages().n_items(), 3);
+    assert!(s.page.panel_toggle().is_visible());
 }
 
 /// Selecting a note on the canvas fills the details panel and announces its text.
@@ -407,52 +416,51 @@ fn details_and_announce() {
     assert_eq!(value(&tr("Beat")), note.beat.to_string());
     assert!(rows.iter().any(|r| r.label == tr("String")));
     assert!(rows.iter().any(|r| r.label == tr("Position")));
-    assert_eq!(
-        value(&tr("Deviation (cents)")),
-        notes_table::cents_text(note)
-    );
-    assert_eq!(value(&tr("Onset (ms)")), notes_table::ms_text(note));
-    assert_eq!(value(&tr("Status")), notes_table::status_text(note.status));
+    assert_eq!(value(&tr("Deviation (cents)")), cents_text(note));
+    assert_eq!(value(&tr("Onset (ms)")), ms_text(note));
+    assert_eq!(value(&tr("Status")), status_text(note.status));
 
     let text = s.page.details_text();
-    assert!(text.contains(&notes_table::cents_text(note)), "{text}");
+    assert!(text.contains(&cents_text(note)), "{text}");
     assert_eq!(s.page.announcements().last(), Some(&text));
-    assert!(has(
-        &all_text(s.page.page()),
-        &notes_table::cents_text(note)
-    ));
+    assert!(has(&all_text(s.page.page()), &cents_text(note)));
+    // The panel is open, so the one-line details under the notation stay hidden.
+    assert!(!s.page.details_line().is_visible());
 
     // Escape clears the selection and the panel.
     assert!(press(s.page.canvas(), gdk::Key::Escape));
     assert!(s.page.detail_rows().is_empty());
 }
 
-/// The Notes table and the canvas select the same note whichever the player uses.
-fn table_follows_canvas() {
+/// With the panel hidden the header names the concert pitch and a selected note's details take
+/// one line under the notation; Enter on the canvas brings the panel back.
+fn hidden_panel() {
     let s = analysed("scale_g_major.musicxml", "scale_g_major.m4a");
-    let report = s.report();
-    let table: &NotesTable = s.page.notes_table();
-    assert_eq!(table.n_rows() as usize, report.notes.len());
-    let first = table.row_cells(0).unwrap();
-    assert_eq!(first[5], notes_table::cents_text(&report.notes[0]));
-    assert_eq!(first[6], notes_table::ms_text(&report.notes[0]));
     assert!(support::wait_for(|| s.page.canvas().layout().is_some()));
+    let pitch = s.page.glance().pitch.expect("a pitch tile").headline;
+    assert!(s.page.split_view().shows_sidebar());
+    assert!(s.page.header_title().subtitle().is_empty());
 
-    press(s.page.canvas(), gdk::Key::Right);
-    press(s.page.canvas(), gdk::Key::Right);
-    let id = s.page.canvas().selected_note_id().unwrap();
-    assert_eq!(table.selected_note().as_deref(), Some(id.as_str()));
+    s.page
+        .page()
+        .activate_action("take.toggle-panel", None)
+        .unwrap();
+    assert!(!s.page.split_view().shows_sidebar());
+    assert!(!s.page.panel_toggle().is_active());
+    assert_eq!(s.page.header_title().subtitle(), pitch);
+    assert!(!s.page.details_line().is_visible(), "nothing is selected");
 
-    let other = &report.notes[5].note_id;
-    table.column_view().model().unwrap().select_item(5, true);
-    assert_eq!(s.page.canvas().selected_note_id().as_ref(), Some(other));
-    assert!(
-        s.page
-            .detail_rows()
-            .iter()
-            .any(|r| r.value == report.notes[5].pitch)
-    );
-    assert_eq!(s.page.announcements().last(), Some(&s.page.details_text()));
+    assert!(press(s.page.canvas(), gdk::Key::Right));
+    let text = s.page.details_text();
+    assert!(!text.is_empty());
+    assert!(s.page.details_line().is_visible());
+    assert_eq!(s.page.details_line().label(), text);
+    assert_eq!(s.page.announcements().last(), Some(&text));
+
+    assert!(press(s.page.canvas(), gdk::Key::Return));
+    assert!(s.page.split_view().shows_sidebar());
+    assert!(s.page.header_title().subtitle().is_empty());
+    assert!(!s.page.details_line().is_visible());
 }
 
 /// The notes that were played more than once, with their ids.
@@ -493,14 +501,14 @@ fn occurrence_switcher() {
     for n in report.notes.iter().filter(|n| n.note_id == id) {
         assert!(
             rows.iter()
-                .any(|r| r.label == notes_table::occurrence_text(n)),
+                .any(|r| r.label == take_page::occurrence_text(n)),
             "occurrence {} missing: {rows:?}",
-            notes_table::occurrence_text(n)
+            take_page::occurrence_text(n)
         );
         assert!(
-            rows.iter().any(|r| r.value == notes_table::cents_text(n)),
+            rows.iter().any(|r| r.value == take_page::cents_text(n)),
             "cents of {} missing",
-            notes_table::occurrence_text(n)
+            take_page::occurrence_text(n)
         );
     }
 
@@ -529,20 +537,19 @@ fn assert_outcome_page(s: &Setup, outcome: Outcome, words: &str) {
     assert!(banner.contains(words), "{banner}");
     assert!(banner.contains(&reason.message), "{banner}");
     assert_eq!(s.page.mark_count(), 0);
-    assert_eq!(s.page.notes_table().n_rows(), 0);
+    // Only the status, the reason and the concert pitch are shown.
+    let glance = s.page.glance();
+    let status = glance.status.as_ref().expect("a status line");
+    assert_eq!(status.outcome, words);
+    assert!(status.reason.contains(&reason.message), "{}", status.reason);
+    assert!(glance.tempo.is_none() && glance.accuracy.is_none());
     assert_eq!(
-        summary_value(&s.page, &tr("Status")).as_deref(),
-        Some(words)
+        glance.pitch.as_ref().map(|p| p.hz),
+        report
+            .tuning_offset_cents
+            .filter(|_| outcome == Outcome::LowConfidence)
+            .map(hindsight_app::present::glance::concert_pitch_hz)
     );
-    assert!(
-        summary_value(&s.page, &tr("Left out of the overview")).is_some(),
-        "the take is said to be left out"
-    );
-    if let Some(offset) = report.tuning_offset_cents {
-        let row = summary_value(&s.page, &tr("Tuning offset")).expect("tuning offset");
-        assert!(row.contains(&format::cents_text(offset)));
-    }
-    assert!(summary_value(&s.page, &tr("Correct notes")).is_none());
 }
 
 /// A take that does not follow the score reports low confidence.
@@ -581,15 +588,6 @@ fn not_analysable() {
     assert_outcome_page(&s, Outcome::NotAnalysable, &tr("Not analysable"));
 }
 
-/// The versions line as the page words it.
-fn version_line(report: &TakeReport, versions: &Versions) -> String {
-    tr("Analysis {analysis_version} · Reference {name} {version} · Decoder {decoder}")
-        .replace("{analysis_version}", &versions.analysis_version)
-        .replace("{name}", &report.common.reference.name)
-        .replace("{version}", &versions.reference.version.to_string())
-        .replace("{decoder}", &versions.decoder)
-}
-
 /// Analysing again keeps the earlier report and compares the two.
 fn analyse_again_compares() {
     let s = analysed("scale_g_major.musicxml", "scale_g_major.m4a");
@@ -617,24 +615,27 @@ fn analyse_again_compares() {
     let records = session.report_records(&s.take);
     let previous = session.report_by_id(&records[0].report_id).unwrap();
     let latest = session.report_by_id(&records[1].report_id).unwrap();
+    // The one-sentence comparison sits under the tiles; the rest is behind About this analysis.
     let shown = all_text(s.page.page());
-    for (report, record) in [(&previous, &records[0]), (&latest, &records[1])] {
-        let line = version_line(report, &record.versions);
-        assert!(
-            shown.iter().filter(|t| t.contains(&line)).count() >= 1,
-            "{line}"
-        );
-    }
-    assert!(
-        shown
-            .iter()
-            .filter(|t| t.contains(&version_line(&latest, &records[1].versions)))
-            .count()
-            >= 2,
-        "both reports name their versions"
-    );
     assert!(has(&shown, &tr("Same result as before")));
-    assert!(has(&shown, &tr("Previous reports")));
+    let about = s.page.about_data();
+    assert_eq!(about.versions, version_line(&latest, &records[1].versions));
+    let comparison = about.comparison.expect("a comparison");
+    assert_eq!(comparison.line, tr("Same result as before"));
+    assert_eq!(
+        comparison.previous.versions,
+        version_line(&previous, &records[0].versions)
+    );
+    assert_eq!(
+        comparison.latest.versions,
+        version_line(&latest, &records[1].versions)
+    );
+    assert_eq!(about.previous.len(), 1);
+    assert_eq!(about.previous[0].id, records[0].report_id);
+    assert_eq!(
+        about.previous[0].line,
+        version_line(&previous, &records[0].versions)
+    );
 
     // The previous report is reachable and shown whole, with the way back.
     assert!(!s.page.earlier_banner().is_revealed());
@@ -644,7 +645,6 @@ fn analyse_again_compares() {
         records[0].report_id
     );
     assert!(s.page.earlier_banner().is_revealed());
-    assert_eq!(s.page.notes_table().n_rows() as usize, previous.notes.len());
     s.page.show_latest_report();
     assert_eq!(
         s.page.shown_report().unwrap().common.id,
@@ -668,10 +668,7 @@ fn comparison_words() {
         latest_versions: versions.clone(),
         outcome: ComparisonOutcome::Same,
     };
-    assert_eq!(
-        take_page::comparison_line(&same),
-        tr("Same result as before")
-    );
+    assert_eq!(comparison_line(&same), tr("Same result as before"));
     let changed = ReportComparison {
         outcome: ComparisonOutcome::Changed {
             tuning_offset: (Some(-3.2), Some(-2.9)),
@@ -681,7 +678,7 @@ fn comparison_words() {
         ..same
     };
     assert_eq!(
-        take_page::comparison_line(&changed),
+        comparison_line(&changed),
         tr("Result changed: tuning offset {a} → {b} cents, {n} of {m} notes differ")
             .replace("{a}", "-3.2")
             .replace("{b}", "-2.9")
@@ -719,7 +716,7 @@ fn stored_copy_changed() {
     let session = s.session().clone();
     let before = session.report_records(&s.take);
     assert_eq!(before.len(), 1);
-    let tuning = summary_value(&s.page, &tr("Tuning offset")).expect("tuning offset");
+    let pitch = s.page.glance().pitch.expect("a pitch tile");
 
     let stored = find_stored(s.ts.work_dir(), &s.take).expect("the engine's stored copy");
     let mut bytes = fs::read(&stored).unwrap();
@@ -733,7 +730,13 @@ fn stored_copy_changed() {
         .activate_action("take.analyse-again", None)
         .unwrap();
     finish(&session, &s.take);
-    let failed = session.engine.analyses(&s.take).unwrap().pop().unwrap();
+    let failed = session
+        .engine()
+        .unwrap()
+        .analyses(&s.take)
+        .unwrap()
+        .pop()
+        .unwrap();
     assert_eq!(failed.state, AnalysisState::Failed);
     let reason = failed.error.unwrap();
     assert_eq!(reason.code, "stored_copy_changed");
@@ -757,7 +760,7 @@ fn stored_copy_changed() {
         before[0].report_id
     );
     assert_eq!(session.report_records(&s.take), before);
-    assert_eq!(summary_value(&s.page, &tr("Tuning offset")), Some(tuning));
+    assert_eq!(s.page.glance().pitch, Some(pitch));
     assert!(s.page.mark_count() > 0);
     assert!(s.page.analyse_again_button().is_sensitive());
 }

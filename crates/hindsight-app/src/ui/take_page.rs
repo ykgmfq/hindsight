@@ -1,6 +1,7 @@
 //! The page of one take: its state while it is analysed, the rating prompt under ear training,
-//! and its report as Notation, Summary and Notes. Every figure comes from a `TakeReport`, and
-//! the ear-training gate is asked before any report is fetched or any figure is drawn.
+//! and its report as one view: the notation with a side panel of tiles and note details. Every
+//! figure comes from a `TakeReport`, and the ear-training gate is asked before any report is
+//! fetched or any figure is drawn.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -9,23 +10,27 @@ use std::rc::{Rc, Weak};
 use gtk4 as gtk;
 use gtk4::prelude::*;
 use hindsight_core::{
-    Analysis, AnalysisState, Outcome, Rating, ReportId, ReportNote, ReviewStatus, ScoreId, Take,
-    TakeId, TakeReport, Versions,
+    Analysis, AnalysisState, MatchStatus, Outcome, Rating, ReportId, ReportNote, ReviewStatus,
+    ScoreId, Take, TakeId, TakeReport,
 };
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
 use crate::i18n::tr;
 use crate::session::{ReportRecord, Session};
-use crate::ui::notes_table::{self, NotesTable};
+use crate::ui::glance_panel::{
+    AboutComparison, AboutData, GlancePanel, PreviousReport, ReportCard, SmallPrint, about_dialog,
+    comparison_line, version_line,
+};
 use crate::ui::overview;
 use crate::ui::score_canvas::{CANVAS_INSET, ScoreCanvas};
-use hindsight_app::present::compare::{ComparisonOutcome, ReportComparison, compare};
+use hindsight_app::present::compare::compare;
 use hindsight_app::present::errors::{
     ErrorContext, error_sentence, reason_sentence, unreviewed_notice_words,
 };
 use hindsight_app::present::format;
 use hindsight_app::present::gate::{Visibility, gate};
+use hindsight_app::present::glance::{Glance, glance};
 use hindsight_app::present::marks::{OccurrenceChoice, marks};
 use hindsight_app::present::take_status::{TakeStatus, take_status};
 
@@ -33,7 +38,10 @@ use hindsight_app::present::take_status::{TakeStatus, take_status};
 pub mod names {
     pub const PAGE: &str = "take-page";
     pub const CONTENT: &str = "take-content";
-    pub const VIEWS: &str = "take-views";
+    pub const SPLIT: &str = "take-split";
+    pub const PANEL_TOGGLE: &str = "take-panel-toggle";
+    pub const HEADER_TITLE: &str = "take-title";
+    pub const DETAILS_LINE: &str = "take-details-line";
     pub const ANALYSE_AGAIN: &str = "take-analyse-again";
     pub const STATE: &str = "take-state";
     pub const PROMPT: &str = "take-rating-prompt";
@@ -46,18 +54,14 @@ pub mod names {
     pub const EARLIER_BANNER: &str = "take-earlier-banner";
     pub const OCCURRENCE: &str = "take-occurrence";
     pub const DETAILS: &str = "take-note-details";
-    pub const SUMMARY: &str = "take-summary";
-}
-
-/// Names of the pages of the view stack.
-pub mod views {
-    pub const NOTATION: &str = "notation";
-    pub const SUMMARY: &str = "summary";
-    pub const NOTES: &str = "notes";
 }
 
 /// The action `Ctrl+R` and the header button run, in the `take` group of the page.
 const ANALYSE_AGAIN_ACTION: &str = "take.analyse-again";
+/// The action `F9` and the header toggle run: shows or hides the side panel.
+const TOGGLE_PANEL_ACTION: &str = "take.toggle-panel";
+/// Narrower than this the side panel starts hidden and opens over the notation.
+const PANEL_OVERLAYS_BELOW: &str = "max-width: 720sp";
 
 /// Page names of the outer stack.
 mod pages {
@@ -99,34 +103,6 @@ fn outcome_words(outcome: Outcome) -> String {
     }
 }
 
-/// “Same result as before”, or what changed.
-pub fn comparison_line(comparison: &ReportComparison) -> String {
-    match &comparison.outcome {
-        ComparisonOutcome::Same => tr("Same result as before"),
-        ComparisonOutcome::Changed {
-            tuning_offset: (previous, latest),
-            notes_changed,
-            notes_compared,
-        } => {
-            let cents = |v: &Option<f64>| v.map_or_else(|| "\u{2013}".to_string(), format::cents);
-            tr("Result changed: tuning offset {a} → {b} cents, {n} of {m} notes differ")
-                .replace("{a}", &cents(previous))
-                .replace("{b}", &cents(latest))
-                .replace("{n}", &notes_changed.to_string())
-                .replace("{m}", &notes_compared.to_string())
-        }
-    }
-}
-
-/// The versions that produced a report.
-pub fn version_line(report: &TakeReport, versions: &Versions) -> String {
-    tr("Analysis {analysis_version} · Reference {name} {version} · Decoder {decoder}")
-        .replace("{analysis_version}", &versions.analysis_version)
-        .replace("{name}", &report.common.reference.name)
-        .replace("{version}", &versions.reference.version.to_string())
-        .replace("{decoder}", &versions.decoder)
-}
-
 /// One labelled value of the note details panel. A row without a value heads the rows below it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DetailRow {
@@ -147,6 +123,31 @@ impl DetailRow {
 /// `value`, or a dash when there is none.
 fn or_missing(value: Option<String>) -> String {
     value.unwrap_or_else(|| "\u{2013}".to_string())
+}
+
+/// The translated match status of a note.
+pub fn status_text(status: MatchStatus) -> String {
+    match status {
+        MatchStatus::Correct => tr("Correct"),
+        MatchStatus::WrongPitch => tr("Wrong pitch"),
+    }
+}
+
+/// Which pass and attempt a note was played in.
+pub fn occurrence_text(note: &ReportNote) -> String {
+    tr("Pass {pass} · Attempt {attempt}")
+        .replace("{pass}", &note.pass.to_string())
+        .replace("{attempt}", &note.attempt.to_string())
+}
+
+/// The pitch deviation as the details show it.
+pub fn cents_text(note: &ReportNote) -> String {
+    or_missing(note.deviation_cents.map(format::cents))
+}
+
+/// The onset deviation as the details show it.
+pub fn ms_text(note: &ReportNote) -> String {
+    or_missing(note.onset_deviation_ms.map(format::ms))
 }
 
 /// The rows of the details panel for `note_id`: the note, then every occurrence with its cents,
@@ -182,17 +183,11 @@ pub fn note_detail_rows(report: &TakeReport, note_id: &str) -> Vec<DetailRow> {
     let several = played.len() + missed.len() > 1;
     for n in &played {
         if several {
-            rows.push(DetailRow::new(notes_table::occurrence_text(n), ""));
+            rows.push(DetailRow::new(occurrence_text(n), ""));
         }
-        rows.push(DetailRow::new(
-            tr("Deviation (cents)"),
-            notes_table::cents_text(n),
-        ));
-        rows.push(DetailRow::new(tr("Onset (ms)"), notes_table::ms_text(n)));
-        rows.push(DetailRow::new(
-            tr("Status"),
-            notes_table::status_text(n.status),
-        ));
+        rows.push(DetailRow::new(tr("Deviation (cents)"), cents_text(n)));
+        rows.push(DetailRow::new(tr("Onset (ms)"), ms_text(n)));
+        rows.push(DetailRow::new(tr("Status"), status_text(n.status)));
     }
     for m in &missed {
         if several {
@@ -218,130 +213,6 @@ pub fn details_text(rows: &[DetailRow]) -> String {
         })
         .collect::<Vec<_>>()
         .join(". ")
-}
-
-/// How the Summary view builds a section from its rows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SectionKind {
-    Plain,
-    Comparison,
-    History,
-}
-
-/// A titled group of the Summary view with its rows as `(title, value)`.
-#[derive(Clone, Debug)]
-pub struct SummarySection {
-    pub title: String,
-    pub rows: Vec<(String, String)>,
-    kind: SectionKind,
-    /// The earlier report each row of a history section opens.
-    targets: Vec<ReportId>,
-}
-
-impl SummarySection {
-    /// A section of plain `(title, value)` rows.
-    fn plain(title: String, rows: Vec<(String, String)>) -> SummarySection {
-        SummarySection {
-            title,
-            rows,
-            kind: SectionKind::Plain,
-            targets: Vec::new(),
-        }
-    }
-}
-
-/// A `(title, value)` row of a summary section.
-fn row(title: String, value: impl ToString) -> (String, String) {
-    (title, value.to_string())
-}
-
-/// The sections of one report. A report that is not `analysed` has only its result, with the
-/// reason and the tuning offset, and says the take is left out of the overall figures.
-fn report_sections(report: &TakeReport) -> Vec<SummarySection> {
-    let counts = &report.counts;
-    let mut result = vec![row(tr("Status"), outcome_words(report.outcome))];
-    if let Some(reason) = &report.outcome_reason {
-        let sentence = reason_sentence(&reason.code, &reason.message, &ErrorContext::default());
-        if !sentence.is_empty() {
-            result.push(row(tr("Reason"), sentence));
-        }
-    }
-    if let Some(offset) = report.tuning_offset_cents {
-        let mut value = format::cents_text(offset);
-        if counts.matched > 0 {
-            value = format!("{value} · {}", format::n_label(counts.matched));
-        }
-        result.push(row(tr("Tuning offset"), value));
-    }
-    if let Some(rating) = &report.rating {
-        result.push(row(tr("Your rating"), rating_text(rating.value)));
-    }
-    if report.outcome != Outcome::Analysed {
-        result.push(row(
-            tr("Left out of the overview"),
-            tr("This take is left out of the overall figures."),
-        ));
-        return vec![SummarySection::plain(tr("Result"), result)];
-    }
-    let mut sections = vec![SummarySection::plain(tr("Result"), result)];
-
-    let mut tempo = Vec::new();
-    if let Some(t) = &report.tempo {
-        if let Some(overall) = t.overall_qpm {
-            tempo.push(row(tr("Overall tempo"), format::qpm(overall)));
-        }
-        for p in &t.section_passes {
-            tempo.push(row(
-                tr("{section} · Pass {pass}")
-                    .replace("{section}", &p.section_id)
-                    .replace("{pass}", &p.pass.to_string()),
-                tr("{qpm} · drift {drift} · {n}")
-                    .replace("{qpm}", &format::qpm(p.mean_qpm))
-                    .replace("{drift}", &format::percent_signed(p.drift_percent))
-                    .replace("{n}", &format::n_label(p.n)),
-            ));
-        }
-    }
-    if !tempo.is_empty() {
-        sections.push(SummarySection::plain(tr("Tempo by section"), tempo));
-    }
-
-    sections.push(SummarySection::plain(
-        tr("Notes"),
-        vec![
-            row(tr("Correct notes"), counts.correct),
-            row(tr("Wrong-pitch notes"), counts.wrong_pitch),
-            row(tr("Extra notes"), counts.extra),
-            row(tr("Missed notes"), counts.missed),
-        ],
-    ));
-    let excluded = &counts.excluded;
-    sections.push(SummarySection::plain(
-        tr("Left out"),
-        vec![
-            row(tr("Double stops"), excluded.simultaneous),
-            row(tr("Grace notes"), excluded.grace),
-            row(tr("Ornaments"), excluded.ornament),
-            row(tr("Harmonics"), excluded.harmonic),
-            row(tr("Rhythm not fitted"), excluded.rhythm_unfitted),
-        ],
-    ));
-
-    let mut jumps = vec![row(tr("Jumps recorded"), report.jumps.len())];
-    for j in &report.jumps {
-        let template = match j.kind {
-            hindsight_core::JumpKind::Restart => tr("Restart from m. {from} to m. {to}"),
-            hindsight_core::JumpKind::SkipForward => tr("Skip from m. {from} to m. {to}"),
-        };
-        jumps.push(row(
-            template
-                .replace("{from}", &j.from_measure_number)
-                .replace("{to}", &j.to_measure_number),
-            tr("at {seconds} s").replace("{seconds}", &format!("{:.1}", j.at_seconds)),
-        ));
-    }
-    sections.push(SummarySection::plain(tr("Jumps"), jumps));
-    sections
 }
 
 /// What the notation view lets the player choose between, when a note was played more than once.
@@ -395,53 +266,6 @@ fn value_row(title: &str, value: &str) -> adw::ActionRow {
     row
 }
 
-/// A list box in the boxed-list style, without selection.
-fn boxed_list() -> gtk::ListBox {
-    gtk::ListBox::builder()
-        .selection_mode(gtk::SelectionMode::None)
-        .css_classes(["boxed-list"])
-        .build()
-}
-
-/// One report of the side-by-side comparison.
-fn report_card(heading: &str, record: &ReportRecord, report: &TakeReport) -> gtk::Box {
-    let card = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    card.append(
-        &gtk::Label::builder()
-            .label(heading)
-            .xalign(0.0)
-            .css_classes(["heading"])
-            .build(),
-    );
-    card.append(
-        &gtk::Label::builder()
-            .label(version_line(report, &record.versions))
-            .xalign(0.0)
-            .wrap(true)
-            .css_classes(["caption", "dim-label"])
-            .build(),
-    );
-    let list = boxed_list();
-    for (title, value) in report_sections(report)
-        .into_iter()
-        .flat_map(|s| s.rows)
-        .filter(|(t, _)| {
-            [
-                tr("Tuning offset"),
-                tr("Correct notes"),
-                tr("Wrong-pitch notes"),
-                tr("Extra notes"),
-                tr("Missed notes"),
-            ]
-            .contains(t)
-        })
-    {
-        list.append(&value_row(&title, &value));
-    }
-    card.append(&list);
-    card
-}
-
 /// The least height of the score canvas, in px; the window's least height leaves room for it.
 const CANVAS_MIN_HEIGHT: i32 = 120;
 
@@ -462,36 +286,34 @@ struct State {
     score: ScoreId,
     take: TakeId,
     page: adw::NavigationPage,
+    title: adw::WindowTitle,
     toasts: adw::ToastOverlay,
     analyse_again: gtk::Button,
     analyse_action: gio::SimpleAction,
+    panel_toggle: gtk::ToggleButton,
     outer: gtk::Stack,
 
     state_page: adw::StatusPage,
     progress: gtk::ProgressBar,
     prompt: RefCell<Option<adw::StatusPage>>,
 
-    reference: gtk::Label,
-    review: gtk::Label,
-    rating: gtk::Label,
     unreviewed: adw::Banner,
     failure: adw::Banner,
     earlier: adw::Banner,
-    view_stack: adw::ViewStack,
+    split: adw::OverlaySplitView,
+    panel: GlancePanel,
 
     outcome: adw::Banner,
     occurrence_row: gtk::Box,
     occurrence: gtk::DropDown,
     canvas: ScoreCanvas,
     details: gtk::ListBox,
-    details_scroller: gtk::ScrolledWindow,
-    details_hint: gtk::Label,
-    table: NotesTable,
-    summary: adw::PreferencesPage,
-    summary_groups: RefCell<Vec<adw::PreferencesGroup>>,
+    details_line: gtk::Label,
 
     reports: RefCell<HashMap<ReportId, Rc<TakeReport>>>,
     shown: RefCell<Option<Rc<TakeReport>>>,
+    glance: RefCell<Glance>,
+    about: RefCell<AboutData>,
     viewing: RefCell<Option<ReportId>>,
     key: RefCell<Option<RenderKey>>,
     notation_set: Cell<bool>,
@@ -500,7 +322,6 @@ struct State {
     updating: Cell<bool>,
     selected: RefCell<Option<String>>,
     rows: RefCell<Vec<DetailRow>>,
-    sections: RefCell<Vec<SummarySection>>,
     announcements: RefCell<Vec<String>>,
     marks: Cell<usize>,
 }
@@ -523,7 +344,6 @@ impl TakePage {
         canvas.set_margin_start(CANVAS_INSET);
         canvas.set_margin_end(CANVAS_INSET);
         canvas.set_overflow(gtk::Overflow::Hidden);
-        let table = NotesTable::new();
 
         let analyse_again = gtk::Button::builder()
             .name(names::ANALYSE_AGAIN)
@@ -532,7 +352,21 @@ impl TakePage {
             .can_shrink(true)
             .action_name(ANALYSE_AGAIN_ACTION)
             .build();
+        let panel_toggle = gtk::ToggleButton::builder()
+            .name(names::PANEL_TOGGLE)
+            .icon_name("sidebar-show-symbolic")
+            .tooltip_text(tr("Show or Hide the Side Panel"))
+            .visible(false)
+            .build();
+        panel_toggle.update_property(&[gtk::accessible::Property::Label(&tr(
+            "Show or Hide the Side Panel",
+        ))]);
+        let title = adw::WindowTitle::builder()
+            .name(names::HEADER_TITLE)
+            .build();
         let header = adw::HeaderBar::new();
+        header.set_title_widget(Some(&title));
+        header.pack_start(&panel_toggle);
         header.pack_end(&analyse_again);
 
         let progress = gtk::ProgressBar::builder()
@@ -554,84 +388,29 @@ impl TakePage {
             .name(names::DETAILS)
             .selection_mode(gtk::SelectionMode::None)
             .css_classes(["boxed-list"])
-            .margin_start(12)
-            .margin_end(12)
-            .margin_top(6)
-            .margin_bottom(12)
+            .visible(false)
             .build();
         details.update_property(&[gtk::accessible::Property::Label(&tr("Note details"))]);
+        let panel = GlancePanel::new();
+        panel.details_host().append(&details);
         let canvas_scroller = gtk::ScrolledWindow::builder()
             .child(&canvas)
             .vexpand(true)
             .min_content_height(CANVAS_MIN_HEIGHT)
             .build();
-        let details_scroller = gtk::ScrolledWindow::builder()
-            .child(&details)
-            .hscrollbar_policy(gtk::PolicyType::Never)
-            .propagate_natural_height(true)
-            .max_content_height(240)
-            .visible(false)
-            .build();
-        // A blank card would cover the foot of the score, so until a note is selected a line of
-        // text stands in for the list.
-        let details_hint = gtk::Label::builder()
-            .label(tr("Select a note to see its details"))
-            .css_classes(["dim-label"])
+        // With the panel hidden, a selected note's details take one line under the notation.
+        let details_line = gtk::Label::builder()
+            .name(names::DETAILS_LINE)
+            .xalign(0.0)
+            .wrap(true)
+            .selectable(false)
             .margin_start(12)
             .margin_end(12)
-            .margin_top(10)
-            .margin_bottom(10)
-            .wrap(true)
-            .build();
-        let notation = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        notation.append(&outcome);
-        notation.append(&occurrence_row);
-        notation.append(&canvas_scroller);
-        notation.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-        notation.append(&details_hint);
-        notation.append(&details_scroller);
-
-        let summary = adw::PreferencesPage::builder().name(names::SUMMARY).build();
-
-        let view_stack = adw::ViewStack::builder()
-            .name(names::VIEWS)
-            .vexpand(true)
-            .build();
-        view_stack.add_titled_with_icon(
-            &notation,
-            Some(views::NOTATION),
-            &tr("Notation"),
-            "audio-x-generic-symbolic",
-        );
-        view_stack.add_titled_with_icon(
-            &summary,
-            Some(views::SUMMARY),
-            &tr("Summary"),
-            "view-list-symbolic",
-        );
-        view_stack.add_titled_with_icon(
-            table.widget(),
-            Some(views::NOTES),
-            &tr("Notes"),
-            "view-continuous-symbolic",
-        );
-        let switcher = adw::ViewSwitcherBar::builder()
-            .stack(&view_stack)
-            .reveal(true)
+            .margin_top(8)
+            .margin_bottom(8)
+            .visible(false)
             .build();
 
-        let reference = header_label();
-        let review = header_label();
-        let rating = header_label();
-        rating.set_visible(false);
-        let facts = gtk::Box::new(gtk::Orientation::Vertical, 2);
-        facts.set_margin_start(12);
-        facts.set_margin_end(12);
-        facts.set_margin_top(6);
-        facts.set_margin_bottom(6);
-        for label in [&reference, &review, &rating] {
-            facts.append(label);
-        }
         let unreviewed = adw::Banner::builder()
             .name(names::UNREVIEWED_BANNER)
             .build();
@@ -641,24 +420,51 @@ impl TakePage {
             .button_label(tr("Show Latest Report"))
             .build();
         earlier.set_title(&tr("This is an earlier report of this take."));
-        let report_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        let notation = gtk::Box::new(gtk::Orientation::Vertical, 0);
         for part in [
-            facts.upcast_ref::<gtk::Widget>(),
-            unreviewed.upcast_ref(),
+            unreviewed.upcast_ref::<gtk::Widget>(),
             failure.upcast_ref(),
             earlier.upcast_ref(),
-            view_stack.upcast_ref(),
-            switcher.upcast_ref(),
+            outcome.upcast_ref(),
+            occurrence_row.upcast_ref(),
+            canvas_scroller.upcast_ref(),
+            details_line.upcast_ref(),
         ] {
-            report_box.append(part);
+            notation.append(part);
         }
+
+        let split = adw::OverlaySplitView::builder()
+            .name(names::SPLIT)
+            .sidebar_position(gtk::PackType::Start)
+            .sidebar(panel.widget())
+            .content(&notation)
+            .build();
+        // A bin, because the page is created after the window and a window breakpoint cannot
+        // name a widget that does not exist yet.
+        let bin = adw::BreakpointBin::builder()
+            .width_request(280)
+            .height_request(200)
+            .child(&split)
+            .build();
+        let breakpoint = adw::Breakpoint::new(
+            adw::BreakpointCondition::parse(PANEL_OVERLAYS_BELOW)
+                .expect("valid breakpoint condition"),
+        );
+        breakpoint.add_setter(&split, "collapsed", Some(&true.to_value()));
+        breakpoint.add_setter(&split, "show-sidebar", Some(&false.to_value()));
+        bin.add_breakpoint(breakpoint);
+        split
+            .bind_property("show-sidebar", &panel_toggle, "active")
+            .bidirectional()
+            .sync_create()
+            .build();
 
         let outer = gtk::Stack::builder()
             .name(names::CONTENT)
             .vexpand(true)
             .build();
         outer.add_named(&state_page, Some(pages::STATE));
-        outer.add_named(&report_box, Some(pages::REPORT));
+        outer.add_named(&bin, Some(pages::REPORT));
         outer.set_visible_child_name(pages::STATE);
 
         let toasts = adw::ToastOverlay::new();
@@ -675,49 +481,57 @@ impl TakePage {
             .build();
 
         let analyse_action = gio::SimpleAction::new("analyse-again", None);
+        let toggle_action = gio::SimpleAction::new("toggle-panel", None);
         let group = gio::SimpleActionGroup::new();
         group.add_action(&analyse_action);
+        group.add_action(&toggle_action);
         page.insert_action_group("take", Some(&group));
         let shortcuts = gtk::ShortcutController::new();
         shortcuts.add_shortcut(gtk::Shortcut::new(
             gtk::ShortcutTrigger::parse_string("<Control>r"),
             Some(gtk::NamedAction::new(ANALYSE_AGAIN_ACTION)),
         ));
-        // Focus may still sit on the row of the score page below, so the key must not need it.
+        shortcuts.add_shortcut(gtk::Shortcut::new(
+            gtk::ShortcutTrigger::parse_string("F9"),
+            Some(gtk::NamedAction::new(TOGGLE_PANEL_ACTION)),
+        ));
+        // Focus may still sit on the row of the score page below, so the keys must not need it.
         shortcuts.set_scope(gtk::ShortcutScope::Global);
         page.add_controller(shortcuts);
+        let toggled = split.clone();
+        toggle_action.connect_activate(move |_, _| {
+            toggled.set_show_sidebar(!toggled.shows_sidebar());
+        });
 
         let state = Rc::new(State {
             session,
             score,
             take,
             page,
+            title,
             toasts,
             analyse_again,
             analyse_action,
+            panel_toggle,
             outer,
             state_page,
             progress,
             prompt: RefCell::new(None),
-            reference,
-            review,
-            rating,
             unreviewed,
             failure,
             earlier,
-            view_stack,
+            split,
+            panel,
             outcome,
             occurrence_row,
             occurrence,
             canvas,
             details,
-            details_scroller,
-            details_hint,
-            table,
-            summary,
-            summary_groups: RefCell::new(Vec::new()),
+            details_line,
             reports: RefCell::new(HashMap::new()),
             shown: RefCell::new(None),
+            glance: RefCell::new(Glance::default()),
+            about: RefCell::new(AboutData::default()),
             viewing: RefCell::new(None),
             key: RefCell::new(None),
             notation_set: Cell::new(false),
@@ -726,7 +540,6 @@ impl TakePage {
             updating: Cell::new(false),
             selected: RefCell::new(None),
             rows: RefCell::new(Vec::new()),
-            sections: RefCell::new(Vec::new()),
             announcements: RefCell::new(Vec::new()),
             marks: Cell::new(0),
         });
@@ -736,7 +549,7 @@ impl TakePage {
         page
     }
 
-    /// Keeps the canvas, the Notes table and the details in step, and wires the buttons.
+    /// Keeps the canvas, the details and the header in step, and wires the buttons.
     fn connect_signals(&self) {
         let s = &self.state;
         let on = |f: fn(&TakePage)| -> Handler {
@@ -752,32 +565,27 @@ impl TakePage {
         s.analyse_action.connect_activate(move |_, _| again());
         let latest = on(TakePage::show_latest_report);
         s.earlier.connect_button_clicked(move |_| latest());
+        let about = on(TakePage::show_about);
+        s.panel.connect_about(move || about());
+        let chrome = on(TakePage::update_chrome);
+        s.split.connect_show_sidebar_notify(move |_| chrome());
 
         let weak = self.weak();
         s.canvas.connect_note_selected(move |_, id| {
             if let Some(page) = Self::upgrade(&weak) {
-                page.state.table.select_note(id);
                 page.show_details(Some(id), true);
             }
         });
         let weak = self.weak();
         s.canvas.connect_selection_cleared(move |_| {
             if let Some(page) = Self::upgrade(&weak) {
-                page.state.table.clear_selection();
                 page.show_details(None, false);
             }
         });
         let weak = self.weak();
         s.canvas.connect_details_requested(move |_| {
             if let Some(page) = Self::upgrade(&weak) {
-                page.state.details.grab_focus();
-            }
-        });
-        let weak = self.weak();
-        s.table.connect_note_selected(move |id| {
-            if let Some(page) = Self::upgrade(&weak) {
-                page.state.canvas.select_note(Some(id));
-                page.show_details(Some(id), true);
+                page.focus_details();
             }
         });
         let weak = self.weak();
@@ -801,6 +609,40 @@ impl TakePage {
         });
     }
 
+    /// Shows the panel when it is hidden and moves focus to the note details.
+    fn focus_details(&self) {
+        let s = &self.state;
+        s.split.set_show_sidebar(true);
+        s.details.grab_focus();
+        let weak = self.weak();
+        glib::idle_add_local_once(move || {
+            if let Some(page) = Self::upgrade(&weak) {
+                page.state.details.grab_focus();
+            }
+        });
+    }
+
+    /// The header's concert pitch and the one-line details, which stand in for the panel while it
+    /// is hidden, and the panel toggle, which is useful only beside a report.
+    fn update_chrome(&self) {
+        let s = &self.state;
+        let hidden = !s.split.shows_sidebar();
+        let reporting = self.content() == Content::Report;
+        s.panel_toggle.set_visible(reporting);
+        let pitch = s
+            .glance
+            .borrow()
+            .pitch
+            .as_ref()
+            .map(|p| p.headline.clone())
+            .filter(|_| hidden && reporting);
+        s.title.set_subtitle(pitch.as_deref().unwrap_or(""));
+        let line = details_text(&s.rows.borrow());
+        s.details_line.set_label(&line);
+        s.details_line
+            .set_visible(hidden && reporting && !line.is_empty());
+    }
+
     /// A handle for signal handlers, so they do not keep the page alive.
     fn weak(&self) -> Weak<State> {
         Rc::downgrade(&self.state)
@@ -816,19 +658,56 @@ impl TakePage {
         &self.state.page
     }
 
-    /// The Notation, Summary and Notes pages; the window switches between them with Alt+1 to 3.
-    pub fn view_stack(&self) -> &adw::ViewStack {
-        &self.state.view_stack
-    }
-
-    /// The canvas of the Notation view.
+    /// The canvas that shows the notation and the marks.
     pub fn canvas(&self) -> &ScoreCanvas {
         &self.state.canvas
     }
 
-    /// The table of the Notes view.
-    pub fn notes_table(&self) -> &NotesTable {
-        &self.state.table
+    /// The split view of the side panel and the notation.
+    pub fn split_view(&self) -> &adw::OverlaySplitView {
+        &self.state.split
+    }
+
+    /// The side panel: the tiles, the small print and the note details.
+    pub fn panel(&self) -> &GlancePanel {
+        &self.state.panel
+    }
+
+    /// The header toggle that shows and hides the side panel.
+    pub fn panel_toggle(&self) -> &gtk::ToggleButton {
+        &self.state.panel_toggle
+    }
+
+    /// The header's title; its subtitle is the concert pitch while the panel is hidden.
+    pub fn header_title(&self) -> &adw::WindowTitle {
+        &self.state.title
+    }
+
+    /// The one line of note details under the notation, shown while the panel is hidden.
+    pub fn details_line(&self) -> &gtk::Label {
+        &self.state.details_line
+    }
+
+    /// What the tiles show for the report on show; empty while the gate holds the take back.
+    pub fn glance(&self) -> Glance {
+        self.state.glance.borrow().clone()
+    }
+
+    /// What the About this analysis dialog shows.
+    pub fn about_data(&self) -> AboutData {
+        self.state.about.borrow().clone()
+    }
+
+    /// Opens the About this analysis dialog.
+    pub fn show_about(&self) {
+        let s = &self.state;
+        let weak = self.weak();
+        let dialog = about_dialog(&s.about.borrow(), move |id| {
+            if let Some(page) = Self::upgrade(&weak) {
+                page.show_earlier_report(id);
+            }
+        });
+        dialog.present(Some(&s.page));
     }
 
     /// The **Analyse Again** button in the header.
@@ -920,16 +799,9 @@ impl TakePage {
         self.state.announcements.borrow().clone()
     }
 
-    /// The sections of the Summary view.
-    pub fn summary_sections(&self) -> Vec<SummarySection> {
-        self.state.sections.borrow().clone()
-    }
-
-    /// Selects a note in the canvas, the Notes table and the details, as the player does.
+    /// Selects a note in the canvas and the details, as the player does.
     pub fn select_note(&self, note_id: &str) {
-        let s = &self.state;
-        s.canvas.select_note(Some(note_id));
-        s.table.select_note(note_id);
+        self.state.canvas.select_note(Some(note_id));
         self.show_details(Some(note_id), true);
     }
 
@@ -959,8 +831,8 @@ impl TakePage {
         let s = &self.state;
         let outcome = s
             .session
-            .engine
-            .set_rating(&s.take, rating.as_str())
+            .engine()
+            .and_then(|engine| engine.set_rating(&s.take, rating.as_str()))
             .and_then(|_| s.session.take_report(&s.take));
         if let Err(err) = outcome {
             let sentence = error_sentence(&err, &ErrorContext::default());
@@ -975,8 +847,11 @@ impl TakePage {
     /// gate has let it through.
     pub fn refresh(&self) {
         let s = &self.state;
-        let engine = &s.session.engine;
-        let (Ok(take), Ok(settings)) = (engine.take(&s.take), engine.settings()) else {
+        let Ok(engine) = s.session.engine() else {
+            return;
+        };
+        let settings = s.session.settings();
+        let Ok(take) = engine.take(&s.take) else {
             return;
         };
         let analyses = engine.analyses(&s.take).unwrap_or_default();
@@ -984,8 +859,9 @@ impl TakePage {
         let earlier = s.session.earlier_report(&s.take);
         let status = take_status(&take, analyses.last(), &settings, earlier.as_ref());
 
-        s.page
-            .set_title(&take.label.clone().unwrap_or_else(|| tr("Take")));
+        let label = take.label.clone().unwrap_or_else(|| tr("Take"));
+        s.page.set_title(&label);
+        s.title.set_title(&label);
         s.analyse_action.set_enabled(matches!(
             status,
             TakeStatus::Analysed
@@ -1007,6 +883,7 @@ impl TakePage {
             }
             Visibility::Shown => self.refresh_shown(&take, &analyses, &status),
         }
+        self.update_chrome();
     }
 
     /// Shows a report when the status has one, else the status in words.
@@ -1184,13 +1061,10 @@ impl TakePage {
         s.canvas.select_note(None);
         s.canvas.set_marks(Vec::new());
         s.marks.set(0);
-        s.table.clear();
         self.show_details(None, false);
-        self.clear_summary();
-        for label in [&s.reference, &s.review, &s.rating] {
-            label.set_label("");
-        }
-        s.rating.set_visible(false);
+        *s.glance.borrow_mut() = Glance::default();
+        *s.about.borrow_mut() = AboutData::default();
+        s.panel.update(&Glance::default(), &SmallPrint::default());
         for banner in [&s.unreviewed, &s.outcome, &s.failure, &s.earlier] {
             banner.set_revealed(false);
         }
@@ -1224,28 +1098,10 @@ impl TakePage {
         self.render(report, &records);
     }
 
-    /// Fills every view of the page from `report`.
+    /// Fills the panel, the banners and the canvas from `report`.
     fn render(&self, report: &TakeReport, records: &[ReportRecord]) {
         let s = &self.state;
         let common = &report.common;
-        s.reference.set_label(
-            &tr("Reference: {name} (version {version})")
-                .replace("{name}", &common.reference.name)
-                .replace("{version}", &common.reference.version.to_string()),
-        );
-        s.review.set_label(
-            &tr("Review status at report time: {status}")
-                .replace("{status}", &review_status_text(common.score_review_status)),
-        );
-        match &report.rating {
-            Some(rating) => {
-                s.rating.set_label(
-                    &tr("Your rating: {rating}").replace("{rating}", &rating_text(rating.value)),
-                );
-                s.rating.set_visible(true);
-            }
-            None => s.rating.set_visible(false),
-        }
         match &common.unreviewed_notice {
             Some(notice) => {
                 s.unreviewed.set_title(&unreviewed_notice_words(notice));
@@ -1275,10 +1131,9 @@ impl TakePage {
             s.canvas.set_notation(Some((*notation).clone()));
             s.notation_set.set(true);
         }
-        s.table.set_report(report);
         self.set_occurrences(&occurrence_options(report));
         self.apply_marks();
-        self.rebuild_summary(report, records);
+        self.rebuild_panel(report, records);
 
         let selected = s.selected.borrow().clone();
         self.show_details(selected.as_deref(), false);
@@ -1316,8 +1171,8 @@ impl TakePage {
         s.canvas.set_marks(list);
     }
 
-    /// Fills the details panel for `note_id`, and announces the same text when asked. With no
-    /// report on show the panel stays empty and nothing is announced.
+    /// Fills the details for `note_id`, and announces the same text when asked. With no report on
+    /// show the details stay empty and nothing is announced.
     fn show_details(&self, note_id: Option<&str>, announce: bool) {
         let s = &self.state;
         *s.selected.borrow_mut() = note_id.map(str::to_owned);
@@ -1327,8 +1182,8 @@ impl TakePage {
             _ => Vec::new(),
         };
         s.details.remove_all();
-        s.details_scroller.set_visible(!rows.is_empty());
-        s.details_hint.set_visible(rows.is_empty());
+        s.details.set_visible(!rows.is_empty());
+        s.panel.set_placeholder_visible(rows.is_empty());
         for r in &rows {
             let row = value_row(&r.label, &r.value);
             if r.value.is_empty() {
@@ -1338,39 +1193,49 @@ impl TakePage {
         }
         let text = details_text(&rows);
         *s.rows.borrow_mut() = rows;
+        self.update_chrome();
         if announce && !text.is_empty() {
             self.announce(&text);
         }
     }
 
-    /// Announces `text` to screen readers from the widget the player is working in.
+    /// Announces `text` to screen readers from the canvas, where the player is working.
     fn announce(&self, text: &str) {
         let s = &self.state;
         s.announcements.borrow_mut().push(text.to_string());
-        let priority = gtk::AccessibleAnnouncementPriority::Medium;
-        if s.table.widget().is_mapped() {
-            s.table.column_view().announce(text, priority);
-        } else {
-            s.canvas.announce(text, priority);
-        }
+        s.canvas
+            .announce(text, gtk::AccessibleAnnouncementPriority::Medium);
     }
 
-    /// Removes the Summary view's groups.
-    fn clear_summary(&self) {
+    /// Fills the tiles, the small print and the data of the About dialog from `report`.
+    fn rebuild_panel(&self, report: &TakeReport, records: &[ReportRecord]) {
         let s = &self.state;
-        for group in s.summary_groups.borrow_mut().drain(..) {
-            s.summary.remove(&group);
-        }
-        s.sections.borrow_mut().clear();
-    }
-
-    /// Builds the Summary view: the report's sections, the comparison with the previous report
-    /// and the list of earlier reports.
-    fn rebuild_summary(&self, report: &TakeReport, records: &[ReportRecord]) {
-        let s = &self.state;
-        self.clear_summary();
-        let mut sections = report_sections(report);
-        let mut cards = None;
+        let common = &report.common;
+        let mut small = SmallPrint {
+            rating: report
+                .rating
+                .as_ref()
+                .map(|r| tr("Your rating: {rating}").replace("{rating}", &rating_text(r.value))),
+            reference: Some(
+                tr("Reference: {name} (version {version})")
+                    .replace("{name}", &common.reference.name)
+                    .replace("{version}", &common.reference.version.to_string()),
+            ),
+            review: Some(
+                tr("Review status at report time: {status}")
+                    .replace("{status}", &review_status_text(common.score_review_status)),
+            ),
+            ..SmallPrint::default()
+        };
+        let mut about = AboutData {
+            versions: records
+                .iter()
+                .find(|r| r.report_id == common.id)
+                .or(records.last())
+                .map(|r| version_line(report, &r.versions))
+                .unwrap_or_default(),
+            ..AboutData::default()
+        };
 
         if let [.., previous, latest] = records
             && let (Some(old), Some(new)) = (
@@ -1378,108 +1243,31 @@ impl TakePage {
                 self.cached(&latest.report_id),
             )
         {
-            let comparison = compare(previous, &old, latest, &new);
-            sections.insert(
-                1,
-                SummarySection {
-                    title: tr("Compared with the previous report"),
-                    rows: vec![row(comparison_line(&comparison), "")],
-                    kind: SectionKind::Comparison,
-                    targets: Vec::new(),
-                },
-            );
-            cards = Some((
-                report_card(&tr("Previous report"), previous, &old),
-                report_card(&tr("Latest report"), latest, &new),
-            ));
+            let comparison = comparison_line(&compare(previous, &old, latest, &new));
+            small.comparison = Some(comparison.clone());
+            about.comparison = Some(AboutComparison {
+                line: comparison,
+                previous: ReportCard::new(tr("Previous report"), previous, &old),
+                latest: ReportCard::new(tr("Latest report"), latest, &new),
+            });
         }
         if let Some((_, earlier)) = records.split_last() {
-            let mut rows = Vec::new();
-            let mut targets = Vec::new();
             for (n, record) in earlier.iter().enumerate() {
                 if let Some(old) = self.cached(&record.report_id) {
-                    rows.push(row(
-                        tr("Report {n}").replace("{n}", &(n + 1).to_string()),
-                        version_line(&old, &record.versions),
-                    ));
-                    targets.push(record.report_id.clone());
+                    about.previous.push(PreviousReport {
+                        title: tr("Report {n}").replace("{n}", &(n + 1).to_string()),
+                        line: version_line(&old, &record.versions),
+                        id: record.report_id.clone(),
+                    });
                 }
-            }
-            if !rows.is_empty() {
-                sections.push(SummarySection {
-                    title: tr("Previous reports"),
-                    rows,
-                    kind: SectionKind::History,
-                    targets,
-                });
             }
         }
 
-        let mut groups = Vec::new();
-        for section in &sections {
-            let group = adw::PreferencesGroup::builder()
-                .title(&section.title)
-                .build();
-            match section.kind {
-                SectionKind::Plain => {
-                    for (title, value) in &section.rows {
-                        group.add(&value_row(title, value));
-                    }
-                }
-                SectionKind::Comparison => {
-                    for (line, _) in &section.rows {
-                        group.add(&value_row(line, ""));
-                    }
-                    if let Some((previous, latest)) = cards.take() {
-                        let flow = gtk::FlowBox::builder()
-                            .selection_mode(gtk::SelectionMode::None)
-                            .homogeneous(true)
-                            .min_children_per_line(1)
-                            .max_children_per_line(2)
-                            .column_spacing(12)
-                            .row_spacing(12)
-                            .margin_top(12)
-                            .build();
-                        flow.append(&previous);
-                        flow.append(&latest);
-                        group.add(&flow);
-                    }
-                }
-                SectionKind::History => {
-                    for ((title, line), target) in section.rows.iter().zip(&section.targets) {
-                        let row = adw::ActionRow::builder()
-                            .title(title)
-                            .subtitle(line)
-                            .use_markup(false)
-                            .activatable(true)
-                            .build();
-                        row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
-                        let weak = self.weak();
-                        let target = target.clone();
-                        row.connect_activated(move |_| {
-                            if let Some(page) = Self::upgrade(&weak) {
-                                page.show_earlier_report(&target);
-                            }
-                        });
-                        group.add(&row);
-                    }
-                }
-            }
-            s.summary.add(&group);
-            groups.push(group);
-        }
-        *s.summary_groups.borrow_mut() = groups;
-        *s.sections.borrow_mut() = sections;
+        let tiles = glance(report, Visibility::Shown);
+        s.panel.update(&tiles, &small);
+        *s.glance.borrow_mut() = tiles;
+        *s.about.borrow_mut() = about;
     }
-}
-
-/// A caption label for the facts above the report.
-fn header_label() -> gtk::Label {
-    gtk::Label::builder()
-        .xalign(0.0)
-        .wrap(true)
-        .css_classes(["caption"])
-        .build()
 }
 
 /// The labelled drop-down row for choosing an occurrence, hidden until it is needed.

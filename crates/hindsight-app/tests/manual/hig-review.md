@@ -16,8 +16,8 @@ Reviewer: ____  Date: ____  Build: ____  GNOME / libadwaita: ____
 - [ ] Titles and button labels use header capitalisation, and labels that open a dialog or chooser end in an ellipsis.
 
 ### Navigation
-- [ ] The sidebar and content follow the split-view pattern, and a take opens as a pushed page with a back button.
-- [ ] The view switcher shows in the header when wide and in the bottom bar when narrow.
+- [ ] There is no list of scores: the score page fills the window, and a take opens as a pushed page with a back button.
+- [ ] The score page's view switcher shows in the header when wide and in the bottom bar when narrow.
 - [ ] Back, Escape and the window's close button behave as in other GNOME apps, and no function is reachable only by a gesture.
 
 ### Dialogs
@@ -34,9 +34,20 @@ Reviewer: ____  Date: ____  Build: ____  GNOME / libadwaita: ____
 
 ### Adaptive layout (FR-029, SC-012)
 - [ ] At 360 px wide, every function is reachable, nothing is clipped, and only the score canvas scrolls sideways.
-- [ ] The split view collapses below 600 sp, and the switcher moves to the bottom bar.
+- [ ] The score page's switcher moves to the bottom bar when narrow.
 - [ ] At the system's largest text scale, labels wrap or truncate with a tooltip, and no control overlaps.
 - [ ] Tables and banners reflow rather than scroll.
+
+### Take page side panel (FR-034, FR-035, FR-029)
+- [ ] The notation fills the page, and the panel sits on its start side with the three tiles above the selected note's details.
+- [ ] The concert pitch is the first tile, larger than the others, and is visible without scrolling or selecting anything.
+- [ ] F9 and the header toggle show and hide the panel, and both stay in step.
+- [ ] While the panel is hidden, the header shows "A4 ≈ … Hz" and one line under the notation shows the selected note's details.
+- [ ] Below 720 sp the panel starts hidden and opens over the notation, and Escape or the toggle closes it.
+- [ ] At 360 px the notation and every function stay usable with the panel open or closed.
+- [ ] No tile carries its meaning by colour alone: each has a word or figure and a phrase, and each is labelled for screen readers.
+- [ ] **About this analysis** opens a dialog with the versions, the comparison and the earlier reports.
+- [ ] With ear training on and the take unrated, neither the panel nor the header shows any figure.
 
 ### Keyboard (FR-030)
 - [ ] Every function can be done with the keyboard alone, using the shortcuts in the contract.
@@ -63,16 +74,17 @@ Reviewer: ____  Date: ____  Build: ____  GNOME / libadwaita: ____
 |---|---|---|---|
 | | | | |
 
-## 2. Orca check of the Notes table (FR-030)
+## 2. Orca check of announced note details (FR-016, FR-030)
 
-Run with Orca on, in the Notation and Notes views of an analysed take.
+Run with Orca on, on an analysed take.
+The canvas selection is the only route to exact deviations, so this check must pass (ADR 0027).
 
-- [ ] Opening the Notes view announces the table and its column headers.
-- [ ] Moving by row announces measure, note, cents, ms and status in one reading.
-- [ ] The cents and ms values are announced with their sign and unit, and match the details panel to ±0.1 cent and ±1 ms.
-- [ ] The row order is the order in the score.
-- [ ] On the canvas, ← and → announce each note's pitch, measure, beat, and deviations.
-- [ ] Selecting a row and selecting the same note on the canvas give the same announcement.
+- [ ] Opening the take page announces the notation and the panel's tiles, concert pitch first.
+- [ ] On the canvas, ← and → announce each note's pitch, measure, beat, string, position, cents, milliseconds and status in one reading.
+- [ ] ↑ and ↓ move by system, and Home and End go to the first and last note, each announced.
+- [ ] The cents and milliseconds are announced with their sign and unit, and match the details in the panel to ±0.1 cent and ±1 ms.
+- [ ] With the panel hidden, the announcement and the line under the notation are the same text.
+- [ ] Notes are read in the order of the score.
 - [ ] With ear training on and the take unrated, nothing announces a figure, a mark or an outcome.
 
 ## 3. Usability test of the deviation marks (SC-008)

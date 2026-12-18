@@ -1,15 +1,15 @@
-//! The Preferences dialog. The one setting lives in the engine for the session, so no GSettings
-//! schema is involved.
+//! The Preferences dialog. The one setting lives in the session, so no GSettings schema is
+//! involved and the dialog works while no score is loaded.
 
 use std::cell::Cell;
 use std::rc::Rc;
 
 use gtk4 as gtk;
-use hindsight_core::{Engine, SettingsUpdate};
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
 use crate::i18n::tr;
+use crate::session::Session;
 
 /// Widget names, so tests can find widgets by name.
 pub mod names {
@@ -17,17 +17,17 @@ pub mod names {
     pub const EAR_TRAINING: &str = "ear-training-switch";
 }
 
-/// The dialog, not yet shown. The switch starts at the engine's current setting.
-pub fn build(engine: &Engine) -> adw::PreferencesDialog {
-    build_with(engine, || {})
+/// The dialog, not yet shown. The switch starts at the session's current setting.
+pub fn build(session: &Rc<Session>) -> adw::PreferencesDialog {
+    build_with(session, || {})
 }
 
-/// Like [`build`]; `on_changed` runs after the engine accepted a new setting.
-pub fn build_with(engine: &Engine, on_changed: impl Fn() + 'static) -> adw::PreferencesDialog {
-    let current = engine
-        .settings()
-        .map(|s| s.ear_training_enabled)
-        .unwrap_or(false);
+/// Like [`build`]; `on_changed` runs after the session accepted a new setting.
+pub fn build_with(
+    session: &Rc<Session>,
+    on_changed: impl Fn() + 'static,
+) -> adw::PreferencesDialog {
+    let current = session.ear_training();
 
     let switch = adw::SwitchRow::builder()
         .name(names::EAR_TRAINING)
@@ -52,17 +52,14 @@ pub fn build_with(engine: &Engine, on_changed: impl Fn() + 'static) -> adw::Pref
 
     // Reverting a refused change must not apply it again.
     let reverting = Rc::new(Cell::new(false));
-    let engine = engine.clone();
+    let session = session.clone();
     let weak = dialog.downgrade();
     switch.connect_active_notify(move |switch| {
         if reverting.get() {
             return;
         }
         let wanted = switch.is_active();
-        let update = SettingsUpdate {
-            ear_training_enabled: Some(wanted),
-        };
-        if engine.set_settings(update).is_ok() {
+        if session.set_ear_training(wanted).is_ok() {
             on_changed();
         } else {
             reverting.set(true);
@@ -77,17 +74,17 @@ pub fn build_with(engine: &Engine, on_changed: impl Fn() + 'static) -> adw::Pref
 }
 
 /// Builds the dialog and shows it over `parent`.
-pub fn present(parent: &impl IsA<gtk::Widget>, engine: &Engine) -> adw::PreferencesDialog {
-    present_with(parent, engine, || {})
+pub fn present(parent: &impl IsA<gtk::Widget>, session: &Rc<Session>) -> adw::PreferencesDialog {
+    present_with(parent, session, || {})
 }
 
 /// Like [`present`], with the callback of [`build_with`].
 pub fn present_with(
     parent: &impl IsA<gtk::Widget>,
-    engine: &Engine,
+    session: &Rc<Session>,
     on_changed: impl Fn() + 'static,
 ) -> adw::PreferencesDialog {
-    let dialog = build_with(engine, on_changed);
+    let dialog = build_with(session, on_changed);
     dialog.present(Some(parent));
     dialog
 }

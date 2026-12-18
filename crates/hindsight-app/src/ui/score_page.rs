@@ -1,5 +1,5 @@
-//! The content page of one score: a header with its title and review status, and an
-//! `AdwViewStack` with the Score, Takes and Overview pages.
+//! The page of the loaded score: a header with its title, review status, **Open Score…** and the
+//! main menu, and an `AdwViewStack` with the Score, Takes and Overview pages.
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
@@ -16,7 +16,8 @@ use crate::i18n::{ntr, tr};
 use crate::ui::dialogs;
 use crate::ui::overview::Overview;
 use crate::ui::score_canvas::{CANVAS_INSET, ScoreCanvas};
-use crate::ui::score_list::{provenance_words, review_status_words};
+use crate::ui::score_words::{provenance_words, review_status_words};
+use crate::ui::window::open_button;
 use hindsight_app::present::errors::{ErrorContext, reason_sentence};
 use hindsight_app::present::format;
 use hindsight_app::present::gate::{Visibility, gate};
@@ -35,7 +36,7 @@ pub mod names {
     pub const HEADER_TITLE: &str = "score-title";
     pub const HEADER_BADGE: &str = "score-status-badge";
     pub const ADD_TAKES: &str = "add-takes";
-    pub const CLASH_BANNER: &str = "name-clash-banner";
+    pub const OPEN_BUTTON: &str = "score-open-score";
     pub const CONSISTENCY_BANNER: &str = "consistency-banner";
     pub const ISSUE_LIST: &str = "consistency-issues";
     pub const ORIGIN_ROW: &str = "origin-row";
@@ -351,11 +352,11 @@ struct Inner {
     title: gtk::Label,
     badge: gtk::Label,
     add_takes: gtk::Button,
+    open_button: gtk::Button,
     stack: adw::ViewStack,
     switcher: adw::ViewSwitcher,
     switcher_bar: adw::ViewSwitcherBar,
 
-    clash: adw::Banner,
     consistency: adw::Banner,
     issues: gtk::ListBox,
     issues_box: gtk::Box,
@@ -381,7 +382,7 @@ struct Inner {
     on_choose: RefCell<Vec<TakeListener>>,
 }
 
-/// The page of the selected score. Clones share the widgets.
+/// The page of the loaded score. Clones share the widgets.
 #[derive(Clone)]
 pub struct ScorePage {
     inner: Rc<Inner>,
@@ -389,7 +390,8 @@ pub struct ScorePage {
 
 impl ScorePage {
     /// An empty page over `session`; call [`set_score`](ScorePage::set_score) to fill it.
-    pub fn new(session: Rc<Session>) -> ScorePage {
+    /// `menu_button` is the main menu in the page's header.
+    pub fn new(session: Rc<Session>, menu_button: &gtk::MenuButton) -> ScorePage {
         let stack = adw::ViewStack::builder().name(names::VIEW_STACK).build();
         let switcher = adw::ViewSwitcher::builder()
             .name(names::VIEW_SWITCHER)
@@ -419,15 +421,17 @@ impl ScorePage {
             .can_shrink(true)
             .action_name("win.add-takes")
             .build();
+        // The header is too narrow for the label, which would shrink to an ellipsis.
+        let open_button = open_button(names::OPEN_BUTTON);
+        open_button.set_icon_name("document-open-symbolic");
+        open_button.update_property(&[gtk::accessible::Property::Label(&tr("Open Score…"))]);
         let header = adw::HeaderBar::new();
         header.set_title_widget(Some(&switcher));
+        header.pack_start(&open_button);
         header.pack_start(&title_box);
+        header.pack_end(menu_button);
         header.pack_end(&add_takes);
 
-        let clash = adw::Banner::builder()
-            .name(names::CLASH_BANNER)
-            .use_markup(false)
-            .build();
         let consistency = adw::Banner::builder()
             .name(names::CONSISTENCY_BANNER)
             .use_markup(false)
@@ -496,7 +500,6 @@ impl ScorePage {
             .child(&score_viewport)
             .build();
         let score_tab = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        score_tab.append(&clash);
         score_tab.append(&score_scroller);
 
         let takes_list = gtk::ListBox::builder()
@@ -574,10 +577,10 @@ impl ScorePage {
             title,
             badge: header_badge,
             add_takes,
+            open_button,
             stack,
             switcher,
             switcher_bar,
-            clash,
             consistency,
             issues,
             issues_box,
@@ -713,9 +716,9 @@ impl ScorePage {
         &self.inner.badge
     }
 
-    /// The banner that warns about another score with the same title.
-    pub fn name_clash_banner(&self) -> &adw::Banner {
-        &self.inner.clash
+    /// The **Open Score…** button in the header.
+    pub fn open_button(&self) -> &gtk::Button {
+        &self.inner.open_button
     }
 
     /// The banner that says the score failed the time-signature check.
@@ -822,15 +825,6 @@ impl ScorePage {
         inner.review_row.set_subtitle(&words);
         inner.origin_row.set_subtitle(&origin_words(summary));
 
-        let clash = summary.warnings.iter().any(|w| w.code == "name_conflict");
-        if clash {
-            inner.clash.set_title(
-                &tr("Another score titled “{title}” is open with different content.")
-                    .replace("{title}", &summary.title),
-            );
-        }
-        inner.clash.set_revealed(clash);
-
         let refusal = takes_refusal(summary);
         match &refusal {
             Some(reason) => {
@@ -890,11 +884,11 @@ impl ScorePage {
     /// Rebuilds the take rows when the takes changed, then updates each row.
     fn refresh_takes(&self, summary: &ScoreSummary) {
         let inner = &self.inner;
-        let engine = &inner.session.engine;
+        let Ok(engine) = inner.session.engine() else {
+            return;
+        };
         let takes = engine.takes(&summary.id).unwrap_or_default();
-        let settings = engine.settings().unwrap_or(Settings {
-            ear_training_enabled: false,
-        });
+        let settings = inner.session.settings();
 
         let same = {
             let rows = inner.take_rows.borrow();
@@ -942,7 +936,10 @@ impl ScorePage {
     /// Shows a take's status and the detail lines under it.
     fn update_row(&self, row: &TakeRow, take: &Take, settings: &Settings) {
         let session = &self.inner.session;
-        let analyses = session.engine.analyses(&take.id).unwrap_or_default();
+        let analyses = session
+            .engine()
+            .and_then(|e| e.analyses(&take.id))
+            .unwrap_or_default();
         let earlier = session.earlier_report(&take.id);
         let visibility = gate(settings, take, !session.report_records(&take.id).is_empty());
         // A report that was returned stays shown after ear training is switched on.
@@ -1015,7 +1012,14 @@ impl ScorePage {
     fn refresh_overview(&self, summary: &ScoreSummary) {
         let inner = &self.inner;
         let report = (summary.take_count > 0)
-            .then(|| inner.session.engine.aggregate_report(&summary.id).ok())
+            .then(|| {
+                inner
+                    .session
+                    .engine()
+                    .ok()?
+                    .aggregate_report(&summary.id)
+                    .ok()
+            })
             .flatten();
         match report {
             Some(report) => {

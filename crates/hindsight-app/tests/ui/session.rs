@@ -1,30 +1,45 @@
-//! The session against a real engine, and the score list and dialogs it feeds.
+//! The session against a real engine, and the dialogs it feeds.
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use gtk4 as gtk;
 use hindsight_app::present::import::{ImportState, PendingImport};
 use hindsight_app::session::{ImportReply, Session};
 use hindsight_core::{
-    AnalysisState, DeclaredProvenance, EngineConfig, ErrorKind, ReviewStatus, ScoreId,
-    SettingsUpdate, TakeId, TakeState,
+    AnalysisState, DeclaredProvenance, EngineConfig, ErrorKind, ReviewStatus, ScoreId, TakeId,
+    TakeState,
 };
 use libadwaita::prelude::*;
 
 use crate::Test;
 use crate::support::{self, TempDir, TestSession};
 use crate::ui::dialogs::{OriginAnswer, OriginDialog, PartDialog, ReviewDialog};
-use crate::ui::score_list::ScoreList;
 
 /// The tests of this module.
 pub fn tests() -> Vec<Test> {
     vec![
         Test::new(
-            "session::import_then_duplicate_then_name_clash",
+            "session::import_loads_stages_or_reports_already_loaded",
             import_replies,
+        ),
+        Test::new("session::no_score_means_no_engine", no_score_no_engine),
+        Test::new(
+            "session::commit_swaps_the_engine_and_drops_the_old_score",
+            commit_staged,
+        ),
+        Test::new(
+            "session::discard_shuts_the_staged_engine_down",
+            discard_staged,
+        ),
+        Test::new(
+            "session::failed_import_and_cancelled_part_keep_the_loaded_score",
+            failed_import_keeps_loaded,
+        ),
+        Test::new(
+            "session::ear_training_belongs_to_the_session",
+            ear_training_setting,
         ),
         Test::new("session::import_asks_for_a_part", import_part),
         Test::new("session::import_failure_has_a_sentence", import_failure),
@@ -50,7 +65,6 @@ pub fn tests() -> Vec<Test> {
             "session::gate_withholds_the_report_until_rated",
             gate_holds_report,
         ),
-        Test::new("session::score_list_rows_and_selection", score_list),
         Test::new("session::origin_dialog_defaults_and_answers", origin_dialog),
         Test::new("session::part_and_review_dialogs", part_and_review_dialogs),
     ]
@@ -72,20 +86,21 @@ fn import(session: &Session, name: &str, status: ReviewStatus) -> ImportReply {
 /// The id of a score fixture imported without complaint.
 fn imported(session: &Session, name: &str) -> ScoreId {
     match import(session, name, ReviewStatus::Unreviewed) {
-        ImportReply::Imported(s) | ImportReply::NameClash(s) => s.id,
+        ImportReply::Imported(s) => s.id,
         other => panic!("{name}: {other:?}"),
     }
 }
 
 /// The takes of a score, read from the engine.
 fn takes_of(session: &Session, score: &ScoreId) -> Vec<hindsight_core::Take> {
-    session.engine.takes(score).unwrap()
+    session.engine().unwrap().takes(score).unwrap()
 }
 
 /// The state of the take's newest analysis.
 fn latest_state(session: &Session, take: &TakeId) -> Option<AnalysisState> {
     session
-        .engine
+        .engine()
+        .unwrap()
         .analyses(take)
         .unwrap()
         .last()
@@ -100,7 +115,13 @@ fn settled(session: &Session, take: &TakeId) -> bool {
     )
 }
 
-/// An import is answered as imported, then duplicate, then name clash.
+/// The private directories the engines of the session keep in its work directory.
+fn engine_dirs(ts: &TestSession) -> usize {
+    fs::read_dir(ts.work_dir()).unwrap().count()
+}
+
+/// The first import loads, the same file is already loaded, and a changed file with the same
+/// title is staged without a name clash.
 fn import_replies() {
     let ts = TestSession::new();
     let session = &ts.session;
@@ -113,20 +134,217 @@ fn import_replies() {
     };
     assert_eq!(pending.state(), ImportState::Imported);
     assert_eq!(first.review_status, ReviewStatus::Checked);
+    assert_eq!(session.loaded().unwrap().id, first.id);
 
-    match import(session, "scale_g_major.musicxml", ReviewStatus::Unreviewed) {
-        ImportReply::Duplicate { existing } => assert_eq!(existing.unwrap().id, first.id),
-        other => panic!("{other:?}"),
-    }
+    let mut again = PendingImport::new(support::score("scale_g_major.musicxml"), false);
+    again.start();
+    again.confirm_origin(DeclaredProvenance::HandAuthored, ReviewStatus::Unreviewed);
+    assert_eq!(
+        block_on(session.import(&mut again)),
+        ImportReply::AlreadyLoaded
+    );
+    assert_eq!(again.state(), ImportState::AlreadyLoaded);
+    assert_eq!(session.loaded().unwrap().id, first.id);
+    assert_eq!(engine_dirs(&ts), 1, "the second engine is shut down");
+
+    let ImportReply::Staged(edited) = import(
+        session,
+        "scale_g_major_edited.musicxml",
+        ReviewStatus::Unreviewed,
+    ) else {
+        panic!("a changed file is staged");
+    };
+    assert_eq!(edited.title, first.title);
+    assert!(edited.warnings.iter().all(|w| w.code != "name_conflict"));
+    assert_eq!(
+        session.loaded().unwrap().id,
+        first.id,
+        "staging changes nothing"
+    );
+    assert_eq!(session.scores().unwrap().len(), 1);
+}
+
+/// While nothing is loaded there is no engine, and reads come back empty.
+fn no_score_no_engine() {
+    let ts = TestSession::new();
+    let session = &ts.session;
+    let err = session.engine().unwrap_err();
+    assert_eq!(err.kind, ErrorKind::NotFound);
+    assert!(session.loaded().is_none());
+    assert!(session.scores().unwrap().is_empty());
+    assert_eq!(engine_dirs(&ts), 0, "no engine, no work directory");
+    assert!(session.commit_staged().is_none());
+
+    imported(session, "scale_g_major.musicxml");
+    assert!(session.engine().is_ok());
+    assert_eq!(engine_dirs(&ts), 1);
+}
+
+/// Committing the staged score makes it the loaded one, shuts the old engine down and forgets
+/// everything that belonged to the old score.
+fn commit_staged() {
+    let ts = TestSession::new();
+    let session = &ts.session;
+    let old_id = imported(session, "scale_g_major.musicxml");
+    let old_engine = session.engine().unwrap();
+    let take = session
+        .add_takes(&old_id, &[support::media("scale_g_major.m4a")])
+        .unwrap()
+        .remove(0);
+    assert!(support::wait_for(|| settled(session, &take.id)));
+    assert!(support::wait_for(|| session.polling.borrow().is_none()));
+    assert_eq!(session.report_records(&take.id).len(), 1);
+    let before = session.generation();
+
+    let ImportReply::Staged(new) =
+        import(session, "bad_measure.musicxml", ReviewStatus::Unreviewed)
+    else {
+        panic!("a different file is staged");
+    };
+    assert!(
+        old_engine.takes(&old_id).is_ok(),
+        "the old engine works until the commit"
+    );
+    assert_eq!(session.generation(), before);
+    assert_eq!(engine_dirs(&ts), 2);
+
+    let changes = Rc::new(Cell::new(0));
+    let seen = changes.clone();
+    session.connect_changed(move || seen.set(seen.get() + 1));
+    assert_eq!(session.commit_staged().unwrap().id, new.id);
+    assert_eq!(changes.get(), 1);
+    assert_eq!(session.generation(), before + 1);
+    assert_eq!(session.loaded().unwrap().id, new.id);
+    assert_eq!(session.scores().unwrap().len(), 1);
+    assert_eq!(engine_dirs(&ts), 1);
+
+    let err = old_engine.takes(&old_id).unwrap_err();
+    assert_eq!(err.kind, ErrorKind::Internal, "the old engine is shut down");
+    assert!(session.engine().unwrap().take(&take.id).is_err());
+    assert!(session.report_records(&take.id).is_empty());
+    assert!(session.report_history.borrow().is_empty());
+    assert!(session.attach_queue.borrow().is_empty());
+    assert!(session.media_failure(&take.id).is_none());
+    assert!(session.score(&old_id).is_err());
+    assert!(
+        session.commit_staged().is_none(),
+        "nothing is staged any more"
+    );
+
+    // The first file is a new score again, without its takes.
+    let ImportReply::Staged(back) =
+        import(session, "scale_g_major.musicxml", ReviewStatus::Unreviewed)
+    else {
+        panic!("staged");
+    };
+    assert_eq!(back.take_count, 0);
+}
+
+/// Discarding the staged score shuts its engine down and leaves the loaded score alone.
+fn discard_staged() {
+    let ts = TestSession::new();
+    let session = &ts.session;
+    let id = imported(session, "scale_g_major.musicxml");
+    let before = session.generation();
+    import(session, "bad_measure.musicxml", ReviewStatus::Unreviewed);
+    assert_eq!(engine_dirs(&ts), 2);
+
+    session.discard_staged();
+    assert_eq!(engine_dirs(&ts), 1);
+    assert!(session.commit_staged().is_none());
+    assert_eq!(session.loaded().unwrap().id, id);
+    assert_eq!(session.generation(), before);
+
+    // A later import replaces a score that was left staged.
+    import(session, "bad_measure.musicxml", ReviewStatus::Unreviewed);
+    import(
+        session,
+        "scale_g_major_edited.musicxml",
+        ReviewStatus::Unreviewed,
+    );
+    assert_eq!(engine_dirs(&ts), 2, "at most one staged engine");
+}
+
+/// A failed import and a cancelled Choose Part leave the loaded score and its takes as they were.
+fn failed_import_keeps_loaded() {
+    let ts = TestSession::new();
+    let session = &ts.session;
+    let id = imported(session, "scale_g_major.musicxml");
+    let take = session
+        .add_takes(&id, &[support::media("scale_g_major.m4a")])
+        .unwrap()
+        .remove(0);
+    assert!(support::wait_for(|| settled(session, &take.id)));
+    assert!(support::wait_for(|| session.polling.borrow().is_none()));
+    let before = session.generation();
+
+    let dir = TempDir::new("broken");
+    let path = dir.path().join("broken.musicxml");
+    fs::write(&path, "this is not xml").unwrap();
+    let mut pending = PendingImport::new(&path, false);
+    pending.start();
+    pending.confirm_origin(DeclaredProvenance::HandAuthored, ReviewStatus::Unreviewed);
     assert!(matches!(
-        import(
-            session,
-            "scale_g_major_edited.musicxml",
-            ReviewStatus::Unreviewed
-        ),
-        ImportReply::NameClash(_)
+        block_on(session.import(&mut pending)),
+        ImportReply::Failed(_)
     ));
-    assert_eq!(session.scores().unwrap().len(), 2);
+    assert_eq!(engine_dirs(&ts), 1, "the new engine is shut down at once");
+
+    let mut part = PendingImport::new(support::score("ambiguous_parts.musicxml"), false);
+    part.start();
+    part.confirm_origin(DeclaredProvenance::HandAuthored, ReviewStatus::Unreviewed);
+    assert!(matches!(
+        block_on(session.import(&mut part)),
+        ImportReply::NeedsPart(_)
+    ));
+    assert!(part.cancel());
+    assert_eq!(engine_dirs(&ts), 1);
+
+    assert_eq!(session.loaded().unwrap().id, id);
+    assert_eq!(session.generation(), before);
+    assert_eq!(takes_of(session, &id).len(), 1);
+    assert_eq!(session.report_records(&take.id).len(), 1);
+}
+
+/// The setting is the player's: it is kept with no score and given to every new engine.
+fn ear_training_setting() {
+    let ts = TestSession::new();
+    let session = &ts.session;
+    assert!(!session.ear_training());
+    session.set_ear_training(true).unwrap();
+    assert!(session.ear_training());
+    assert!(session.settings().ear_training_enabled);
+
+    imported(session, "scale_g_major.musicxml");
+    assert!(
+        session
+            .engine()
+            .unwrap()
+            .settings()
+            .unwrap()
+            .ear_training_enabled
+    );
+
+    session.set_ear_training(false).unwrap();
+    assert!(
+        !session
+            .engine()
+            .unwrap()
+            .settings()
+            .unwrap()
+            .ear_training_enabled
+    );
+    import(session, "bad_measure.musicxml", ReviewStatus::Unreviewed);
+    session.set_ear_training(true).unwrap();
+    session.commit_staged().unwrap();
+    assert!(
+        session
+            .engine()
+            .unwrap()
+            .settings()
+            .unwrap()
+            .ear_training_enabled
+    );
 }
 
 /// A score with ambiguous parts asks for one and imports once it is chosen.
@@ -260,7 +478,7 @@ fn takes_pipeline() {
     );
     assert!(support::wait_for(|| session.polling.borrow().is_none()));
     for take in &created {
-        let analyses = session.engine.analyses(&take.id).unwrap();
+        let analyses = session.engine().unwrap().analyses(&take.id).unwrap();
         assert_eq!(analyses.len(), 1);
         assert_eq!(analyses[0].state, AnalysisState::Succeeded);
         let records = session.report_records(&take.id);
@@ -293,7 +511,7 @@ fn retry_media() {
         .is_some()));
     let sentence = session.media_failure(&take.id).unwrap();
     assert!(sentence.contains("not_audio.flac"), "{sentence}");
-    let rejected = session.engine.take(&take.id).unwrap();
+    let rejected = session.engine().unwrap().take(&take.id).unwrap();
     assert_eq!(rejected.state, TakeState::Receiving);
     assert!(rejected.last_media_error.is_some());
     assert!(session.polling.borrow().is_none());
@@ -302,7 +520,13 @@ fn retry_media() {
     assert!(session.media_failure(&take.id).is_none());
     assert!(support::wait_for(|| settled(session, &take.id)));
     assert_eq!(
-        session.engine.take(&take.id).unwrap().label.as_deref(),
+        session
+            .engine()
+            .unwrap()
+            .take(&take.id)
+            .unwrap()
+            .label
+            .as_deref(),
         Some("not_audio.flac")
     );
 }
@@ -324,7 +548,8 @@ fn analyse_again() {
     assert!(session.polling.borrow().is_some());
     assert!(support::wait_for(|| {
         session
-            .engine
+            .engine()
+            .unwrap()
             .analyses(&take.id)
             .unwrap()
             .iter()
@@ -379,7 +604,8 @@ fn stored_copy_changed() {
     session.analyse_again(&take.id).unwrap();
     assert!(support::wait_for(|| {
         session
-            .engine
+            .engine()
+            .unwrap()
             .analyses(&take.id)
             .unwrap()
             .last()
@@ -387,7 +613,13 @@ fn stored_copy_changed() {
     }));
     assert!(support::wait_for(|| session.polling.borrow().is_none()));
 
-    let failed = session.engine.analyses(&take.id).unwrap().pop().unwrap();
+    let failed = session
+        .engine()
+        .unwrap()
+        .analyses(&take.id)
+        .unwrap()
+        .pop()
+        .unwrap();
     assert_eq!(failed.error.unwrap().code, "stored_copy_changed");
     assert_eq!(session.report_records(&take.id), before);
     assert_eq!(
@@ -402,12 +634,7 @@ fn stored_copy_changed() {
 fn gate_holds_report() {
     let ts = TestSession::new();
     let session = &ts.session;
-    session
-        .engine
-        .set_settings(SettingsUpdate {
-            ear_training_enabled: Some(true),
-        })
-        .unwrap();
+    session.set_ear_training(true).unwrap();
     let id = imported(session, "scale_g_major.musicxml");
     let take = session
         .add_takes(&id, &[support::media("scale_g_major.m4a")])
@@ -423,7 +650,11 @@ fn gate_holds_report() {
     assert!(session.take_report(&take.id).unwrap().is_none());
     assert!(session.report_records(&take.id).is_empty());
 
-    session.engine.set_rating(&take.id, "average").unwrap();
+    session
+        .engine()
+        .unwrap()
+        .set_rating(&take.id, "average")
+        .unwrap();
     let report = session
         .take_report(&take.id)
         .unwrap()
@@ -431,64 +662,6 @@ fn gate_holds_report() {
     assert_eq!(report.take_id, take.id);
     assert_eq!(session.report_records(&take.id).len(), 1);
     assert_ne!(ErrorKind::RatingRequired, ErrorKind::NotFound);
-}
-
-/// The score list shows badges, keeps its selection across a rebuild and reports selections.
-fn score_list() {
-    let ts = TestSession::new();
-    let session = &ts.session;
-    let good = imported(session, "scale_g_major.musicxml");
-    let bad = imported(session, "bad_measure.musicxml");
-    let scores = session.scores().unwrap();
-
-    let list = ScoreList::new();
-    let picked: Rc<RefCell<Vec<Option<ScoreId>>>> = Rc::default();
-    let log = picked.clone();
-    list.connect_selected(move |id| log.borrow_mut().push(id));
-    list.set_scores(&scores);
-    assert_eq!(list.len(), 2);
-    assert!(picked.borrow().is_empty(), "a rebuild selects nothing");
-
-    list.select(&bad);
-    assert_eq!(list.selected(), Some(bad.clone()));
-    assert_eq!(*picked.borrow(), vec![Some(bad.clone())]);
-
-    session
-        .set_review_status(&good, ReviewStatus::Checked)
-        .unwrap();
-    list.set_scores(&session.scores().unwrap());
-    assert_eq!(
-        list.selected(),
-        Some(bad.clone()),
-        "selection survives a rebuild"
-    );
-    assert_eq!(picked.borrow().len(), 1);
-
-    let labels = |row: &gtk::Widget| {
-        let mut out = Vec::new();
-        let mut stack = vec![row.clone()];
-        while let Some(w) = stack.pop() {
-            if let Some(label) = w.downcast_ref::<gtk::Label>() {
-                out.push(label.label().to_string());
-            }
-            let mut child = w.first_child();
-            while let Some(c) = child {
-                child = c.next_sibling();
-                stack.push(c);
-            }
-        }
-        out
-    };
-    let rows: Vec<_> = (0..2)
-        .map(|i| list.widget().row_at_index(i).unwrap())
-        .collect();
-    let first = labels(rows[0].upcast_ref());
-    let second = labels(rows[1].upcast_ref());
-    assert!(first.contains(&"Checked".to_string()) && !first.contains(&"Inconsistent".to_string()));
-    assert!(
-        second.contains(&"Unreviewed".to_string()) && second.contains(&"Inconsistent".to_string())
-    );
-    assert!(first.contains(&"Written by hand".to_string()));
 }
 
 /// The Score Origin dialog starts at its defaults and answers with the controls as set.

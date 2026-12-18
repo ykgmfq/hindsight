@@ -9,7 +9,7 @@ use gtk4 as gtk;
 use gtk4::{gdk, gio, gsk};
 use libadwaita as adw;
 
-use hindsight_core::{DeclaredProvenance, ImportScore, Notation};
+use hindsight_core::Notation;
 use hindsight_notation::{
     AboveShape, BelowShape, DEFAULT_STAFF_SPACE, HeadShape, Mark, Role, Tier,
 };
@@ -95,18 +95,12 @@ impl Drop for SchemeGuard {
 
 /// The notation of a score fixture imported into the session.
 fn notation(session: &TestSession, file: &str) -> Notation {
-    let mut request = ImportScore::new(support::score(file));
-    request.provenance = Some(DeclaredProvenance::HandAuthored);
-    let summary = session
+    let id = crate::report::import(&session.session, file);
+    (*session
         .session
-        .engine
-        .import_score(request)
-        .expect("import the score");
-    session
-        .session
-        .engine
-        .notation(&summary.id)
-        .expect("notation of the score")
+        .notation(&id)
+        .expect("notation of the score"))
+    .clone()
 }
 
 /// A canvas in a scrolled window of a fixed size.

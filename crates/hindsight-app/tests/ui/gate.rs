@@ -8,8 +8,9 @@ use gtk::gdk;
 use gtk4 as gtk;
 use hindsight_app::present::format;
 use hindsight_app::present::gate::{Visibility, gate as ask_gate};
+use hindsight_app::present::glance::{Glance, glance};
 use hindsight_app::present::take_status::take_status;
-use hindsight_core::{ErrorKind, Rating, SettingsUpdate, TakeReport};
+use hindsight_core::{ErrorKind, Rating, TakeReport};
 use libadwaita::prelude::*;
 
 use crate::Test;
@@ -45,20 +46,19 @@ pub fn tests() -> Vec<Test> {
             "gate::preferences_switch_reaches_open_pages",
             preferences_reach_pages,
         ),
+        Test::new(
+            "gate::preferences_work_without_a_score_and_survive_replacing_it",
+            preferences_without_a_score,
+        ),
     ]
 }
 
 /// Analyses run on a worker thread, so waits for them are long.
 const ANALYSIS: Duration = Duration::from_secs(180);
 
-/// Switches ear training on or off in the engine.
+/// Switches ear training on or off for the session, whether or not a score is loaded.
 fn ear_training(ts: &TestSession, on: bool) {
-    ts.session
-        .engine
-        .set_settings(SettingsUpdate {
-            ear_training_enabled: Some(on),
-        })
-        .unwrap();
+    ts.session.set_ear_training(on).unwrap();
 }
 
 /// What the engine reports for the fixture take, made with ear training off in a session of
@@ -72,7 +72,7 @@ fn reference() -> TakeReport {
     let score = import(&ts.session, "scale_g_major.musicxml");
     let take = add_take(&ts.session, &score, support::media("scale_g_major.m4a"));
     finish(&ts.session, &take);
-    let report = ts.session.engine.take_report(&take).unwrap();
+    let report = ts.session.engine().unwrap().take_report(&take).unwrap();
     CACHE.with(|c| *c.borrow_mut() = Some(report.clone()));
     report
 }
@@ -90,9 +90,13 @@ fn report_words(report: &TakeReport) -> Vec<String> {
     ]
 }
 
-/// The measured values of the take.
+/// The measured values of the take, with the concert pitch and the tile figures.
 fn values(report: &TakeReport) -> Vec<String> {
+    let tiles = glance(report, Visibility::Shown);
     let mut out = vec![format::cents_text(report.tuning_offset_cents.unwrap())];
+    out.push(tiles.pitch.unwrap().headline);
+    out.extend(tiles.accuracy.map(|a| a.figure));
+    out.extend(tiles.tempo.map(|t| t.word));
     for n in &report.notes {
         out.push(format::cents_text(n.deviation_cents.unwrap()));
         out.push(format::ms_text(n.onset_deviation_ms.unwrap()));
@@ -117,8 +121,9 @@ fn assert_nothing_shown(page: &TakePage, figures: &[String]) {
     }
     assert!(page.shown_report().is_none());
     assert_eq!(page.mark_count(), 0);
-    assert_eq!(page.notes_table().n_rows(), 0);
-    assert!(page.summary_sections().is_empty());
+    assert_eq!(page.glance(), Glance::default());
+    assert!(page.header_title().subtitle().is_empty());
+    assert!(!page.panel_toggle().is_visible());
     assert!(page.detail_rows().is_empty());
     assert!(page.details_text().is_empty());
     assert!(page.announcements().is_empty());
@@ -161,7 +166,7 @@ fn unrated_shows_only_the_prompt() {
     assert_nothing_shown(&page, &figures);
 
     // The row words of the same take, from the pure status function.
-    let engine = &ts.session.engine;
+    let engine = &ts.session.engine().unwrap();
     let current = engine.take(&take).unwrap();
     let analyses = engine.analyses(&take).unwrap();
     let status = take_status(&current, analyses.last(), &engine.settings().unwrap(), None);
@@ -182,7 +187,6 @@ fn unrated_shows_only_the_prompt() {
     let id = reference().notes[0].note_id.clone();
     page.canvas().emit_by_name::<()>("note-selected", &[&id]);
     page.select_note(&id);
-    page.notes_table().select_note(&id);
     let keys: gtk::EventControllerKey = page
         .canvas()
         .observe_controllers()
@@ -254,8 +258,15 @@ fn rating_returns_the_report() {
             &shown,
             &tr("Your rating: {rating}").replace("{rating}", &words)
         ));
-        assert!(has(&shown, &tr("Tuning offset")));
+        let pitch = page.glance().pitch.expect("a pitch tile").headline;
+        assert!(has(&shown, &pitch), "the tile appears once rated");
         assert!(page.mark_count() > 0);
+
+        // The header shows the same pitch while the panel is hidden.
+        assert!(page.header_title().subtitle().is_empty());
+        page.split_view().set_show_sidebar(false);
+        assert_eq!(page.header_title().subtitle(), pitch);
+        page.split_view().set_show_sidebar(true);
 
         // Unchangeable: no way to rate again in the page or in the engine.
         for name in [
@@ -270,13 +281,21 @@ fn rating_returns_the_report() {
         }
         let err = ts
             .session
-            .engine
+            .engine()
+            .unwrap()
             .set_rating(take, "poor")
             .expect_err("rating is locked");
         assert_eq!(err.kind, ErrorKind::RatingLocked);
         assert_eq!(ts.session.report_records(take).len(), 1);
         assert_eq!(
-            ts.session.engine.take(take).unwrap().rating.unwrap().value,
+            ts.session
+                .engine()
+                .unwrap()
+                .take(take)
+                .unwrap()
+                .rating
+                .unwrap()
+                .value,
             rating
         );
     }
@@ -351,11 +370,10 @@ fn wait_row_text(fx: &Fixture, index: usize, words: &str) -> TakeRow {
     row_of(fx, index).unwrap()
 }
 
-/// Imports the scale fixture through the window and selects it.
+/// Imports the scale fixture through the window.
 fn scale_in_window(fx: &Fixture) -> hindsight_core::ScoreId {
-    let score = fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
-    fx.window.score_list().select(&score.id);
-    score.id
+    fx.open_with_defaults(&support::score("scale_g_major.musicxml"))
+        .id
 }
 
 /// The take row and the Overview hold back an unrated take until it is rated.
@@ -389,7 +407,8 @@ fn row_and_overview() {
     assert!(
         fx.session
             .session
-            .engine
+            .engine()
+            .unwrap()
             .take(&row_take(&fx))
             .unwrap()
             .rating
@@ -404,7 +423,13 @@ fn row_and_overview() {
     for value in &values(&reference()) {
         assert!(!has(&shown, value), "{value:?} in the overview");
     }
-    let aggregate = fx.session.session.engine.aggregate_report(&score).unwrap();
+    let aggregate = fx
+        .session
+        .session
+        .engine()
+        .unwrap()
+        .aggregate_report(&score)
+        .unwrap();
     assert!(aggregate.included.is_empty());
     assert_eq!(aggregate.excluded.unrated, 1);
 
@@ -421,7 +446,8 @@ fn row_and_overview() {
     assert_eq!(
         fx.session
             .session
-            .engine
+            .engine()
+            .unwrap()
             .aggregate_report(&score)
             .unwrap()
             .included
@@ -435,7 +461,8 @@ fn row_take(fx: &Fixture) -> hindsight_core::TakeId {
     let score = fx.window.score_page().score().unwrap();
     fx.session
         .session
-        .engine
+        .engine()
+        .unwrap()
         .takes(&score)
         .unwrap()
         .remove(0)
@@ -458,7 +485,7 @@ fn preferences_reach_pages() {
     assert_eq!(page.content(), Content::Prompt);
 
     // The switch in the dialog, as the Preferences action builds it.
-    let dialog = preferences::build_with(&session.engine, {
+    let dialog = preferences::build_with(&session, {
         let session = session.clone();
         move || session.refresh()
     });
@@ -476,7 +503,8 @@ fn preferences_reach_pages() {
     assert!(row_of(&fx, 0).unwrap().text().starts_with(&tr("Analysed")));
     assert_eq!(
         session
-            .engine
+            .engine()
+            .unwrap()
             .aggregate_report(&score)
             .unwrap()
             .included
@@ -489,4 +517,57 @@ fn preferences_reach_pages() {
     support::settle();
     assert_eq!(page.content(), Content::Report);
     assert!(row_of(&fx, 0).unwrap().text().starts_with(&tr("Analysed")));
+}
+
+/// Ear training can be changed with no score loaded, and a replaced score keeps the choice.
+fn preferences_without_a_score() {
+    let fx = Fixture::new();
+    let session = fx.session.session.clone();
+    assert!(fx.window.shows_empty_state());
+    assert!(session.engine().is_err());
+
+    gtk::prelude::WidgetExt::activate_action(fx.window.window(), "win.preferences", None).unwrap();
+    assert!(
+        support::wait_for(|| fx
+            .window
+            .window()
+            .visible_dialog()
+            .is_some_and(|d| d.is::<libadwaita::PreferencesDialog>())),
+        "Preferences does not open without a score"
+    );
+    let shown = fx.window.window().visible_dialog().unwrap();
+    let switch = find_named(&shown.child().unwrap(), preferences::names::EAR_TRAINING)
+        .and_downcast::<libadwaita::SwitchRow>()
+        .expect("the switch");
+    assert!(!switch.is_active());
+    switch.set_active(true);
+    assert!(session.ear_training());
+    shown.close();
+    support::settle();
+
+    fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
+    assert!(
+        session
+            .engine()
+            .unwrap()
+            .settings()
+            .unwrap()
+            .ear_training_enabled
+    );
+    let reopened = preferences::build(&session);
+    let switch = find_named(&reopened.child().unwrap(), preferences::names::EAR_TRAINING)
+        .and_downcast::<libadwaita::SwitchRow>()
+        .expect("the switch");
+    assert!(switch.is_active());
+
+    fx.open_with_defaults(&support::score("bad_measure.musicxml"));
+    assert!(session.ear_training());
+    assert!(
+        session
+            .engine()
+            .unwrap()
+            .settings()
+            .unwrap()
+            .ear_training_enabled
+    );
 }

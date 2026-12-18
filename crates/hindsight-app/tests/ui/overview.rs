@@ -43,6 +43,10 @@ pub fn tests() -> Vec<Test> {
             one_take,
         ),
         Test::new("overview::left_out_takes_are_counted_by_reason", left_out),
+        Test::new(
+            "overview::a_replaced_scores_takes_never_show",
+            replaced_score_takes_never_show,
+        ),
     ]
 }
 
@@ -141,11 +145,10 @@ struct Etude {
 }
 
 impl Etude {
-    /// Opens the etude in a window and selects it.
+    /// Opens the etude in a window.
     fn new() -> Etude {
         let fx = Fixture::new();
         let summary = fx.open_with_defaults(&support::score("etude_marked.musicxml"));
-        fx.window.score_list().select(&summary.id);
         Etude {
             fx,
             score: summary.id,
@@ -175,7 +178,7 @@ impl Etude {
 
     /// The takes of the etude, read from the engine.
     fn takes(&self) -> Vec<hindsight_core::Take> {
-        self.session().engine.takes(&self.score).unwrap()
+        self.session().engine().unwrap().takes(&self.score).unwrap()
     }
 
     /// Waits until every take that has media has been analysed, and the session has told the
@@ -190,7 +193,8 @@ impl Etude {
                 && takes.iter().all(|t| {
                     t.state == TakeState::Receiving
                         || session
-                            .engine
+                            .engine()
+                            .unwrap()
                             .analyses(&t.id)
                             .unwrap()
                             .last()
@@ -205,7 +209,11 @@ impl Etude {
 
     /// The engine's aggregate report of the etude.
     fn aggregate(&self) -> AggregateReport {
-        self.session().engine.aggregate_report(&self.score).unwrap()
+        self.session()
+            .engine()
+            .unwrap()
+            .aggregate_report(&self.score)
+            .unwrap()
     }
 
     /// The Overview of the score page.
@@ -469,7 +477,11 @@ fn left_out() {
     ];
     etude.add(&files);
     etude.settle(5);
-    session.engine.create_take(&etude.score, None).unwrap();
+    session
+        .engine()
+        .unwrap()
+        .create_take(&etude.score, None)
+        .unwrap();
     session.refresh();
     support::settle();
 
@@ -490,19 +502,15 @@ fn left_out() {
 
     // With ear training on, takes the player has not rated wait for it. The engine counts each
     // take once, so the take without a recording is now one of them.
-    session
-        .engine
-        .set_settings(hindsight_core::SettingsUpdate {
-            ear_training_enabled: Some(true),
-        })
-        .unwrap();
+    session.set_ear_training(true).unwrap();
     let unrated = etude.performance(108.0);
     etude.add(&[unrated]);
     etude.settle(7);
     let takes = etude.takes();
     for take in takes[..5].iter().map(|t| &t.id) {
         session
-            .engine
+            .engine()
+            .unwrap()
             .set_rating(take, Rating::Average.as_str())
             .unwrap();
     }
@@ -524,4 +532,37 @@ fn left_out() {
         .find(|(t, _)| t == &tr("Takes included"))
         .unwrap();
     assert!(included.1.starts_with("3 of"), "{included:?}");
+}
+
+/// The Overview follows the loaded score: once another replaces it, none of the old takes show.
+fn replaced_score_takes_never_show() {
+    let mut etude = Etude::new();
+    let files = vec![
+        etude.performance(90.0),
+        etude.performance(96.0),
+        etude.performance(102.0),
+    ];
+    etude.add(&files);
+    etude.settle(3);
+    let shown = all_text(etude.overview().widget());
+    assert!(has(&shown, &tr("Takes included")), "{shown:?}");
+
+    let other = etude
+        .fx
+        .open_replacing(&support::score("scale_g_major.musicxml"));
+    support::settle();
+    let page = etude.fx.window.score_page();
+    assert_eq!(page.score(), Some(other.id.clone()));
+    assert!(page.take_rows().is_empty());
+    let shown = all_text(page.overview().widget());
+    assert!(!has(&shown, &tr("Takes included")), "{shown:?}");
+    assert!(
+        etude
+            .session()
+            .engine()
+            .unwrap()
+            .aggregate_report(&etude.score)
+            .is_err(),
+        "the old score is gone from the engine"
+    );
 }
