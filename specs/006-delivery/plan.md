@@ -11,13 +11,14 @@ One manifest, one desktop entry, one metainfo file, an icon and a permission lis
 The same manifest builds the bundle on proposed changes, on releases, and for the manual sandbox check, so there is one permission list.
 It supersedes the test-only manifest of [ADR 0023](../../docs/adr/0023-sandbox-is-verified-with-a-test-only-flatpak.md).
 A reusable workflow builds the bundle, validates the metadata, installs the bundle into an empty Flatpak installation, checks the permissions and the sandbox, starts the app under a headless compositor, and (in the release run only) attaches the verified files.
+The module builds and installs through Meson (FR-016), which drives Cargo and installs the executable, desktop entry, icons, metainfo and licence texts, so the manifest holds no list of shell commands.
 The app crate gets no new behaviour and no new dependency.
 
 ## Technical Context
 
 **Language/Version**: Rust (unchanged, pinned by `rust-toolchain.toml` for development; the bundle builds with the SDK's `rust-stable` extension). Packaging glue is POSIX shell and YAML; build tooling is exempt from the compiled-code rule (constitution, Technical Constraints).
 
-**Primary Dependencies**: `flatpak-builder`, the GNOME 50 runtime and SDK, SDK extensions `rust-stable` and `llvm21` (branch 25.08), `appstreamcli` and `desktop-file-validate` for validation, `jq` for the third-party list. None enters the shipped code.
+**Primary Dependencies**: `flatpak-builder`, the GNOME 50 runtime and SDK (which ship Meson 1.9 and Ninja 1.13), SDK extensions `rust-stable` and `llvm21` (branch 25.08), `appstreamcli` and `desktop-file-validate` for validation, `jq` for the third-party list. None enters the shipped code.
 
 **Storage**: N/A. The app keeps nothing after it quits (spec 002).
 
@@ -45,7 +46,7 @@ The app crate gets no new behaviour and no new dependency.
 | IV. Aggregated reports | Not affected. |
 | V. Local-first, private, simple | Pass. The bundle has no network permission and no filesystem permission (the file chooser portal is the only way to a file). The build uses the network to fetch crates, the app never does. No new dependency in shipped code. The simplest design is chosen where two exist: crates are fetched at build time instead of vendored, and one manifest serves tests and release. |
 | VI. Provenance and review status | Not affected. |
-| Compiled codebase | Pass. Shipped code is the existing native executable. The shell scripts are build and CI tooling. |
+| Compiled codebase | Pass. Shipped code is the existing native executable. Meson, the shell scripts and the workflows are build and CI tooling. |
 | Single full-stack process | Pass. The bundle starts one executable. |
 | In-process communication | Pass. Not affected. |
 | User-provided scores | Pass. The sandbox gives the app only the files the player chooses. |
@@ -71,7 +72,7 @@ specs/006-delivery/
 
 ```text
 packaging/flatpak/
-├── io.github.ykgmfq.Hindsight.json          # manifest; replaces crates/hindsight-app/tests/sandbox/…Devel.json
+├── io.github.ykgmfq.Hindsight.json          # manifest: one module with "buildsystem": "meson"; replaces the test-only .Devel manifest
 ├── io.github.ykgmfq.Hindsight.desktop
 ├── io.github.ykgmfq.Hindsight.metainfo.xml  # one <release> per version, newest first
 ├── icons/
@@ -87,6 +88,7 @@ tools/
 ├── bundle.yml              # reusable: build, validate, install, check; uploads the files as a run artifact
 ├── release.yml             # on a version tag: calls bundle.yml, then attaches files to the release
 └── ci.yml                  # gains a job that calls bundle.yml when `changes` reports code
+meson.build                 # repository root: Cargo build target and every install rule of the bundle
 LICENSE                     # GPL-3.0 text, absent before; the bundle ships it
 ```
 

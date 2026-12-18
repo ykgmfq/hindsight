@@ -80,3 +80,17 @@ All findings marked "checked" were observed on this machine on 2026-12-15 with t
 
 - **Checked**: `po/LINGUAS` is empty, so no `.mo` file exists and the bundle ships English only (spec 002). `i18n::init` reads `HINDSIGHT_LOCALEDIR` when set.
 - **Decision**: ship nothing for translations now. When the first language arrives, install the `.mo` files under `/app/share/locale` and set that variable in the manifest's `finish-args`. Not done now because it is unused.
+
+## R12. A Flatpak-supported build system instead of a command list (FR-016)
+
+- **Decision**: the module uses `"buildsystem": "meson"`. A `meson.build` at the repository root holds one build target that runs `cargo build --release --locked -p hindsight-app`, and the install rules for the executable, the desktop entry, both icons, the metainfo, the licence texts and the generated third-party list. The manifest keeps the network build argument and the SDK environment (`CARGO_HOME`, `LIBCLANG_PATH`, the clang include path) and loses every `install -Dm…` line.
+- **Checked**: the GNOME 50 SDK ships Meson 1.9.2 and Ninja 1.13.2, with `msgfmt`, `appstreamcli` and `desktop-file-validate`, so nothing is fetched to use it.
+- **Rationale**: Meson is the build system that GNOME Rust apps use, and Flatpak builds it natively (configure, compile, install into `/app`). Install locations stay declarative and move out of the manifest, so the manifest, a local `meson install` and the bundle agree on what is installed. Cargo stays the compiler driver and `Cargo.lock` stays the source of what is built, so `cargo build` and `cargo test` keep working unchanged outside Flatpak.
+- **Alternatives**: CMake with Ninja (same shape, less used for GNOME apps and for Rust); Autotools (a `configure` and `make` step for a Cargo project, more files for no gain); Meson's own Rust support (it cannot resolve the 254 crates.io dependencies without a wrap per crate).
+- **Design**:
+  - The Cargo target is a `custom_target` with `build_by_default: true`, `console: true` and the build directory as `CARGO_TARGET_DIR`, installed to `bindir`. It needs one copy of the produced executable into the target's output; the GNOME Rust templates do it in the same command. Check before writing it whether the stable `cargo build --artifact-dir` is available in the SDK's Rust, which would need no copy.
+  - The third-party list is a second `custom_target` that runs `tools/third-party.sh`, installed under the licence directory, so the script stays and the manifest line goes.
+  - The decode check stays the manifest's `test-commands` (`cargo test --release --locked -p hindsight-io`); a Meson `test()` for it is the alternative, and the choice does not change the bundle.
+  - The project version is not duplicated into `meson.build` (the `version` argument is left out), so `Cargo.toml` stays the only place to bump (R8).
+- **Consequences**: the `build` step name in the check table now means a Meson build; `tools/build-bundle.sh` and `tools/release-version.sh` do not change; the README's build instructions keep `cargo` for development and mention Meson only for the bundle.
+- **Risk to confirm**: the Meson build directory sits inside the source copy that `flatpak-builder` makes, so `CARGO_TARGET_DIR` must point at it (not at `target/`, which the `dir` source skips) or the Cargo cache is lost between runs. Measure one warm and one cold bundle build.

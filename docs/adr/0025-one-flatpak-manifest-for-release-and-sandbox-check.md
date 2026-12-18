@@ -19,6 +19,7 @@ Two manifests would let two permission lists drift apart.
 - **FFmpeg**: from the runtime and its `codecs-extra` extension, as in 0023. The bundle ships none.
 - **Crates**: fetched at build time with `cargo build --locked`, with the network permission in the build arguments only.
   Vendoring is the route to Flathub and can be added without changing the permission list.
+- **Single-file bundle**: built with `--runtime-repo` pointing at the Flathub repository file, so installing it on a machine without Flathub configured offers to add the remote and fetches the runtime (and the `codecs-extra` extension with it) without a manual step.
 - **Decoding**: the manifest's test command runs the `hindsight-io` tests, which decode the committed audio and video fixtures with the runtime's FFmpeg.
 - **File chooser**: the portal walkthrough stays manual, once per release candidate (`crates/hindsight-app/tests/manual/flatpak-bundle.md`), because a `GtkFileDialog` cannot be driven in CI.
 

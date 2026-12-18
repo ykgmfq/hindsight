@@ -16,7 +16,7 @@ flatpak build-bundle --arch=<arch> --runtime-repo=https://dl.flathub.org/repo/fl
 FLATPAK_USER_DIR=$(mktemp -d) flatpak install --user -y hindsight-<version>-<arch>.flatpak
 ```
 
-Expected: the build's decode tests pass (the manifest sets `run-tests`); the install completes with no manual step beyond the command; the app is listed with the name Hindsight and its icon.
+Expected: the module builds and installs through Meson (the manifest has no `install` command list); the build's decode tests pass (the manifest sets `run-tests`); the install completes with no manual step beyond the command; the app is listed with the name Hindsight and its icon.
 
 ## 2. Checks against the installed app (User Story 2)
 

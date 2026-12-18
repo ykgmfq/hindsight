@@ -1,43 +1,38 @@
-# Feature Specification: Delivery
+# Delivery
 
-**Feature Branch**: `006-delivery`
+**Status**: Living spec (delivered 2026-12-18)
+**Origin**: 006-delivery
 
-**Created**: 2026-12-15
-
-**Status**: Draft
-
-**Input**: User description: "delivery. flatpak bundle as release artifact"
+This is the contract for how Hindsight reaches a player.
+Change it first when behaviour changes, then change the packaging, workflows and checks.
+Requirement and criterion numbers are stable identifiers: do not renumber them.
+Design rationale is in the ADRs listed under [Related decisions](#related-decisions).
 
 ## Overview
 
-Today a cellist can only get Hindsight by building it from source.
-This feature gives them a finished file instead: every release of Hindsight comes with a single Flatpak bundle that they download, install and start like any other desktop application, without a toolchain and without installing media libraries.
+Every release of Hindsight comes with a Flatpak bundle for each supported machine type.
+A cellist downloads one file, installs it and starts Hindsight like any other desktop application, without a toolchain and without installing media libraries.
 
-The bundle carries the desktop app delivered by [002-desktop-app](../002-desktop-app/spec.md), which deferred packaging, desktop entry, icon and app metadata to this feature.
-It adds no product behaviour: the app inside the bundle does what the app built from source does, and it keeps everything on the player's machine.
+The bundle carries the desktop app of [002-desktop-app](../002-desktop-app/spec.md) and nothing else: no command-line tool is shipped.
+It adds no product behaviour. The app inside the bundle does what the app built from source does, and it keeps everything on the player's machine.
 
-Publishing to an app store (Flathub) is not part of this feature.
-The release page is the delivery channel.
+The release page is the delivery channel. Publishing to an app store (Flathub) is not part of this contract.
 
 ## Clarifications
 
-### Session 2026-12-15
+### Session 2026-12-18
 
-- Q: Should the Flatpak bundle contain only the desktop app, or the command-line tool as well? → A: Desktop app only; the command-line tool stays a source-built developer tool.
+- Q: Which Flatpak-supported build system should the app's manifest module use in place of the `simple` command list? → A: Meson (with Ninja).
 
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios
 
 ### User Story 1 - Install and start Hindsight from a release (Priority: P1)
 
 A cellist who has never built software opens the project's release page, downloads the Flatpak bundle of the latest release, installs it, and starts Hindsight from their application menu.
 
-**Why this priority**: This is the delivery itself.
-Without an installable file, nobody but developers can use Hindsight.
+**Independent test**: on a clean machine with Flatpak installed and nothing else from the project, install the bundle from the downloaded file and start the app from its application menu entry. The main window opens.
 
-**Independent Test**: On a clean machine with Flatpak installed and nothing else from the project, install the bundle from the downloaded file and start the app from its application menu entry.
-The main window opens.
-
-**Acceptance Scenarios**:
+**Acceptance scenarios**:
 
 1. **Given** a release, **When** the player looks at its page, **Then** the Flatpak bundle is listed as a downloadable file next to a checksum for it, with the release version in its name.
 2. **Given** a machine with Flatpak and no other Hindsight dependency, **When** the player installs the downloaded bundle, **Then** installation completes without asking them to install anything else by hand, and Hindsight appears in the application menu with its name and icon.
@@ -45,20 +40,14 @@ The main window opens.
 4. **Given** an older release is installed, **When** the player installs the bundle of a newer release, **Then** it replaces the older one, and the player's data is kept as the app keeps it for any other update.
 5. **Given** Hindsight is installed from the bundle, **When** the player removes it with the usual Flatpak uninstall, **Then** the application menu entry disappears and nothing the player owns (their score and recording files) is touched.
 
----
-
 ### User Story 2 - The installed app does real work, in its sandbox (Priority: P1)
 
-The player uses the installed app for the whole workflow: they open a score and add a recording of their playing as a take, and they read the report.
+The player uses the installed app for the whole workflow: they open a score, add a recording of their playing as a take, and read the report.
 Recordings in the formats the app supports from source (audio files, video files, and the usual browser and phone recording formats) decode in the installed app too.
 
-**Why this priority**: A bundle that starts but cannot read the player's recordings, or cannot reach their files, is not a delivery.
-The sandbox is where packaging most easily breaks the product.
+**Independent test**: install the bundle, then open a fixture score and add one fixture take of each supported media kind through the file chooser. Each take is analysed and reported as it is in the app built from source.
 
-**Independent Test**: Install the bundle, then open a fixture score and add one fixture take of each supported media kind through the file chooser.
-Each take is analysed and reported as it is in the app built from source.
-
-**Acceptance Scenarios**:
+**Acceptance scenarios**:
 
 1. **Given** the installed app, **When** the player chooses a score and a recording through the system file chooser, **Then** the app can read exactly those files and the workflow completes as in the app built from source.
 2. **Given** the installed app, **When** it is asked to read a file the player has not chosen (for example in their home folder), **Then** it cannot, and no broader file access was granted at install time.
@@ -66,19 +55,13 @@ Each take is analysed and reported as it is in the app built from source.
 4. **Given** the installed app, **When** it runs, **Then** it has no network access, so no audio, score or practice data can leave the machine.
 5. **Given** the installed app, **When** the player plays their cello while the app is open, **Then** the app shows or sounds nothing about the performance, exactly as the app built from source does (silence rule).
 
----
-
 ### User Story 3 - A release produces its bundle without manual work (Priority: P2)
 
 The maintainer publishes a release, and the Flatpak bundle for it appears on the release page, built from the tagged source, with no hand-made files.
 
-**Why this priority**: A delivery that depends on one person's laptop gets forgotten or goes stale.
-It matters less than having a bundle at all, so it comes second.
+**Independent test**: publish a release candidate version. Its page gets the bundles and checksums for every supported machine type, and each passes the installation check of User Story 1.
 
-**Independent Test**: Publish a release candidate version.
-Its page gets the bundles and checksums for every supported machine type, and each passes the installation check of User Story 1.
-
-**Acceptance Scenarios**:
+**Acceptance scenarios**:
 
 1. **Given** the maintainer marks a version as a release, **When** the automated release run finishes, **Then** the release page lists one bundle and one checksum per supported machine type (x86_64 and aarch64).
 2. **Given** the same tagged source, **When** the release run is repeated, **Then** it produces a bundle of the same version with the same contents (same files, same declared permissions, same app metadata).
@@ -86,26 +69,20 @@ Its page gets the bundles and checksums for every supported machine type, and ea
 4. **Given** the bundle build fails during a release, **When** the maintainer looks at the release page, **Then** it carries no partial or unverified bundle, and the failure says which step failed.
 5. **Given** a bundle was built, **When** the release run finishes, **Then** the bundle has been installed in a clean environment, the app has started and quit normally, and the fixture recordings have decoded in the same runtime, before the bundle is attached to the release.
 
----
-
 ### User Story 4 - The app looks like a proper desktop application (Priority: P3)
 
 In the application menu, in software centres and in the window switcher, Hindsight shows its real name, a recognisable icon, a short summary, a longer description, its licence and its version history.
 
-**Why this priority**: A first impression of "a program with a blank icon" damages trust, but the app works without it.
+**Independent test**: validate the app metadata with the standard checks, and look at the installed app in the application menu and the window switcher.
 
-**Independent Test**: Validate the app metadata with the standard checks, and look at the installed app in the application menu and the window switcher.
-
-**Acceptance Scenarios**:
+**Acceptance scenarios**:
 
 1. **Given** the installed app, **When** the player looks in the application menu, **Then** it shows the name "Hindsight", the icon, and a category that places it among music applications.
 2. **Given** the app's metadata, **When** it is checked with the standard validation tools, **Then** there are no errors, and each release has a dated entry with its notes.
 3. **Given** the app is running, **When** the player looks at the window switcher, **Then** the window is shown with the same name and icon as in the menu.
 4. **Given** the metadata, **When** a person reads the description, **Then** it states that Hindsight speaks only after the player has played, that everything stays on the machine, and which file formats it takes.
 
----
-
-### Edge Cases
+## Edge cases
 
 - A player on a machine type with no bundle (for example 32-bit or another architecture): the release page states which machine types are covered, and the player is not given a bundle that will not run.
 - A player downloads the bundle but the download was truncated or corrupted: the published checksum lets them detect it before installing, and the installer refuses a damaged file.
@@ -116,13 +93,13 @@ In the application menu, in software centres and in the window switcher, Hindsig
 - A release is published from a tag that was not tested: the bundle is built and smoke-tested from that tag, regardless of earlier runs.
 - A media library licence or a codec patent would forbid redistribution: the bundle ships only components that may be redistributed, and it decodes the audio only (as the app does from source).
 
-## Requirements *(mandatory)*
+## Requirements
 
-### Functional Requirements
+### Functional requirements
 
 **The bundle**
 
-- **FR-001**: Every release MUST include one installable Flatpak bundle per supported machine type (x86_64 and aarch64), each with a published checksum, and the version in each file name.
+- **FR-001**: Every release MUST include one installable Flatpak bundle of the desktop app per supported machine type (x86_64 and aarch64), each with a published checksum, and the version in each file name. No release file carries the command-line tool.
 - **FR-002**: A bundle MUST install on a machine that has Flatpak and nothing else from the project, with no manual installation of media libraries or toolchains.
 - **FR-003**: A bundle MUST contain the desktop app of [002-desktop-app](../002-desktop-app/spec.md) and everything it needs at run time, including the media decoding it needs, so that behaviour does not depend on libraries on the host.
 - **FR-004**: The components shipped in a bundle MUST be ones that may be redistributed, and each shipped third-party component and its licence MUST be listed for the player.
@@ -149,37 +126,112 @@ In the application menu, in software centres and in the window switcher, Hindsig
   The walkthrough through the system file chooser (open a score, add a take, read the report) cannot be driven by automation, so it is a manual check on each release candidate.
 - **FR-014**: The same build and smoke test MUST also run on proposed changes that touch the app or its packaging, so that a broken bundle is found before merge.
 - **FR-015**: The release page MUST state which machine types are covered and how to install the bundle, in plain words.
+- **FR-016**: The app's Flatpak module MUST build and install through a Flatpak-supported build system, Meson with Ninja, and not through a list of shell commands in the manifest.
+  The build files at the repository root build the app with Cargo and install the executable, the desktop entry, the icons, the metainfo and the licence texts; the manifest names the build system and its options only.
 
-### Key Entities *(include if feature involves data)*
+### Key entities
 
-- **Release**: A tagged version of Hindsight, with a version number, release notes, and the files attached to it.
-- **Bundle**: The single installable file for one release and one machine type. It has a version, a machine type, a checksum and a list of shipped components with licences.
-- **App identity**: The identifier, name, icon, category, summary, description, licence and release notes by which the desktop shows the app.
-- **Permission set**: The documented list of what the installed app may reach: the display, the graphics device and the file chooser, and nothing else.
+- **Release**: a tagged version of Hindsight (`v<version>`), with release notes and the files attached to it. It is either not published (checks running or failed, nothing attached) or published with all files attached; there is no half-attached state.
+- **Bundle**: the single installable file for one release and one machine type, named `hindsight-<version>-<arch>.flatpak`. It has a version, a machine type, a checksum and a list of shipped components with licences.
+- **App identity**: the identifier, name, icon, category, summary, description, licence and release notes by which the desktop shows the app.
+- **Permission set**: the documented list of what the installed app may reach: the display, the graphics device, shared inter-process communication and the file chooser, and nothing else.
 
-## Success Criteria *(mandatory)*
+## The contract
 
-### Measurable Outcomes
+### Files on the release page
+
+For each release `v<version>`, and for each of `x86_64` and `aarch64`:
+
+| File | Meaning |
+|---|---|
+| `hindsight-<version>-<arch>.flatpak` | The Flatpak bundle. |
+| `hindsight-<version>-<arch>.flatpak.sha256` | One line in `sha256sum` format, checked with `sha256sum -c`. |
+
+The release page text states the covered machine types, the install command (`flatpak install --user hindsight-<version>-<arch>.flatpak`), that the first install fetches the GNOME runtime from Flathub, and the release notes.
+No other file is attached: no command-line tool, no signature, and no source archive beyond what the hosting adds on its own.
+
+### What the installed app provides
+
+- Application id `io.github.ykgmfq.Hindsight`, launched by `flatpak run io.github.ykgmfq.Hindsight` or from the application menu.
+- A desktop entry named "Hindsight" in the Music category, and a full-colour and a symbolic icon under the application id.
+- Metainfo that passes `appstreamcli validate --no-net` with no error and no warning, and `desktop-file-validate` for the desktop entry.
+- The licence texts and the third-party list under `/app/share/licenses/io.github.ykgmfq.Hindsight/`.
+- The permissions below, and no others.
+- No FFmpeg, no command-line tool and no translations (English only; no language is shipped yet).
+
+### The permission set
+
+`packaging/flatpak/permissions.expected` holds what `flatpak info --show-permissions` prints for the installed app:
+
+```text
+[Context]
+shared=ipc;
+sockets=fallback-x11;wayland;
+devices=dri;
+```
+
+There is no filesystem entry, no network share and no bus talk or own-name entry.
+A change to this file is a change to what the app may reach and is reviewed as such.
+
+### What the checks cover
+
+Each step of a run reports pass or fail by name, so a failed run says where it stopped: `version`, `metadata`, `build`, `decode`, `install`, `permissions`, `sandbox`, `start`.
+
+| Step | Proves |
+|---|---|
+| `version` | The tag is `v<workspace version>`, and the newest metainfo release entry has the same version. |
+| `metadata` | The desktop entry and the metainfo validate, and both icons exist. |
+| `build` | The app builds and installs with Meson in the SDK from the checked-out tree. |
+| `decode` | The committed audio and video fixtures decode with the runtime's FFmpeg. |
+| `install` | The bundle installs into an empty Flatpak installation from the file alone. |
+| `permissions` | The installed app's permissions equal the permission set above. |
+| `sandbox` | Only the loopback interface exists inside the sandbox, and a marker file in the host's home is not visible. |
+| `start` | Under a private session bus and a headless compositor, the app owns its bus name within 20 seconds and exits with status 0 when asked to quit. |
+
+Seeded failures are caught before a bundle exists or at the named step: an executable that is not installed fails the build; `--share=network` or `--filesystem=home` added to the manifest fails `permissions`.
+The check never touches the desktop session it runs in.
+
+### Manual check per release candidate
+
+The walkthrough in `crates/hindsight-app/tests/manual/flatpak-bundle.md` (install from the file, open a fixture score through the file chooser, add the audio, video and multi-track fixture takes, uninstall) is done once per release candidate on a machine with a real desktop session, and its result is recorded in that file.
+
+## Success criteria
 
 - **SC-001**: A cellist with Flatpak already on their machine goes from the release page to a running Hindsight window in under 5 minutes, with no step beyond download, install and start.
-- **SC-002**: 100 % of releases published after this feature lands carry a bundle and checksum for each supported machine type, and every one of them has passed the install, start and fixture-decoding check before publishing, and each release candidate has had the manual file-chooser walkthrough.
+- **SC-002**: 100 % of releases published carry a bundle and checksum for each supported machine type, and every one of them has passed the install, start and fixture-decoding check before publishing, and each release candidate has had the manual file-chooser walkthrough.
 - **SC-003**: Every supported media kind in the fixture set yields the same take and report in the installed app as in the app built from source, in 100 % of fixture cases.
 - **SC-004**: The installed app can open zero files the player did not choose, and has zero network access, as confirmed by inspecting its declared permissions and by an automated attempt on each build.
 - **SC-005**: A broken bundle is caught by the check on a proposed change in 100 % of seeded failures (app does not start, a needed library missing, an unintended permission added), before it reaches a release.
 - **SC-006**: Building the same tagged source twice gives bundles that agree on version, file list, permissions and metadata.
 - **SC-007**: The metadata passes the standard validation with zero errors on every release.
 
-## Assumptions
+## Assumptions and constraints
 
-- **Silence rule check (Principle I)**: Packaging adds no capture and no playback feature, so it cannot show real-time feedback; FR-008 and User Story 2 scenario 5 keep it that way.
-- **What the bundle ships**: only the desktop app of [002-desktop-app](../002-desktop-app/spec.md), as clarified above. No release file carries the command-line tool.
-  That app is merged on the main branch.
-- **Licence**: the app is licensed under the GNU GPL, version 3 or later, and the bundle carries the licence text.
-- **Channel**: a downloadable file on the project's release page. Flathub, a project-hosted repository and any auto-update mechanism are out of scope and may follow as a later feature.
-- **Machine types**: x86_64 and aarch64 Linux, the machine types that 002-desktop-app targets. macOS and Windows are not targeted.
-- **Signing**: the checksum protects against corruption; cryptographic signing of the bundle is not required for the first delivery. A player who needs stronger assurance can build from source.
-- **Release trigger**: a release is a version tag that the maintainer publishes. How versions are numbered is the project's existing choice and is not changed here.
+- **Silence rule (Principle I)**: packaging adds no capture and no playback feature, so it cannot show real-time feedback; FR-008 and User Story 2 scenario 5 keep it that way.
+- **Licence**: the app is licensed under the GNU GPL, version 3 or later, and the bundle carries the licence text. The Bravura glyph data stays under its own SIL OFL 1.1 text.
+- **Channel**: a downloadable file on the project's release page.
+- **Machine types**: x86_64 and aarch64 Linux, the machine types that 002-desktop-app targets.
+- **Signing**: the checksum protects against corruption; cryptographic signing is not provided. A player who needs stronger assurance can build from source.
+- **Release trigger**: a release is a version tag `v*` that the maintainer pushes. The workspace version in `Cargo.toml` is the single source of the version.
 - **Data kept between updates**: the app keeps nothing after it quits (see 002-desktop-app), so an update has no data of its own to migrate.
-- **Decoder**: audio only is decoded (ADR 0003), so a decoder build without video codecs is enough, which keeps the redistribution question simple.
-- **Target users**: the cellist is on a GNOME-based Linux desktop where Flatpak is available; the feature does not install Flatpak itself.
-- **Screenshots and icon**: the project provides the artwork. A first icon and a first set of screenshots are part of this feature's work, and better ones can replace them in a later release without a spec change.
+- **Decoder**: audio only is decoded ([ADR 0003](../../docs/adr/0003-ffmpeg-for-media-decoding.md)), and the runtime supplies FFmpeg, so the bundle ships none and has no codec to relicense.
+- **Network**: installing needs network once, to fetch the runtime. The installed app has none. Building fetches crates; the app never does.
+- **Target users**: the cellist is on a GNOME-based Linux desktop where Flatpak is available; the bundle does not install Flatpak itself.
+- **Build system**: Meson (with Ninja) comes from the GNOME SDK. Cargo stays the compiler driver, and `Cargo.lock` stays the source of what is built.
+- **Runtime**: GNOME 50. Moving to a newer runtime changes the FFmpeg major version and is its own change with its own run of the decode check.
+
+## Out of scope
+
+- Flathub, a project-hosted Flatpak repository, and any auto-update mechanism.
+- Signing of bundles, and bit-identical reproducible bundles.
+- Other machine types, other runtimes, macOS and Windows.
+- Shipping the command-line tool.
+- Translations, until the first language exists.
+- Hermetic offline builds (vendored crates), until Flathub is wanted.
+
+## Related decisions
+
+- [0003 FFmpeg decodes take media](../../docs/adr/0003-ffmpeg-for-media-decoding.md)
+- [0024 UI tests run in a private headless compositor](../../docs/adr/0024-ui-tests-run-in-a-private-headless-compositor.md)
+- [0025 One Flatpak manifest serves the release bundle and the sandbox check](../../docs/adr/0025-one-flatpak-manifest-for-release-and-sandbox-check.md)
+- [0026 Release bundles are built natively per machine type and attached by a separate job](../../docs/adr/0026-release-bundles-are-built-natively-and-attached-by-a-separate-job.md)

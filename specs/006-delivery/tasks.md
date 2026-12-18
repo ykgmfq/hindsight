@@ -106,6 +106,24 @@ description: "Task list for the Flatpak delivery feature"
 
 ---
 
+## Phase 8: A Flatpak-supported build system (FR-016)
+
+**Purpose**: replace the `simple` module's command list with Meson, without changing what the bundle contains. See [research.md](research.md) R12.
+
+**Independent Test**: build the bundle with `tools/build-bundle.sh`. The installed file list, the permissions and the third-party list are the same as before the change, `tools/check-bundle.sh` passes, and the manifest has no `install` commands.
+
+- [ ] T031 Settle how the executable reaches the Meson target ([research.md](research.md) R12): run `flatpak-builder --run` against the existing `build-dir` with `cargo build --help` and a throwaway `cargo build --release -p hindsight-app --artifact-dir <dir>` (needs `-Z unstable-options` if not stable), and record the result and the chosen route in R12
+- [ ] T032 Write `meson.build` at the repository root with no project `version` ([research.md](research.md) R12): a `custom_target` that runs `cargo build --release --locked -p hindsight-app` with `CARGO_TARGET_DIR` inside the Meson build directory and installs the executable to `bindir`; a second `custom_target` that writes `tools/third-party.sh` output to `third-party.tsv`; `install_data` rules that install exactly the files that the manifest's `install` commands install today into `/app/share/applications`, `/app/share/icons/hicolor/scalable/apps`, `/app/share/icons/hicolor/symbolic/apps`, `/app/share/metainfo` and `/app/share/licenses/io.github.ykgmfq.Hindsight` (`LICENSE`, `crates/hindsight-notation/BRAVURA-OFL.txt`, `third-party.tsv`)
+- [ ] T033 Switch the module in `packaging/flatpak/io.github.ykgmfq.Hindsight.json` to `"buildsystem": "meson"`: delete every entry of `build-commands`, keep the module's `--share=network` build argument, the SDK `build-options` environment, `run-tests` with its `test-commands` and the `dir` source, and update the file's header comment to say that Meson builds and installs
+- [ ] T034 Run `tools/build-bundle.sh x86_64 0.1.0`, install the result into `FLATPAK_USER_DIR=$(mktemp -d)` and run `tools/check-bundle.sh io.github.ykgmfq.Hindsight`. Compare the installed file list (`flatpak run --command=find io.github.ykgmfq.Hindsight /app -type f`) and `third-party.tsv` with the bundle currently installed from `hindsight-0.1.0-x86_64.flatpak`: no file may appear, vanish or change its permissions mode
+- [ ] T035 Time one cold build (`--force-clean`) and one warm build of `tools/build-bundle.sh`, and check that the second does not recompile the dependency tree. If it does, point `CARGO_TARGET_DIR` at a directory that survives between runs, and record the timings and the fix in [research.md](research.md) R12
+- [ ] T036 Seed one failure per kind on a scratch copy of the manifest or `meson.build` and confirm the run stops at the step that [spec.md](spec.md) names for it: a missing `install_data` entry for the desktop file (metadata validates the source, so the app menu check or `check-bundle.sh` must catch it, otherwise add an assertion to `tools/check-bundle.sh` that the desktop entry, both icons and the metainfo are exported), and `--share=network` added (still `permissions`). Restore the files after each
+- [ ] T037 [P] Document it: in `README.md` say that the Flatpak bundle builds with Meson and development still uses `cargo`; add the build-system decision and the CMake, Autotools and Meson-native-Rust alternatives to [ADR 0025](../../docs/adr/0025-one-flatpak-manifest-for-release-and-sandbox-check.md); and check the workflow comments in `.github/workflows/bundle.yml` and `tools/build-bundle.sh` for words that still describe a command list
+- [ ] T038 Run `cargo fmt --all --check`, `cargo clippy --workspace -- -D warnings` and `cargo test --workspace` in the devcontainer image built from `.devcontainer/Dockerfile` (the host lacks GTK 4 headers), with the target directory on a disk with room (`/tmp` is too small), and confirm the workspace is unchanged by `meson.build`
+- [ ] T039 Wrap up again with the `speckit-wrapup-finish` skill: fold the 2026-12-18 clarification and FR-016 into the living spec (the `## Clarifications` section goes), keep ADR 0025 and ADR 0026 consistent with the result, and run the docs-curator agent over the changed prose
+
+---
+
 ## Dependencies and order
 
 - Setup (T001, T002) first. Foundational (T003 to T005) blocks everything: T005 needs T003 and T004.
@@ -114,10 +132,12 @@ description: "Task list for the Flatpak delivery feature"
 - US3 needs T011, T012 and T015. US3 can start once US1 and US2's scripts exist.
 - US4's T024 and T025 need T009. T026 needs a bundle with them.
 - Polish after the stories it documents. T028 needs T022, since the old manifest is the fallback until CI is proven.
+- Phase 8 follows Polish. T031 comes first, T032 needs it, T033 needs T032, T034 needs T033, and T035 and T036 need T034. T037 can start once T033 exists. T038 needs T033, and T039 comes last.
 
 ## Parallel examples
 
 - After T005: T006, T007, T008 and T009 touch four different files.
+- T037 (documents) beside T035 and T036, and T038 beside T034 once T033 is done.
 - T014 and T016 can run beside T012, and T019 beside T018.
 - T023 (screenshots) can run any time after T005.
 
@@ -126,3 +146,4 @@ description: "Task list for the Flatpak delivery feature"
 - **MVP**: Setup, Foundational, User Story 1 and User Story 2 give a bundle that installs, starts and is verified by hand and by `tools/check-bundle.sh`. That already lets a person publish the first release by hand, but it fails FR-012 and FR-013 until US3.
 - **Then**: US3 (automation), which is the delivery promise. US4 can be done in parallel with US3 and must finish before the first public release for a clean store entry.
 - **Before the first tag**: T026, T017's walkthrough, and T022's tag run on a scratch repository.
+- **Build system**: Phase 8 changes how the module builds, not what it ships. Do it on this branch before the pre-release, so the first tag is built the way the spec now requires.
