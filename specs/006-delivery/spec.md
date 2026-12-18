@@ -59,7 +59,7 @@ The maintainer publishes a release, and the Flatpak bundle for it appears on the
 
 1. **Given** the maintainer marks a version as a release, **When** the automated release run finishes, **Then** the release page lists one bundle and one checksum per supported machine type (x86_64 and aarch64).
 2. **Given** the same tagged source, **When** the release run is repeated, **Then** it produces a bundle of the same version with the same contents (same files, same declared permissions, same app metadata).
-3. **Given** a change that breaks the bundle (the app no longer starts, a needed library is missing, a permission is added that was not meant), **When** it is proposed, **Then** the check that builds and smoke-tests the bundle fails before it can be merged, not at release time.
+3. **Given** a change that breaks the bundle (the app no longer starts, a needed library is missing, a permission is added that was not meant), **When** it is proposed as a change that bumps the workspace version (the release commit), **Then** the check that builds and smoke-tests the bundle fails before it can be merged, not at release time.
 4. **Given** the bundle build fails during a release, **When** the maintainer looks at the release page, **Then** it carries no partial or unverified bundle, and the failure says which step failed.
 5. **Given** a bundle was built, **When** the release run finishes, **Then** the bundle has been installed in a clean environment, the app has started and quit normally, and the fixture recordings have decoded in the same runtime, before the bundle is attached to the release.
 
@@ -104,7 +104,7 @@ In the application menu, in software centres and in the window switcher, Hindsig
 
 - **FR-006**: The installed app MUST be granted no network access.
 - **FR-007**: The installed app MUST be granted no access to the player's files beyond what the player gives it through the system file chooser, and no access to devices (audio capture, cameras) that the app does not use.
-  The bundle's declared permissions MUST be written down in one place and checked on every proposed change.
+  The bundle's declared permissions MUST be written down in one place and checked on every proposed change that bumps the workspace version.
 - **FR-008**: The installed app MUST show no real-time feedback during capture or playing, as the app built from source does (constitution Principle I).
   Packaging MUST NOT add any such feature.
 
@@ -119,7 +119,7 @@ In the application menu, in software centres and in the window switcher, Hindsig
 - **FR-012**: Bundles MUST be built by an automated run from the tagged source of a release, with no hand-made input, and the same source MUST produce a bundle with the same contents.
 - **FR-013**: Before a bundle is attached to a release, the run MUST install it in a clean environment, start the app, and decode the fixture recordings in the same runtime, and it MUST attach nothing if any step fails.
   The walkthrough through the system file chooser (open a score, add a take, read the report) cannot be driven by automation, so it is a manual check on each release candidate.
-- **FR-014**: The same build and smoke test MUST also run on proposed changes that touch the app or its packaging, so that a broken bundle is found before merge.
+- **FR-014**: The same build and smoke test MUST also run on a proposed change that bumps the workspace version, and merging that change MUST require it to pass, so that a broken bundle is found before the release commit is merged. Other proposed changes do not build the bundle.
 - **FR-015**: The release page MUST state which machine types are covered and how to install the bundle, in plain words.
 - **FR-016**: The bundle MUST build and install through a declared build system, not through a list of shell commands in the manifest.
   The build files state what is installed (the executable, the desktop entry, the icons, the metainfo and the licence texts) and what the build checks.
@@ -198,7 +198,7 @@ The walkthrough in `crates/hindsight-app/tests/manual/flatpak-bundle.md` (instal
 - **SC-002**: 100 % of releases published carry a bundle and checksum for each supported machine type, and every one of them has passed the install, start and fixture-decoding check before publishing, and each release candidate has had the manual file-chooser walkthrough.
 - **SC-003**: Every supported media kind in the fixture set yields the same take and report in the installed app as in the app built from source, in 100 % of fixture cases.
 - **SC-004**: The installed app can open zero files the player did not choose, and has zero network access, as confirmed by inspecting its declared permissions and by an automated attempt on each build.
-- **SC-005**: A broken bundle is caught by the check on a proposed change in 100 % of seeded failures (app does not start, a needed library missing, an unintended permission added), before it reaches a release.
+- **SC-005**: A broken bundle is caught by the check on a version-bumping proposed change in 100 % of seeded failures (app does not start, a needed library missing, an unintended permission added), before it reaches a release.
 - **SC-006**: Building the same tagged source twice gives bundles that agree on version, file list, permissions and metadata.
 - **SC-007**: The metadata passes the standard validation with zero errors on every release.
 
