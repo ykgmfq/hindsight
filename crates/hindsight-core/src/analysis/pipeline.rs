@@ -18,7 +18,7 @@ use hindsight_audio::{AudioSource, SAMPLE_RATE};
 use std::sync::Arc;
 
 /// Version of the analysis algorithms and every constant and threshold they use (ADR 0007).
-pub const ANALYSIS_VERSION: &str = "1.1.0";
+pub const ANALYSIS_VERSION: &str = "1.2.0";
 
 /// Audio shorter than this (seconds) is `too_short` (spec.md, Edge cases).
 const MIN_SECONDS: f64 = 1.0;

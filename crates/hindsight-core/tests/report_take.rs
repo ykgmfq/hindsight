@@ -82,6 +82,28 @@ fn scenario_4_1_a_clean_take_reports_the_truth_within_tolerance() {
             "{who}: onset deviation {onset_dev:+.1} ms, true {true_onset_dev:+.1} ms"
         );
     }
+    // The onset deviation in beats is there wherever the milliseconds are, with the same sign, and
+    // agrees with them at the tempo played (FR-029).
+    let spb = 60.0 / tempo_qpm_of(&r);
+    for n in &r.notes {
+        let ms = n.onset_deviation_ms.expect("milliseconds");
+        let b = n
+            .onset_deviation_beats
+            .unwrap_or_else(|| panic!("{}: milliseconds but no beats", n.note_id));
+        assert!(
+            (ms / 1000.0 - b * spb).abs() <= 0.003,
+            "{}: {ms:+.1} ms and {b:+.4} beats at {spb:.3} s per beat",
+            n.note_id
+        );
+        assert!(
+            ms.abs() < 2.0 || ms.signum() == b.signum() || b == 0.0,
+            "{n:?}"
+        );
+    }
+    for dim in all_dimensions(&r.common.groups) {
+        assert_beats_n_match(dim);
+    }
+    assert_eq!(rhythm_beats_n(&r.common.groups.by_pitch), ETUDE_NOTES);
     // The per-note list is in playing order.
     let beats: Vec<f64> = r.notes.iter().map(|n| n.beat.to_f64()).collect();
     assert!(beats.windows(2).all(|w| w[0] < w[1]), "beats must ascend");
@@ -297,8 +319,9 @@ fn a_take_of_a_different_piece_gives_a_low_confidence_report_without_notes() {
     assert!(!reason.code.is_empty() && !reason.message.is_empty());
     assert_eq!(r.analysis_id, analysis.id);
 
-    // FR-011a: no per-note deviations, no groups, no findings.
+    // FR-011a: no per-note deviations (so no beats figures), no groups, no findings.
     assert!(r.notes.is_empty());
+    assert_eq!(rhythm_beats_n(&r.common.groups.by_pitch), 0);
     assert!(
         all_groups(&r.common.groups).is_empty(),
         "{:?}",
@@ -682,4 +705,20 @@ fn a_clean_take_has_empty_jumps_and_every_attempt_is_1() {
     let r = report_of(&engine, &take);
     assert!(r.jumps.is_empty() && r.missed.is_empty() && r.extra.is_empty());
     assert!(r.notes.iter().all(|n| n.attempt == 1));
+}
+
+/// The overall tempo of a take report.
+fn tempo_qpm_of(r: &TakeReport) -> f64 {
+    r.tempo.as_ref().and_then(|t| t.overall_qpm).expect("tempo")
+}
+
+/// The five lists of groups.
+fn all_dimensions(g: &Groups) -> [&[GroupStat]; 5] {
+    [
+        &g.by_pitch,
+        &g.by_string,
+        &g.by_position,
+        &g.by_section,
+        &g.by_subdivision,
+    ]
 }

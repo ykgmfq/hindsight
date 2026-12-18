@@ -109,10 +109,6 @@ fn fit_group(group: &mut [&mut MeasuredNote]) -> Option<Fit> {
             / scale
     };
 
-    for (m, (u, t)) in group.iter_mut().zip(xs.iter().zip(&times)) {
-        m.m.onset_deviation_ms = Some((t - eval(*u)) * 1000.0);
-    }
-
     let (u_lo, u_hi) = ((lo - mean_x) / scale, (hi - mean_x) / scale);
     let span_seconds = eval(u_hi) - eval(u_lo);
     let mean_spb = span_seconds / (hi - lo);
@@ -125,8 +121,16 @@ fn fit_group(group: &mut [&mut MeasuredNote]) -> Option<Fit> {
         // Time does not advance with the beat: no tempo can be given.
         for m in group.iter_mut() {
             m.m.onset_deviation_ms = None;
+            m.m.onset_deviation_beats = None;
         }
         return None;
+    }
+    // The residual in seconds, and in quarter notes at the curve's own tempo at the note, so the
+    // two figures agree (FR-029).
+    for (m, (u, t)) in group.iter_mut().zip(xs.iter().zip(&times)) {
+        let residual = t - eval(*u);
+        m.m.onset_deviation_ms = Some(residual * 1000.0);
+        m.m.onset_deviation_beats = Some(residual / end_spb(*u));
     }
     let (sxx, sxt) = beats
         .iter()
@@ -151,7 +155,7 @@ fn fit_group(group: &mut [&mut MeasuredNote]) -> Option<Fit> {
 }
 
 /// Fit the tempo model to the matched notes (in performed order), filling every note's
-/// `onset_deviation_ms`.
+/// `onset_deviation_ms` and `onset_deviation_beats`.
 pub(crate) fn fit(measured: &mut [MeasuredNote]) -> Rhythm {
     // Split into groups of equal (run, section, pass).
     let mut boundaries = vec![0usize];
@@ -176,6 +180,7 @@ pub(crate) fn fit(measured: &mut [MeasuredNote]) -> Rhythm {
             None => {
                 for m in group {
                     m.m.onset_deviation_ms = None;
+                    m.m.onset_deviation_beats = None;
                 }
                 unfitted += b - a;
             }
@@ -260,6 +265,7 @@ mod tests {
                 reference_cents: 6000.0,
                 deviation_cents: Some(0.0),
                 onset_deviation_ms: None,
+                onset_deviation_beats: None,
                 status: MatchStatus::Correct,
                 after_shift: false,
             },
@@ -427,6 +433,119 @@ mod tests {
         let r = fit(&mut none);
         assert_eq!(r.tempo.overall_qpm, None);
         assert!(r.tempo.section_passes.is_empty());
+    }
+
+    /// The fitted onset deviations in quarter notes.
+    fn beats_of(m: &[MeasuredNote]) -> Vec<Option<f64>> {
+        m.iter().map(|n| n.m.onset_deviation_beats).collect()
+    }
+
+    #[test]
+    fn beats_are_the_residual_over_the_local_tempo_early_negative_late_positive() {
+        // Steady 80 qpm is 0.75 s per beat; one note 30 ms early, one 45 ms late.
+        let mut m = drifting(0, "s1", 1, 0, 0..30, 80.0, 0.0, 0.5);
+        m[7].m.onset_seconds -= 0.030;
+        m[19].m.onset_seconds += 0.045;
+        fit(&mut m);
+        let (early, late) = (m[7].m.onset_deviation_beats, m[19].m.onset_deviation_beats);
+        let (early, late) = (early.expect("fitted"), late.expect("fitted"));
+        assert!(early < 0.0 && late > 0.0, "{early} {late}");
+        assert!((early + 0.030 / 0.75).abs() < 0.004, "{early}");
+        assert!((late - 0.045 / 0.75).abs() < 0.004, "{late}");
+        // Every note: milliseconds / 1000 = beats x seconds per beat.
+        for n in &m {
+            let (ms, b) = (
+                n.m.onset_deviation_ms.unwrap(),
+                n.m.onset_deviation_beats.unwrap(),
+            );
+            assert!((ms / 1000.0 - b * 0.75).abs() < 1e-3, "{ms} ms, {b} beats");
+        }
+    }
+
+    #[test]
+    fn the_same_error_is_more_beats_where_the_tempo_is_faster() {
+        // 100 qpm rising to 150 qpm: 0.6 s per beat at the start, 0.4 s at the end. The change in
+        // each figure caused by one 20 ms error is read against the same run without it, so the
+        // quadratic's own misfit to the true curve drops out.
+        let mut base = drifting(0, "s1", 1, 0, 0..33, 100.0, 0.5, 2.0);
+        let mut m = base.clone();
+        m[2].m.onset_seconds += 0.020;
+        m[30].m.onset_seconds += 0.020;
+        fit(&mut base);
+        fit(&mut m);
+        let delta_ms =
+            |i: usize| m[i].m.onset_deviation_ms.unwrap() - base[i].m.onset_deviation_ms.unwrap();
+        let delta_beats = |i: usize| {
+            m[i].m.onset_deviation_beats.unwrap() - base[i].m.onset_deviation_beats.unwrap()
+        };
+        assert!(
+            (delta_ms(2) - delta_ms(30)).abs() < 0.2 * delta_ms(2),
+            "{} ms and {} ms",
+            delta_ms(2),
+            delta_ms(30)
+        );
+        assert!(
+            delta_beats(30) > delta_beats(2) * 1.3,
+            "slow part {} beats, fast part {} beats",
+            delta_beats(2),
+            delta_beats(30)
+        );
+        // Each figure agrees with its milliseconds at the tempo there.
+        assert!((delta_beats(2) - delta_ms(2) / 1000.0 / 0.6).abs() < 0.01);
+        assert!((delta_beats(30) - delta_ms(30) / 1000.0 / 0.4).abs() < 0.01);
+    }
+
+    #[test]
+    fn beats_are_absent_exactly_where_milliseconds_are() {
+        // Under 3 notes in a group.
+        let mut m = drifting(0, "s1", 1, 0, 0..2, 90.0, 0.0, 1.0);
+        m.extend(drifting(1, "s1", 1, 2, 5..10, 90.0, 0.0, 5.0));
+        fit(&mut m);
+        for n in &m {
+            assert_eq!(
+                n.m.onset_deviation_ms.is_some(),
+                n.m.onset_deviation_beats.is_some()
+            );
+        }
+        assert_eq!(&beats_of(&m)[..2], &[None, None]);
+        assert!(m[2].m.onset_deviation_beats.is_some());
+
+        // Time does not advance with the beat: no tempo, so no figure.
+        let mut m: Vec<MeasuredNote> = (0..5).map(|i| note(i, 0, "s", 1, i as f64, 3.0)).collect();
+        fit(&mut m);
+        assert!(beats_of(&m).iter().all(Option::is_none));
+        assert!(m.iter().all(|n| n.m.onset_deviation_ms.is_none()));
+    }
+
+    #[test]
+    fn a_turned_over_curve_falls_back_to_the_mean_tempo() {
+        // The tempo stalls and reverses at the end, so the quadratic's slope there is not positive.
+        let times = [0.0, 1.0, 1.8, 2.4, 2.8, 3.0, 3.0, 2.9];
+        let mut m: Vec<MeasuredNote> = times
+            .iter()
+            .enumerate()
+            .map(|(i, t)| note(i, 0, "s", 1, i as f64, *t))
+            .collect();
+        let r = fit(&mut m);
+        let mean_spb = 60.0 / r.tempo.section_passes[0].mean_qpm;
+        for n in &m {
+            let (ms, b) = (
+                n.m.onset_deviation_ms.unwrap(),
+                n.m.onset_deviation_beats.unwrap(),
+            );
+            assert!(b.is_finite());
+            assert_eq!(ms.is_sign_negative(), b.is_sign_negative());
+        }
+        // At the last note the slope is not above 1e-6, so the group's mean tempo is used.
+        let last = m.last().unwrap();
+        let (ms, b) = (
+            last.m.onset_deviation_ms.unwrap(),
+            last.m.onset_deviation_beats.unwrap(),
+        );
+        assert!(
+            (b - ms / 1000.0 / mean_spb).abs() < 1e-9,
+            "{b} beats, {ms} ms, {mean_spb} s per beat"
+        );
     }
 
     #[test]

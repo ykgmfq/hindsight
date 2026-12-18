@@ -33,3 +33,4 @@ This is the simplest model that removes overall tempo and smooth drift while kee
 - The bold-words rule for section titles is a convention, not a MusicXML guarantee.
   Scores that mark sections some other way get one section.
 - Thresholds are tuning constants covered by `analysis_version` (ADR 0007).
+- The onset deviation is also given in beats, over the same fit: see [0027](0027-onset-beats-use-the-fitted-local-tempo.md).

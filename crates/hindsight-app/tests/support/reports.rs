@@ -35,6 +35,7 @@ pub fn note(
         status,
         deviation_cents: cents,
         onset_deviation_ms: ms,
+        onset_deviation_beats: None,
         after_shift: false,
         attempt,
     }
@@ -159,7 +160,7 @@ pub fn low_confidence() -> TakeReport {
 /// A notation whose measure `i` has the number `numbers[i]`.
 pub fn notation(numbers: &[&str]) -> Notation {
     Notation {
-        api_version: "2.0.0".into(),
+        api_version: "2.1.0".into(),
         score_id: SCORE.parse().expect("id"),
         part_id: "P1".into(),
         measures: numbers

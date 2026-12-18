@@ -306,7 +306,9 @@ pub fn assert_no_deviations(analysis: &Analysis) {
     let r = result_of(analysis);
     for m in &r.matches {
         assert!(
-            m.deviation_cents.is_none() && m.onset_deviation_ms.is_none(),
+            m.deviation_cents.is_none()
+                && m.onset_deviation_ms.is_none()
+                && m.onset_deviation_beats.is_none(),
             "low confidence result carries a deviation: {m:?}"
         );
     }

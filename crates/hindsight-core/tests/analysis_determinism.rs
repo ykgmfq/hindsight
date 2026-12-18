@@ -103,6 +103,16 @@ fn scenario_3_6_two_runs_on_one_take_give_identical_digests() {
     assert_eq!(d1, d2);
     assert_eq!(first.result, second.result);
     assert_eq!(first.outcome, second.outcome);
+    // The beats figures are in the result the digest covers, and they repeat exactly.
+    let beats = |a: &Analysis| -> Vec<Option<f64>> {
+        result_of(a)
+            .matches
+            .iter()
+            .map(|m| m.onset_deviation_beats)
+            .collect()
+    };
+    assert!(beats(&first).iter().any(Option::is_some));
+    assert_eq!(beats(&first), beats(&second));
     // The digest is the SHA-256 of the canonical JSON of outcome and result, and of nothing else:
     // ids, times and the review status are not in it.
     assert_eq!(d1, expected_digest(&first));

@@ -96,6 +96,7 @@ Findings are phrased as patterns the player can act on.
 6. **Given** notes without string or fingering markings, **Then** they appear in the pitch, section and subdivision groups, are left out of the string and position groups, and are counted.
 7. **Given** an analysed take with missed notes, extra notes and a restart, **When** its report is built, **Then** the report lists each missed note by score note, each extra note by time, nearest written pitch and the last matched note before it, and each jump with its kind and its from and to notes and measures.
    Notes played again after a restart carry an attempt number, and the listed counts equal the report's totals.
+8. **Given** an analysed take, **When** its report is built, **Then** each note's onset deviation in beats agrees with its milliseconds at the note's local tempo within rounding, and each group's beats statistic has the same n as its milliseconds statistic.
 
 ### User Story 5 - Self-rating before the report (Priority: P3)
 
@@ -204,6 +205,13 @@ This supports a later front-end feature.
   Every per-note entry carries an attempt number, which is 1 on the first play-through of that score event and higher after a restart.
   The number of missed and extra entries equals the report's counts.
   Like the per-note list, these lists are empty for low-confidence and not-analysable takes, and fall under the ear-training rule of FR-018.
+- **FR-029**: The engine MUST give each measured note's onset deviation in beats (quarter notes, the tempo unit of FR-014) next to the milliseconds, so a client can show timing relative to the written music.
+  The figure is the note's rhythm residual divided by its local tempo, which is the tempo of the note's run's fitted curve at that note (the curve's slope there), so the figure and the milliseconds always agree.
+  It is negative for early and positive for late.
+  Notes the fit leaves out (`rhythm_unfitted`) have none, and so do all notes of a low-confidence or not-analysable take.
+  Each group's statistics (mean, median, standard deviation and standard error, with n) are also given in beats, computed over the per-note beats values and not converted from the milliseconds, so a group agrees with the notes in it.
+  The beats figures are part of the analysis result: adding them bumps `analysis_version` and they are included in the result digest, so identical input at one version still gives an identical digest (FR-012).
+  The milliseconds are unchanged, and the addition is additive within 1.x.
 
 *Retired identifiers*: FR-019 (durable storage and deletion) was removed from scope and is not reused.
 SC-010 (its success criterion) likewise; SC-009 was never assigned.
@@ -224,7 +232,7 @@ SC-010 (its success criterion) likewise; SC-009 was never assigned.
   Has a state (`queued`, `running`, `succeeded`, `failed`) and an outcome (`analysed`, `low_confidence`, `not_analysable`).
   Holds progress (stage and fraction only), the versions that made it (analysis, reference, decoder), the score's review status at the start, the overall tuning offset, alignment confidence and recorded jumps (restart, skip forward), matched notes (measured pitch and onset, deviation, status `correct` or `wrong_pitch`, after-shift flag), extra and missed notes, tempo by section pass, counts of notes left out by reason, and a result digest.
 - **Report**: An immutable presentation of one analysis (take report) or of several (aggregate).
-  Holds the named reference, the score's review status and unreviewed notice, groups by pitch, string, position, section and subdivision (each with n, mean, median, standard deviation and standard error, for cents and milliseconds), grouping exclusions, findings, a low-sample flag, and a methods block.
+  Holds the named reference, the score's review status and unreviewed notice, groups by pitch, string, position, section and subdivision (each with n, mean, median, standard deviation and standard error, for cents, milliseconds and beats), grouping exclusions, findings, a low-sample flag, and a methods block.
   A take report adds the tuning offset, alignment, tempo, the per-note list (with attempt numbers), missed and extra notes, jumps and counts, and the rating when ear training was on.
   An aggregate adds the included takes, the excluded takes by reason (`low_confidence`, `not_analysable`, `not_analysed`, `unrated`) and the total take count.
 - **Self-rating**: The player's own assessment of a take, given before seeing its report.
@@ -275,6 +283,7 @@ The set can grow (it is non-exhaustive).
 - **SC-007**: In 100% of test cases, no performance-derived data is available for a take before its audio has been fully received.
 - **SC-008**: 100% of reports state their intonation reference, their sample counts, and the review status of their score.
 - **SC-011**: On fixture takes of a different piece from the selected score, 100% are marked low confidence, give no per-note deviations, and are left out of the score's aggregate.
+- **SC-012**: On fixture takes, a note's onset deviation in beats equals its milliseconds divided by 1000 and by its local seconds per beat, within rounding, and the beats figure is present exactly where the milliseconds are; each group's beats statistic has the same n as its milliseconds statistic.
 
 ## Assumptions and constraints
 
@@ -318,3 +327,4 @@ The set can grow (it is non-exhaustive).
 - [0011 Notation JSON is flat, reuses the structure's types, and leaves out what has no score note](../../docs/adr/0011-notation-json-shape.md)
 - [0012 Report itemisation is derived at report time and never stored in the analysis](../../docs/adr/0012-report-itemisation-derived-at-report-time.md)
 - [0015 The engine reads audio through a source trait in `hindsight-audio`, and `hindsight-io` provides the sources](../../docs/adr/0015-audio-source-seam-and-io-crate.md)
+- [0027 Onset deviation in beats uses the fitted local tempo](../../docs/adr/0027-onset-beats-use-the-fitted-local-tempo.md)

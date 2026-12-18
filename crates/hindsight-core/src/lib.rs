@@ -76,7 +76,7 @@ use std::sync::{Arc, Mutex};
 use store::{MemoryStore, Store, WorkDir};
 
 /// The version of this API and its JSON types.
-pub const API_VERSION: &str = "2.0.0";
+pub const API_VERSION: &str = "2.1.0";
 
 /// Configuration of an [`Engine`].
 #[derive(Debug, Clone)]

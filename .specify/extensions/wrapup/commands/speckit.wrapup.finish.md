@@ -148,7 +148,8 @@ After rewriting, diff old vs new and list anything dropped in the final report.
 
 Use `git rm -r` for tracked files, so the deletion is one reviewable change and history keeps the originals.
 Delete every file inventoried as source material and not machine-consumed or kept by `keep_globs`, then any directory left empty.
-Do not touch `.specify/` (including `feature.json`), `specs/` of other features, or the constitution.
+Then delete `.specify/feature.json` with plain `rm -f` (it is gitignored), so the next feature cannot inherit a stale pointer to this one.
+Do not touch anything else in `.specify/`, `specs/` of other features, or the constitution.
 
 ### 7. Repair dangling references
 

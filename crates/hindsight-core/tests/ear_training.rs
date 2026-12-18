@@ -419,3 +419,46 @@ fn an_unrated_take_is_counted_once_in_the_aggregate() {
     assert_eq!(x.unrated, 2, "neither take is rated");
     assert!(a.included.is_empty());
 }
+
+#[test]
+fn an_unrated_take_exposes_no_beats_figure_in_a_report_but_its_analysis_record_has_it() {
+    let (engine, id, _, take) = one_take();
+    ear_on(&engine);
+
+    // The take report is refused, and the aggregate leaves the unrated take out: no beats figure
+    // reaches either (FR-018).
+    expect_err(engine.take_report(&take), ErrorKind::RatingRequired);
+    let a = aggregate_of(&engine, &id);
+    assert_eq!(a.excluded.unrated, 1);
+    assert!(a.included.is_empty());
+    for dim in [
+        &a.common.groups.by_pitch,
+        &a.common.groups.by_string,
+        &a.common.groups.by_position,
+        &a.common.groups.by_section,
+        &a.common.groups.by_subdivision,
+    ] {
+        assert!(dim.is_empty(), "{dim:?}");
+    }
+    assert!(
+        !serde_json::to_string(&a)
+            .unwrap()
+            .contains("\"onset_deviation_beats\":")
+    );
+
+    // The analysis record is the engine's own result, and shows the figure.
+    let analysis = engine.analyses(&take).unwrap().remove(0);
+    let record = engine.analysis(&analysis.id).unwrap();
+    assert!(
+        result_of(&record)
+            .matches
+            .iter()
+            .any(|m| m.onset_deviation_beats.is_some())
+    );
+
+    // Once rated, the report carries the figures.
+    engine.set_rating(&take, "average").unwrap();
+    let r = report_of(&engine, &take);
+    assert!(r.notes.iter().any(|n| n.onset_deviation_beats.is_some()));
+    assert_eq!(rhythm_beats_n(&r.common.groups.by_pitch), ETUDE_NOTES);
+}
