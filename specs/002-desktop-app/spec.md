@@ -17,6 +17,15 @@ The app does not record: the player records with a tool of their choice and give
 
 The app is a native executable built from source for the GNOME desktop on Linux.
 
+## Clarifications
+
+### Session 2026-12-18
+
+- Q: Should a selected note's onset deviation be shown as a note fraction beside the milliseconds, or instead of them? → A: As a note fraction only, with a Preferences switch that adds the milliseconds as a byline.
+- Q: How finely should the note fraction be rounded, and what is shown below that? → A: Nearest of 1/4, 1/8, 1/16 and 1/32 note; under 1/64 note reads "on the beat".
+- Q: Should the onset chevron's size follow the same note fractions as the details text? → A: Yes; tiers 1/32 or on the beat, 1/16, 1/8, 1/4 or over.
+- Q: Should the overall report show its onset figures as note fractions too? → A: Group means and spread, yes (milliseconds as a byline when the preference is on); the engine's findings keep the engine's wording.
+
 ## Screens and navigation
 
 - **Window**: the loaded score's page, with **Open Score…** in the header.
@@ -39,7 +48,7 @@ The app is a native executable built from source for the GNOME desktop on Linux.
   - *Replace Score?* appears when opening a score would drop takes, ratings or reports (FR-033).
   - *Change Review Status* is reached from the review row of the Score page.
   - *Quit?* appears when quitting would lose work (FR-027).
-  - *Preferences* holds the ear-training switch.
+  - *Preferences* holds the ear-training switch and the switch for showing milliseconds beside note fractions (FR-036).
 - File choosers are the system's, filtered to MusicXML (`.musicxml`, `.xml`, `.mxl`) for scores, and to audio and video for takes, with several files selectable.
 
 ## User Scenarios & Testing
@@ -109,7 +118,7 @@ The report is what the recording is for; without it there is nothing to practise
 **Acceptance Scenarios**:
 
 1. **Given** analysis is running, **When** the player looks at the take, **Then** the app shows the stage and a progress fraction only, and the rest of the app stays usable.
-2. **Given** a completed analysis, **When** the report opens, **Then** the notation shows a direction mark on each analysed note (exact intonation in cents and onset deviation in milliseconds when the note is selected), and the at-a-glance panel beside it gives the take in three tiles (inferred concert pitch first, then tempo and accuracy) with the name and version of the intonation reference.
+2. **Given** a completed analysis, **When** the report opens, **Then** the notation shows a direction mark on each analysed note (exact intonation in cents and onset deviation as a fraction of a note, for example "about 1/32 note late", when the note is selected), and the at-a-glance panel beside it gives the take in three tiles (inferred concert pitch first, then tempo and accuracy) with the name and version of the intonation reference.
    **Given** the report is open, **Then** the inferred concert pitch is the first tile, visible without scrolling or selecting anything, with the note that all marks are measured against it (FR-035).
 3. **Given** the take has restarts or skipped passages, **When** the report opens, **Then** the jumps are shown and the rest of the take is shown aligned.
    **Given** a written note was played more than once (a repeat pass or a restarted passage), **Then** the notation shows the latest playing by default, the player can switch to another pass or attempt, and the details of a selected note list every playing.
@@ -218,12 +227,12 @@ Comparing one's own judgement with the measured result trains the ear; the const
 - **FR-015**: The app MUST start analysis when a take is complete, show only stage and progress while it runs, and stay usable meanwhile.
 - **FR-016**: The take report MUST show per-note intonation and onset deviation, recorded jumps, and wrong, extra and missed notes on the notation, and an at-a-glance panel (FR-034).
   There is no separate per-note table or list.
-  On the notation, each analysed note MUST carry a mark whose shape and colour give the direction (sharp or flat, early or late) and whose size gives the amount; selecting a note by mouse or keyboard MUST show its exact deviation in cents and milliseconds, and the same values MUST be available to screen readers.
+  On the notation, each analysed note MUST carry a mark whose shape and colour give the direction (sharp or flat, early or late) and whose size gives the amount; selecting a note by mouse or keyboard MUST show its exact deviation in cents and its onset deviation as a fraction of a note (FR-036), and the same values MUST be available to screen readers.
   Where a note was played more than once, the marks MUST show the latest pass or attempt unless the player switches, and the selected note's details MUST list every playing.
   The notation MUST be navigable by keyboard from note to note, and each selected note's details MUST be announced to screen readers, so the exact values are reachable without the pointer and without a table.
 - **FR-017**: Every report MUST show the name and version of the intonation reference, the sample counts behind each figure, and the score's review status, with a visible notice when the score was unreviewed.
 - **FR-018**: For a low-confidence take, the app MUST show no per-note deviations, only the status, reason and inferred concert pitch (FR-035).
-- **FR-019**: The overall report for a score MUST show groups by pitch, string, position, section and subdivision, each with n, show which takes were left out and why, mark low-sample reports, and show findings only where the engine gives them.
+- **FR-019**: The overall report for a score MUST show groups by pitch, string, position, section and subdivision, each with n and its onset figures as note fractions (FR-036), show which takes were left out and why, mark low-sample reports, and show findings only where the engine gives them.
 - **FR-020**: The player MUST be able to re-run analysis on a stored take and see whether the result differs.
   The new report is shown next to the previous one, each naming its analysis version, intonation reference and version, and decoder version, with a statement of whether the tuning offset and the per-note deviations differ.
   If the stored copy of the file is missing or changed, the app MUST show the engine's reason and keep the earlier report.
@@ -243,6 +252,13 @@ Comparing one's own judgement with the measured result trains the ear; the const
   Under the tiles the panel shows the report's status and reason where it is not a normal analysis, the player's rating where there is one, the reference line and review notice of FR-017, the number of notes each tile rests on, and one line for left-out notes (Reports section).
   Versions, the comparison with an earlier report and the list of earlier reports sit behind **About this analysis**.
   Exact figures belong to the selected note on the notation and to the overall report.
+
+- **FR-036**: A note's onset deviation MUST be shown relative to the written music, as a fraction of a whole note with its direction (for example "about 1/32 note late"), not as milliseconds.
+  The fraction is the engine's onset deviation in beats at the note's local tempo (an engine field, see Assumptions), turned into a note value by the app.
+  A Preferences switch, off by default, adds the milliseconds as a byline under the fraction (for example "18 ms"); the setting applies at once to every shown note and to the screen-reader text.
+  The fraction is rounded to the nearest of 1/4, 1/8, 1/16 and 1/32 note; a deviation under 1/64 note reads "on the beat" with no direction, and one over 1/4 note reads "over 1/4 note early" or "late".
+  These cut-offs are named presentation constants, adjustable from the usability test (SC-008), and change nothing the engine reports.
+  Where the engine gives no fraction for a note, the app shows no onset figure for it.
 
 **Ear training**
 
@@ -274,6 +290,8 @@ Comparing one's own judgement with the measured result trains the ear; the const
   Sharp and flat, and early and late, also differ by colour hue, but direction is never carried by colour alone.
 - Size shows the amount in four tiers.
   The first tier stays within the engine's finding threshold.
+  The intonation tiers are set in cents.
+  The onset tiers follow the note fractions of FR-036, so a mark and its details text always agree: tier 1 is "on the beat" or 1/32 note, tier 2 is 1/16, tier 3 is 1/8, tier 4 is 1/4 note or over.
   The tier cut-offs are tuning, adjustable from the usability test (SC-008).
 - A note played with the wrong pitch has its notehead circled and no intonation mark.
   A missed note has a dashed ring around its notehead.
@@ -283,7 +301,7 @@ Comparing one's own judgement with the measured result trains the ear; the const
 - Mark colours follow the system's light, dark and high-contrast styles, with a contrast of at least 3:1 against the notation's background.
 - A low-confidence or not-analysable take shows no marks, and the take page shows a banner with the reason (FR-018).
 - When any note was played more than once, the take page shows a switcher between passes and attempts (default: latest).
-- Selecting a note shows its pitch, measure, beat, string and position, then each playing's cents (to 0.1) and milliseconds (to 1) and status.
+- Selecting a note shows its pitch, measure, beat, string and position, then each playing's cents (to 0.1), onset as a note fraction (FR-036) and status, with milliseconds (to 1) as a byline only when that preference is on.
   The same text is announced to screen readers when the note is selected.
 
 ### Reports
@@ -299,7 +317,7 @@ Comparing one's own judgement with the measured result trains the ear; the const
 - **Analyse Again** shows one sentence under the tiles, and again behind **About this analysis**, either "Same result as before" or "Result changed: concert pitch {a} → {b} Hz, {n} of {m} notes differ".
   The versions behind each report ("Analysis {analysis version} · Reference {name} {version} · Decoder {decoder}") sit behind **About this analysis**, away from the tiles.
   Earlier reports stay reachable from a "Previous reports" list.
-- The **Overview** shows groups with mean, spread and n, findings with their n, a "Low sample" banner where it applies, left-out takes by reason, and the count of notes left out of the string and position groups.
+- The **Overview** shows groups with mean, spread and n (onset figures as note fractions per FR-036, with milliseconds as a byline when that preference is on; cents unchanged), findings with their n, a "Low sample" banner where it applies, left-out takes by reason, and the count of notes left out of the string and position groups.
 
 ### Error and state wording
 
@@ -338,7 +356,7 @@ Every control can be reached with Tab and Shift+Tab, and every dialog has a defa
 - **Analysis**: The result of processing one take against one score, with progress, outcome and the versions that made it.
 - **Report**: An immutable view of one analysis (take report) or of several (overall report), with the named reference, the score's status, groups, findings and counts.
 - **Self-rating**: The player's own assessment of a take, given before seeing its report.
-- **App settings**: Ear training on or off.
+- **App settings**: Ear training on or off; milliseconds beside note fractions on or off.
 
 ## Success Criteria
 
@@ -368,6 +386,9 @@ Every control can be reached with Tab and Shift+Tab, and every dialog has a defa
   The score's Overview keeps its groups and findings (FR-019), now for the loaded score.
 - The app builds on the engine and does not change what the engine analyses or reports.
   Where the app needs something the engine lacks, that is a separate engine change.
+  FR-036 needs one such change: a per-note onset deviation in beats at the local tempo, and the same figure for each group's mean and spread, next to the millisecond ones, which the engine's tempo fit already has the means to give.
+  Findings keep the engine's own wording, so a finding about timing may still be phrased in milliseconds until the engine changes it.
+  The engine change is specified in [001-headless-backend](../001-headless-backend/spec.md), not here.
 - The player records with a tool of their choice and hands over one finished audio or video file per take, as the engine requires.
   Recording inside the app is a later feature and must then keep the silence rule of constitution Principle I.
 - Nothing is kept after the app quits: the session is the unit of use, as for the engine.
