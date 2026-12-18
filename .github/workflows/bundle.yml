@@ -36,7 +36,7 @@ jobs:
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* /etc/apt/sources.list.d/*microsoft*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            flatpak flatpak-builder appstream desktop-file-utils jq mutter dbus-daemon libglib2.0-bin
+            flatpak flatpak-builder elfutils appstream desktop-file-utils jq mutter dbus-daemon libglib2.0-bin
           # Newer Ubuntu images restrict the user namespaces that Flatpak's sandbox needs.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: Install the GNOME 51 SDK
