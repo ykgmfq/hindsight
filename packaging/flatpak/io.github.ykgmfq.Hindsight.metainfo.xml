@@ -22,6 +22,16 @@
       scores, reads only the files you choose, and has no network access.
     </p>
   </description>
+  <screenshots>
+    <screenshot type="default">
+      <image type="source" width="1920" height="1048">https://raw.githubusercontent.com/ykgmfq/hindsight/v0.1.0/packaging/flatpak/screenshots/score.png</image>
+      <caption>A score with the deviation marks of the latest take</caption>
+    </screenshot>
+    <screenshot>
+      <image type="source" width="1920" height="1048">https://raw.githubusercontent.com/ykgmfq/hindsight/v0.1.0/packaging/flatpak/screenshots/report.png</image>
+      <caption>The report of one take, read after playing</caption>
+    </screenshot>
+  </screenshots>
   <launchable type="desktop-id">io.github.ykgmfq.Hindsight.desktop</launchable>
   <provides>
     <binary>hindsight-app</binary>
