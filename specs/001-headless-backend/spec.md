@@ -18,6 +18,14 @@ The engine's public API is the contract any such client relies on.
 The engine is delivered as a library (`hindsight-core`) and a thin command-line tool (`hindsight`, crate `hindsight-cli`).
 Since [005-io-module](../005-io-module/spec.md) the engine reads audio through the source trait of `hindsight-audio`, and decoding files lives in `hindsight-io`.
 
+## Clarifications
+
+### Session 2026-12-18
+
+- Q: Which tempo turns a note's onset deviation from milliseconds into beats? → A: The tempo of the run's fitted curve at that note; notes the fit leaves out get no beats figure (FR-029).
+- Q: How is a group's beats figure computed? → A: Over the per-note beats values, as a `rhythm_beats` statistic next to `rhythm_ms` (FR-029).
+- Q: Does adding the beats figures change the analysis version? → A: Yes; `analysis_version` is bumped and the beats figures are part of the result digest (FR-029, FR-012).
+
 ## User Scenarios
 
 ### User Story 1 - Import a score and see its status (Priority: P1)
@@ -204,6 +212,13 @@ This supports a later front-end feature.
   Every per-note entry carries an attempt number, which is 1 on the first play-through of that score event and higher after a restart.
   The number of missed and extra entries equals the report's counts.
   Like the per-note list, these lists are empty for low-confidence and not-analysable takes, and fall under the ear-training rule of FR-018.
+- **FR-029**: The engine MUST give each measured note's onset deviation in beats (quarter notes, the tempo unit of FR-014) next to the milliseconds, so a client can show timing relative to the written music.
+  The figure is the note's rhythm residual divided by its local tempo, which is the tempo of the note's run's fitted curve at that note (the curve's slope there), so the figure and the milliseconds always agree.
+  It is negative for early and positive for late.
+  Notes the fit leaves out (`rhythm_unfitted`) have none, and so do all notes of a low-confidence or not-analysable take.
+  Each group's statistics (mean, median, standard deviation and standard error, with n) are also given in beats, computed over the per-note beats values and not converted from the milliseconds, so a group agrees with the notes in it.
+  The beats figures are part of the analysis result: adding them bumps `analysis_version` and they are included in the result digest, so identical input at one version still gives an identical digest (FR-012).
+  The milliseconds are unchanged, and the addition is additive within 1.x.
 
 *Retired identifiers*: FR-019 (durable storage and deletion) was removed from scope and is not reused.
 SC-010 (its success criterion) likewise; SC-009 was never assigned.
@@ -224,7 +239,7 @@ SC-010 (its success criterion) likewise; SC-009 was never assigned.
   Has a state (`queued`, `running`, `succeeded`, `failed`) and an outcome (`analysed`, `low_confidence`, `not_analysable`).
   Holds progress (stage and fraction only), the versions that made it (analysis, reference, decoder), the score's review status at the start, the overall tuning offset, alignment confidence and recorded jumps (restart, skip forward), matched notes (measured pitch and onset, deviation, status `correct` or `wrong_pitch`, after-shift flag), extra and missed notes, tempo by section pass, counts of notes left out by reason, and a result digest.
 - **Report**: An immutable presentation of one analysis (take report) or of several (aggregate).
-  Holds the named reference, the score's review status and unreviewed notice, groups by pitch, string, position, section and subdivision (each with n, mean, median, standard deviation and standard error, for cents and milliseconds), grouping exclusions, findings, a low-sample flag, and a methods block.
+  Holds the named reference, the score's review status and unreviewed notice, groups by pitch, string, position, section and subdivision (each with n, mean, median, standard deviation and standard error, for cents, milliseconds and beats), grouping exclusions, findings, a low-sample flag, and a methods block.
   A take report adds the tuning offset, alignment, tempo, the per-note list (with attempt numbers), missed and extra notes, jumps and counts, and the rating when ear training was on.
   An aggregate adds the included takes, the excluded takes by reason (`low_confidence`, `not_analysable`, `not_analysed`, `unrated`) and the total take count.
 - **Self-rating**: The player's own assessment of a take, given before seeing its report.
