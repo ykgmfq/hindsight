@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-26.04
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      bump: ${{ steps.version.outputs.bump }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,6 +42,24 @@ jobs:
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
             echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - id: version
+        name: Detect a change of the workspace version
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          workspace_version() {
+            awk '/^\[workspace\.package\]/ { in_section = 1; next }
+                 /^\[/ { in_section = 0 }
+                 in_section && $1 == "version" { gsub(/"/, "", $3); print $3; exit }'
+          }
+          # A new branch has no usable base; treat it as a bump so the bundle is checked.
+          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null \
+            || [ "$(git show "$BASE:Cargo.toml" | workspace_version)" != "$(workspace_version < Cargo.toml)" ]; then
+            echo "bump=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "bump=false" >> "$GITHUB_OUTPUT"
           fi
 
   fmt:
@@ -90,9 +109,25 @@ jobs:
         run: "! pkg-config --exists libavformat libavcodec"
       - run: cargo test -p hindsight-audio -p hindsight-core -p hindsight-notation
 
-  # Builds, installs and checks the Flatpak bundle, so a change that breaks it fails before merge.
+  # Builds, installs and checks the Flatpak bundle when the workspace version changes, so a bundle
+  # that cannot be built fails before the release commit is merged, not when its tag is pushed.
   bundle:
     name: bundle
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.bump == 'true'
     uses: ./.github/workflows/bundle.yml
+
+  # The one bundle check a ruleset can require: a skipped bundle counts as passing here, a failed
+  # or cancelled one does not. The matrix jobs of a skipped reusable workflow never report a name.
+  bundle-check:
+    name: bundle check
+    needs: bundle
+    if: always()
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Require the bundle to have built when it was due
+        env:
+          RESULT: ${{ needs.bundle.result }}
+        run: |
+          echo "bundle: $RESULT"
+          [ "$RESULT" = success ] || [ "$RESULT" = skipped ]
