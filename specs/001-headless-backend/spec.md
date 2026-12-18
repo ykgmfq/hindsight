@@ -18,14 +18,6 @@ The engine's public API is the contract any such client relies on.
 The engine is delivered as a library (`hindsight-core`) and a thin command-line tool (`hindsight`, crate `hindsight-cli`).
 Since [005-io-module](../005-io-module/spec.md) the engine reads audio through the source trait of `hindsight-audio`, and decoding files lives in `hindsight-io`.
 
-## Clarifications
-
-### Session 2026-12-18
-
-- Q: Which tempo turns a note's onset deviation from milliseconds into beats? → A: The tempo of the run's fitted curve at that note; notes the fit leaves out get no beats figure (FR-029).
-- Q: How is a group's beats figure computed? → A: Over the per-note beats values, as a `rhythm_beats` statistic next to `rhythm_ms` (FR-029).
-- Q: Does adding the beats figures change the analysis version? → A: Yes; `analysis_version` is bumped and the beats figures are part of the result digest (FR-029, FR-012).
-
 ## User Scenarios
 
 ### User Story 1 - Import a score and see its status (Priority: P1)
