@@ -23,6 +23,7 @@ The release page is the delivery channel. Publishing to an app store (Flathub) i
 ### Session 2026-12-18
 
 - Q: Which Flatpak-supported build system should the app's manifest module use in place of the `simple` command list? → A: Meson (with Ninja).
+- Q: Should the metadata validation and the decode check run as Meson `test()` entries that `flatpak-builder` runs after the build, instead of a shell step and the manifest's test command? → A: Yes, both are Meson tests; the build script no longer validates.
 
 ## User Scenarios
 
@@ -128,6 +129,7 @@ In the application menu, in software centres and in the window switcher, Hindsig
 - **FR-015**: The release page MUST state which machine types are covered and how to install the bundle, in plain words.
 - **FR-016**: The app's Flatpak module MUST build and install through a Flatpak-supported build system, Meson with Ninja, and not through a list of shell commands in the manifest.
   The build files at the repository root build the app with Cargo and install the executable, the desktop entry, the icons, the metainfo and the licence texts; the manifest names the build system and its options only.
+  The metadata validation and the decode check MUST be Meson tests (`meson test`), run by the bundle build, so that the build files are the one place that says what the build checks. The shell script that builds the bundle only builds and packs.
 
 ### Key entities
 
@@ -175,20 +177,20 @@ A change to this file is a change to what the app may reach and is reviewed as s
 
 ### What the checks cover
 
-Each step of a run reports pass or fail by name, so a failed run says where it stopped: `version`, `metadata`, `build`, `decode`, `install`, `permissions`, `sandbox`, `start`.
+Each step of a run reports pass or fail by name, so a failed run says where it stopped: `version`, `build`, `metadata`, `decode`, `install`, `permissions`, `sandbox`, `start`.
 
 | Step | Proves |
 |---|---|
 | `version` | The tag is `v<workspace version>`, and the newest metainfo release entry has the same version. |
-| `metadata` | The desktop entry and the metainfo validate, and both icons exist. |
 | `build` | The app builds and installs with Meson in the SDK from the checked-out tree. |
-| `decode` | The committed audio and video fixtures decode with the runtime's FFmpeg. |
+| `metadata` | A Meson test: the desktop entry and the metainfo validate, and both icons exist. |
+| `decode` | A Meson test: the committed audio and video fixtures decode with the runtime's FFmpeg. |
 | `install` | The bundle installs into an empty Flatpak installation from the file alone. |
 | `permissions` | The installed app's permissions equal the permission set above. |
 | `sandbox` | Only the loopback interface exists inside the sandbox, and a marker file in the host's home is not visible. |
 | `start` | Under a private session bus and a headless compositor, the app owns its bus name within 20 seconds and exits with status 0 when asked to quit. |
 
-Seeded failures are caught before a bundle exists or at the named step: an executable that is not installed fails the build; `--share=network` or `--filesystem=home` added to the manifest fails `permissions`.
+Seeded failures are caught before a bundle exists (`metadata` and `decode` run in the build, after the compile) or at the named step: an executable that is not installed fails the build; `--share=network` or `--filesystem=home` added to the manifest fails `permissions`.
 The check never touches the desktop session it runs in.
 
 ### Manual check per release candidate

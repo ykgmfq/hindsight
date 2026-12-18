@@ -20,6 +20,8 @@ Two manifests would let two permission lists drift apart.
 - **Crates**: fetched at build time with `cargo build --locked`, with the network permission in the build arguments only.
   Vendoring is the route to Flathub and can be added without changing the permission list.
 - **Single-file bundle**: built with `--runtime-repo` pointing at the Flathub repository file, so installing it on a machine without Flathub configured offers to add the remote and fetches the runtime (and the `codecs-extra` extension with it) without a manual step.
+- **Build system**: the module uses `"buildsystem": "meson"`. `meson.build` runs `cargo build --release --locked` and installs the executable, desktop entry, icons, metainfo, licence texts and third-party list, so the manifest holds no list of shell commands and the install locations are declared once.
+  Cargo stays the compiler driver, so `cargo build` and `cargo test` work unchanged for development. `Cargo.toml` stays the only version (no `version` in `meson.build`).
 - **Decoding**: the manifest's test command runs the `hindsight-io` tests, which decode the committed audio and video fixtures with the runtime's FFmpeg.
 - **File chooser**: the portal walkthrough stays manual, once per release candidate (`crates/hindsight-app/tests/manual/flatpak-bundle.md`), because a `GtkFileDialog` cannot be driven in CI.
 
@@ -27,6 +29,8 @@ Two manifests would let two permission lists drift apart.
 - **Keeping the `.Devel` manifest beside a release manifest**: two permission lists, and the check would not test what ships.
 - **A bundled LGPL FFmpeg**: a long extra build per machine type and a version to track; only needed if a later runtime drops the decoders the fixtures use.
 - **An "open this file" command line in the app**: product code that exists only for the check.
+- **CMake or Autotools**: the same shape as Meson with less use among GNOME apps and more files, for no gain.
+- **Meson's own Rust support**: `rust.workspace()` needs Meson 1.11 (the GNOME 50 SDK has 1.9.2) and would build all crates itself, with a wrap per crate, instead of the `cargo` build that development uses.
 
 ## Consequences
 - The sandbox claim and the shipped permissions are one file.

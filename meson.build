@@ -1,0 +1,42 @@
+# Drives the Flatpak bundle build. Development uses cargo directly. No project version: Cargo.toml is the only place to bump.
+project('hindsight', version: 'unversioned', license: 'GPL-3.0-or-later', meson_version: '>=1.0')
+
+app_id = 'io.github.ykgmfq.Hindsight'
+pkg = 'packaging/flatpak'
+licensedir = get_option('datadir') / 'licenses' / app_id
+
+cargo = find_program('cargo')
+sh = find_program('sh')
+
+# cargo-build stays stable: --artifact-dir is nightly-only, so the executable is copied out of the target dir.
+app = custom_target(
+  'hindsight-app',
+  output: 'hindsight-app',
+  console: true,
+  build_always_stale: true,
+  command: [
+    sh, '-c',
+    '"$1" build --release --locked -p hindsight-app --manifest-path "$2/Cargo.toml" --target-dir "$3" && cp "$3/release/hindsight-app" "$4"',
+    'cargo-build', cargo, meson.project_source_root(), meson.project_build_root() / 'cargo-target', '@OUTPUT@',
+  ],
+  build_by_default: true,
+  install: true,
+  install_dir: get_option('bindir'),
+  install_mode: 'rwxr-xr-x',
+)
+
+third_party = custom_target(
+  'third-party',
+  output: 'third-party.tsv',
+  capture: true,
+  command: [files('tools/third-party.sh')],
+  build_by_default: true,
+  install: true,
+  install_dir: licensedir,
+)
+
+install_data(pkg / f'@app_id@.desktop', install_dir: get_option('datadir') / 'applications')
+install_data(pkg / 'icons' / f'@app_id@.svg', install_dir: get_option('datadir') / 'icons/hicolor/scalable/apps')
+install_data(pkg / 'icons' / f'@app_id@-symbolic.svg', install_dir: get_option('datadir') / 'icons/hicolor/symbolic/apps')
+install_data(pkg / f'@app_id@.metainfo.xml', install_dir: get_option('datadir') / 'metainfo')
+install_data('LICENSE', 'crates/hindsight-notation/BRAVURA-OFL.txt', install_dir: licensedir)

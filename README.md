@@ -75,6 +75,7 @@ FLATPAK_USER_DIR=<the same directory> tools/check-bundle.sh io.github.ykgmfq.Hin
 tools/release-version.sh v0.1.0                    # tag, Cargo.toml and metainfo agree
 ```
 
+The bundle builds with Meson (`meson.build`), which runs Cargo and installs every file; development still uses `cargo` directly.
 It needs `flatpak`, `flatpak-builder` 1.4 or newer, `appstreamcli`, `desktop-file-validate`, `jq`, `mutter` and `gdbus`, the Flatpak runtimes `org.gnome.Sdk//50` and `org.gnome.Platform//50`, and the `rust-stable` and `llvm21` SDK extensions (branch 25.08).
 The check runs in its own session bus and compositor and leaves the desktop session alone.
 The file chooser walkthrough is manual: `crates/hindsight-app/tests/manual/flatpak-bundle.md`.

@@ -1,4 +1,4 @@
-/* One manifest for the release bundle, the proposed-change check and the local sandbox check. FFmpeg: the SDK provides the headers and the runtime mounts the codecs-extra libraries, so no FFmpeg module is needed. */
+/* One manifest for the release bundle, the proposed-change check and the local sandbox check. Meson (meson.build) runs Cargo and installs every file.  FFmpeg: the SDK provides the headers and the runtime mounts the codecs-extra libraries, so no FFmpeg module is needed. */
 {
     "id": "io.github.ykgmfq.Hindsight",
     "runtime": "org.gnome.Platform",
@@ -28,24 +28,13 @@
     "modules": [
         {
             "name": "hindsight-app",
-            "buildsystem": "simple",
+            "buildsystem": "meson",
             "build-options": {
                 /* Crates are fetched at build time; the installed app has no network. */
                 "build-args": [
                     "--share=network"
                 ]
             },
-            "build-commands": [
-                "cargo build --release --locked -p hindsight-app",
-                "install -Dm755 target/release/hindsight-app /app/bin/hindsight-app",
-                "install -Dm644 packaging/flatpak/io.github.ykgmfq.Hindsight.desktop -t /app/share/applications",
-                "install -Dm644 packaging/flatpak/icons/io.github.ykgmfq.Hindsight.svg -t /app/share/icons/hicolor/scalable/apps",
-                "install -Dm644 packaging/flatpak/icons/io.github.ykgmfq.Hindsight-symbolic.svg -t /app/share/icons/hicolor/symbolic/apps",
-                "install -Dm644 packaging/flatpak/io.github.ykgmfq.Hindsight.metainfo.xml -t /app/share/metainfo",
-                "install -Dm644 LICENSE -t /app/share/licenses/io.github.ykgmfq.Hindsight",
-                "install -Dm644 crates/hindsight-notation/BRAVURA-OFL.txt -t /app/share/licenses/io.github.ykgmfq.Hindsight",
-                "tools/third-party.sh > /app/share/licenses/io.github.ykgmfq.Hindsight/third-party.tsv"
-            ],
             /* Decodes the committed audio and video fixtures with the runtime's FFmpeg (codecs-extra). */
             "run-tests": true,
             "test-commands": [
