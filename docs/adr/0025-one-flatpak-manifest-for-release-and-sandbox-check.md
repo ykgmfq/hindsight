@@ -14,7 +14,7 @@ Two manifests would let two permission lists drift apart.
 `packaging/flatpak/io.github.ykgmfq.Hindsight.json` builds the release bundle, the proposed-change check and the local sandbox check.
 
 - **Application id**: the real `io.github.ykgmfq.Hindsight`, so the `--own-name` workaround of 0023 is gone.
-- **Permissions**: unchanged from 0023: Wayland, fallback X11, IPC and DRI.
+- **Permissions**: Wayland, IPC and DRI. Fallback X11, which 0023 had, is dropped: the app is a Wayland-only GNOME app, and Flatpak 1.16 (the CI runner) lists that socket as `x11;wayland;fallback-x11;` where Flatpak 1.18 lists `fallback-x11;wayland;`, so one expected set could not hold on both.
   `packaging/flatpak/permissions.expected` writes the set down, and `tools/check-bundle.sh` fails when the installed app differs.
 - **FFmpeg**: from the runtime and its `codecs-extra` extension, as in 0023. The bundle ships none.
 - **Crates**: fetched at build time with `cargo build --locked`, with the network permission in the build arguments only.

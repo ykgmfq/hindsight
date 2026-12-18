@@ -12,7 +12,6 @@
     /* Display, GPU and IPC only: the file chooser portal is the only way to a file. Mirrored in permissions.expected, which the bundle check compares. */
     "finish-args": [
         "--socket=wayland",
-        "--socket=fallback-x11",
         "--share=ipc",
         "--device=dri"
     ],

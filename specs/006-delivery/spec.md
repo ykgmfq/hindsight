@@ -78,6 +78,7 @@ In the application menu, in software centres and in the window switcher, Hindsig
 
 ## Edge cases
 
+- A player whose desktop session is X11 only: the app has no X11 access and does not start there, so the release page states that Hindsight needs a Wayland session.
 - A player on a machine type with no bundle (for example 32-bit or another architecture): the release page states which machine types are covered, and the player is not given a bundle that will not run.
 - A player downloads the bundle but the download was truncated or corrupted: the published checksum lets them detect it before installing, and the installer refuses a damaged file.
 - A player installs the bundle on a system with the system-wide media libraries missing or of another version: the bundle does not rely on any library from the host, so results do not depend on what the host has.
@@ -162,7 +163,7 @@ No other file is attached: no command-line tool, no signature, and no source arc
 ```text
 [Context]
 shared=ipc;
-sockets=fallback-x11;wayland;
+sockets=wayland;
 devices=dri;
 ```
 

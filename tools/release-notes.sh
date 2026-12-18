@@ -35,6 +35,8 @@ flatpak install --user hindsight-$version-<arch>.flatpak
 
 The first install fetches the GNOME runtime from Flathub, so it needs a network connection once. The installed app has no network access.
 
+Hindsight needs a Wayland session, the default on current GNOME desktops. It has no X11 access.
+
 ## Check the download
 
 Download the matching \`.sha256\` file into the same folder and run:
