@@ -169,7 +169,7 @@ pub fn onset_byline(note: &ReportNote) -> Option<String> {
     note.onset_deviation_ms.map(onset::byline)
 }
 
-/// The rows of the details panel for `note_id`: the note, then every occurrence with its cents,
+/// The rows of the details panel for `note_id`: every occurrence with its cents,
 /// onset (with its milliseconds when `milliseconds` is on) and status. Empty when the report
 /// knows no such note.
 pub fn note_detail_rows(report: &TakeReport, note_id: &str, milliseconds: bool) -> Vec<DetailRow> {
@@ -184,22 +184,6 @@ pub fn note_detail_rows(report: &TakeReport, note_id: &str, milliseconds: bool) 
         .filter(|m| m.note_id == note_id)
         .collect();
     let mut rows = Vec::new();
-    if let Some(first) = played.first() {
-        rows.push(DetailRow::new(tr("Pitch"), first.pitch.clone()));
-        rows.push(DetailRow::new(tr("Measure"), first.measure_number.clone()));
-        rows.push(DetailRow::new(tr("Beat"), first.beat.to_string()));
-        rows.push(DetailRow::new(
-            tr("String"),
-            or_missing(first.string.map(|s| s.to_string())),
-        ));
-        rows.push(DetailRow::new(
-            tr("Position"),
-            or_missing(first.position.as_deref().map(format::position_words)),
-        ));
-    } else if let Some(first) = missed.first() {
-        rows.push(DetailRow::new(tr("Measure"), first.measure_number.clone()));
-        rows.push(DetailRow::new(tr("Beat"), first.beat.to_string()));
-    }
     let several = played.len() + missed.len() > 1;
     for n in &played {
         if several {
@@ -1256,18 +1240,16 @@ impl TakePage {
                 .rating
                 .as_ref()
                 .map(|r| tr("Your rating: {rating}").replace("{rating}", &rating_text(r.value))),
-            reference: Some(
-                tr("Reference: {name} (version {version})")
-                    .replace("{name}", &common.reference.name)
-                    .replace("{version}", &common.reference.version.to_string()),
-            ),
-            review: Some(
-                tr("Review status at report time: {status}")
-                    .replace("{status}", &review_status_text(common.score_review_status)),
-            ),
             ..SmallPrint::default()
         };
+        let tiles = glance(report, Visibility::Shown);
         let mut about = AboutData {
+            reference: tr("Reference: {name} (version {version})")
+                .replace("{name}", &common.reference.name)
+                .replace("{version}", &common.reference.version.to_string()),
+            review: tr("Review status at report time: {status}")
+                .replace("{status}", &review_status_text(common.score_review_status)),
+            left_out: tiles.left_out.clone(),
             versions: records
                 .iter()
                 .find(|r| r.report_id == common.id)
@@ -1303,7 +1285,6 @@ impl TakePage {
             }
         }
 
-        let tiles = glance(report, Visibility::Shown);
         s.panel.update(&tiles, &small);
         *s.glance.borrow_mut() = tiles;
         *s.about.borrow_mut() = about;

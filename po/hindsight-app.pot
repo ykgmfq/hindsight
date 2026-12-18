@@ -1036,28 +1036,6 @@ msgstr ""
 msgid "Pass {pass} · Attempt {attempt}"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:192
-msgid "Pitch"
-msgstr ""
-
-#: crates/hindsight-app/src/ui/take_page.rs:193
-#: crates/hindsight-app/src/ui/take_page.rs:204
-msgid "Measure"
-msgstr ""
-
-#: crates/hindsight-app/src/ui/take_page.rs:194
-#: crates/hindsight-app/src/ui/take_page.rs:205
-msgid "Beat"
-msgstr ""
-
-#: crates/hindsight-app/src/ui/take_page.rs:196
-msgid "String"
-msgstr ""
-
-#: crates/hindsight-app/src/ui/take_page.rs:200
-msgid "Position"
-msgstr ""
-
 #: crates/hindsight-app/src/ui/take_page.rs:212
 msgid "Deviation (cents)"
 msgstr ""

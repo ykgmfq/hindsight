@@ -127,7 +127,7 @@ The report is what the recording is for; without it there is nothing to practise
 5. **Given** a take that the engine marks low confidence, **When** the report opens, **Then** the app shows the status, the reason and the inferred concert pitch, shows no per-note deviations, and says the take is left out of the score's overall figures.
 6. **Given** a take the engine cannot analyse (too short, silent, no pitched notes, undecodable), **When** the player opens it, **Then** the app shows the reason in plain words and keeps the take.
 7. **Given** a take on an `unreviewed` score, **When** its report opens, **Then** it carries a visible notice that the score is unreviewed.
-8. **Given** notes left out of the analysis (double stops, grace notes, ornaments, harmonics), **When** the take page opens, **Then** one line under the tiles says how many and for which reasons, and no line appears when none were left out.
+8. **Given** notes left out of the analysis (double stops, grace notes, ornaments, harmonics), **When** the take page opens, **Then** **About this analysis** says how many and for which reasons, and no line appears when none were left out.
 9. **Given** a stored take, **When** the player asks for analysis to run again, **Then** the app starts a new analysis and shows the new report next to the previous one, each naming the analysis version, intonation reference and version, and decoder version that produced it, and states whether the tuning offset and the per-note deviations differ (or that nothing differs).
    **Given** the stored copy of the take's file is missing or changed, **When** analysis is run again, **Then** the app shows the engine's reason and keeps the earlier report.
 10. **Given** an analysed take, **When** the take page opens, **Then** the at-a-glance panel holds three tiles and no tables or per-section, per-note or per-category lists, and the notation and the whole panel are visible together in a normal window.
@@ -250,7 +250,7 @@ Comparing one's own judgement with the measured result trains the ear; the const
   While it is hidden, the header MUST show the concert pitch (FR-035) and a selected note's details MUST appear in one line under the notation, so nothing in FR-016 depends on the panel being open.
   Each tile carries one large figure or word and one short phrase, and the at-a-glance panel MUST NOT contain tables or lists of sections, passes, notes or categories.
   The tiles are the inferred concert pitch (FR-035), always first, then tempo (steady, rushing or dragging, and where it changed most) and accuracy (how much of the written music was played as written).
-  Under the tiles the panel shows the report's status and reason where it is not a normal analysis, the player's rating where there is one, the reference line and review notice of FR-017, the number of notes each tile rests on, and one line for left-out notes (Reports section).
+  Under the tiles the panel shows the report's status and reason where it is not a normal analysis, the player's rating where there is one, the unreviewed notice of FR-017 and the number of notes each tile rests on. The reference, the review status at report time and the line for left-out notes (Reports section) are in **About this analysis**.
   Versions, the comparison with an earlier report and the list of earlier reports sit behind **About this analysis**.
   Exact figures belong to the selected note on the notation and to the overall report.
 
@@ -299,7 +299,7 @@ Comparing one's own judgement with the measured result trains the ear; the const
   A missed note has a dashed ring around its notehead.
   An extra note is marked with a small `+` after the nearest preceding matched note.
   A jump is a labelled arrow at the measure it starts from, naming the target ("Restart to m. 9", "Skip to m. 9").
-- Notes left out of the analysis (double stops, grace notes, ornaments, harmonics) carry no mark; the panel counts them in one line.
+- Notes left out of the analysis (double stops, grace notes, ornaments, harmonics) carry no mark; **About this analysis** counts them in one line.
 - Mark colours follow the system's light, dark and high-contrast styles, with a contrast of at least 3:1 against the notation's background.
 - A low-confidence or not-analysable take shows no marks, and the take page shows a banner with the reason (FR-018).
 - When any note was played more than once, the take page shows a switcher between passes and attempts (default: latest).
@@ -309,12 +309,12 @@ Comparing one's own judgement with the measured result trains the ear; the const
 ### Reports
 
 - Every take report shows at its top the inferred concert pitch (FR-035).
-- Every report (take and overall) shows at its top the intonation reference as "Reference: {name} (version {version})", the score's review status at report time, the unreviewed notice where it applies, and the n beside each figure.
+- Every report (take and overall) shows the intonation reference as "Reference: {name} (version {version})" and the score's review status at report time (on the take page, in **About this analysis**), the unreviewed notice where it applies, and the n beside each figure.
 - The take **at-a-glance panel** reads like a short verdict in three tiles: "A4 ≈ 436 Hz" with "Your concert pitch. The marks are measured against it."; "Steady" with "Rushing a little in the second section."; "46 of 52" with "notes played as written; a few missed near the end." Each tile shows the number of notes it rests on in secondary text.
   The wording rests on the engine's tuning offset (turned into Hz for the headline), tempo drift and note counts.
   Words such as "steady" apply below a presentation threshold that does not change what the engine reports and is adjustable from the usability test (SC-013).
   Where a take has fewer notes than a tile needs, that tile says so instead of guessing.
-  Left-out notes get one line ("3 notes left out: double stops, grace notes") that is absent when there are none.
+  Left-out notes get one line in **About this analysis** ("3 notes left out: double stops, grace notes") that is absent when there are none.
   Jumps appear on the notation (Deviation marks), not in the panel.
 - **Analyse Again** shows one sentence under the tiles, and again behind **About this analysis**, either "Same result as before" or "Result changed: concert pitch {a} → {b} Hz, {n} of {m} notes differ".
   The versions behind each report ("Analysis {analysis version} · Reference {name} {version} · Decoder {decoder}") sit behind **About this analysis**, away from the tiles.

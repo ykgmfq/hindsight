@@ -326,20 +326,25 @@ fn panel_figures() {
     let report = s.report();
     let shown = all_text(s.page.page());
 
+    // The reference, the review status and what was left out are behind About this analysis.
     let reference = &report.common.reference;
-    assert!(has(
-        &shown,
-        &tr("Reference: {name} (version {version})")
+    let about = s.page.about_data();
+    assert_eq!(
+        about.reference,
+        tr("Reference: {name} (version {version})")
             .replace("{name}", &reference.name)
             .replace("{version}", &reference.version.to_string())
-    ));
-    assert!(has(
-        &shown,
-        &tr("Review status at report time: {status}").replace(
+    );
+    assert_eq!(
+        about.review,
+        tr("Review status at report time: {status}").replace(
             "{status}",
             &take_page::review_status_text(report.common.score_review_status)
         )
-    ));
+    );
+    assert_eq!(about.left_out, s.page.glance().left_out);
+    assert!(!has(&shown, "Reference:"), "{shown:?}");
+    assert!(!has(&shown, &about.review), "{shown:?}");
     assert!(s.page.unreviewed_banner().is_revealed());
     assert_eq!(
         s.page.unreviewed_banner().title().as_str(),
@@ -414,11 +419,9 @@ fn details_and_announce() {
             .map(|r| r.value.clone())
             .unwrap_or_else(|| panic!("row {label}: {rows:?}"))
     };
-    assert_eq!(value(&tr("Pitch")), note.pitch);
-    assert_eq!(value(&tr("Measure")), note.measure_number);
-    assert_eq!(value(&tr("Beat")), note.beat.to_string());
-    assert!(rows.iter().any(|r| r.label == tr("String")));
-    assert!(rows.iter().any(|r| r.label == tr("Position")));
+    for label in ["Pitch", "Measure", "Beat", "String", "Position"] {
+        assert!(rows.iter().all(|r| r.label != tr(label)), "{rows:?}");
+    }
     assert_eq!(value(&tr("Deviation (cents)")), cents_text(note));
     assert_eq!(value(&tr("Onset")), onset_text(note));
     assert_eq!(value(&tr("Status")), status_text(note.status));

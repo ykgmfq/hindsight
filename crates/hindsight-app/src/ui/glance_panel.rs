@@ -27,7 +27,6 @@ pub mod names {
     pub const TILE_ACCURACY: &str = "glance-tile-accuracy";
     pub const STATUS: &str = "glance-status";
     pub const SMALL_PRINT: &str = "glance-small-print";
-    pub const LEFT_OUT: &str = "glance-left-out";
     pub const COMPARISON: &str = "glance-comparison";
     pub const ABOUT: &str = "glance-about";
     pub const DETAILS_HOST: &str = "glance-details-host";
@@ -39,9 +38,6 @@ pub mod names {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SmallPrint {
     pub rating: Option<String>,
-    /// What the marks are measured against, for example the reference's name and version.
-    pub reference: Option<String>,
-    pub review: Option<String>,
     /// The unreviewed-score notice.
     pub notice: Option<String>,
     /// The one-sentence comparison with the previous report.
@@ -289,9 +285,6 @@ impl GlancePanel {
         clear(&self.small_print);
         let lines = [
             (None, small.rating.as_deref()),
-            (None, small.reference.as_deref()),
-            (None, small.review.as_deref()),
-            (Some(names::LEFT_OUT), glance.left_out.as_deref()),
             (Some(names::COMPARISON), small.comparison.as_deref()),
             (None, small.notice.as_deref()),
         ];
@@ -406,6 +399,12 @@ pub struct PreviousReport {
 pub struct AboutData {
     /// The versions behind the report shown, or empty.
     pub versions: String,
+    /// What the marks are measured against, for example the reference's name and version; or empty.
+    pub reference: String,
+    /// The score's review status at report time; or empty.
+    pub review: String,
+    /// What the report left out and why.
+    pub left_out: Option<String>,
     pub comparison: Option<AboutComparison>,
     /// Earlier reports, oldest first.
     pub previous: Vec<PreviousReport>,
@@ -452,11 +451,22 @@ fn card_widget(card: &ReportCard) -> gtk::Box {
 /// closes first. Present it with `dialog.present(Some(&parent))`.
 pub fn about_dialog(data: &AboutData, open_report: impl Fn(&ReportId) + 'static) -> adw::Dialog {
     let page = adw::PreferencesPage::new();
-    if !data.versions.is_empty() {
+    let this_report: Vec<&str> = [
+        data.versions.as_str(),
+        data.reference.as_str(),
+        data.review.as_str(),
+        data.left_out.as_deref().unwrap_or_default(),
+    ]
+    .into_iter()
+    .filter(|line| !line.is_empty())
+    .collect();
+    if !this_report.is_empty() {
         let group = adw::PreferencesGroup::builder()
             .title(tr("This report"))
             .build();
-        group.add(&value_row(&data.versions, ""));
+        for line in this_report {
+            group.add(&value_row(line, ""));
+        }
         page.add(&group);
     }
     if let Some(comparison) = &data.comparison {
