@@ -18,14 +18,6 @@ It adds no product behaviour. The app inside the bundle does what the app built 
 
 The release page is the delivery channel. Publishing to an app store (Flathub) is not part of this contract.
 
-## Clarifications
-
-### Session 2026-12-18
-
-- Q: Which Flatpak-supported build system should the app's manifest module use in place of the `simple` command list? → A: Meson (with Ninja).
-- Q: Should the metadata validation and the decode check run as Meson `test()` entries that `flatpak-builder` runs after the build, instead of a shell step and the manifest's test command? → A: Yes, both are Meson tests; the build script no longer validates.
-- Q: Should Meson compile the whole workspace itself with its Rust module, on the newest GNOME runtime? → A: The runtime moves to GNOME 51 (Meson 1.12). Meson does not compile the crates: it would need overlays inside third-party crates, which the project does not make, so Meson keeps driving Cargo.
-
 ## User Scenarios
 
 ### User Story 1 - Install and start Hindsight from a release (Priority: P1)
@@ -128,9 +120,10 @@ In the application menu, in software centres and in the window switcher, Hindsig
   The walkthrough through the system file chooser (open a score, add a take, read the report) cannot be driven by automation, so it is a manual check on each release candidate.
 - **FR-014**: The same build and smoke test MUST also run on proposed changes that touch the app or its packaging, so that a broken bundle is found before merge.
 - **FR-015**: The release page MUST state which machine types are covered and how to install the bundle, in plain words.
-- **FR-016**: The app's Flatpak module MUST build and install through a Flatpak-supported build system, Meson with Ninja, and not through a list of shell commands in the manifest.
-  The build files at the repository root build the app with Cargo and install the executable, the desktop entry, the icons, the metainfo and the licence texts; the manifest names the build system and its options only.
-  The metadata validation and the decode check MUST be Meson tests (`meson test`), run by the bundle build, so that the build files are the one place that says what the build checks. The shell script that builds the bundle only builds and packs.
+- **FR-016**: The bundle MUST build and install through a declared build system, not through a list of shell commands in the manifest.
+  The build files state what is installed (the executable, the desktop entry, the icons, the metainfo and the licence texts) and what the build checks.
+  The metadata validation and the decode check MUST run as tests of that build, so that the build files are the one place that says what the build checks. The script that builds the bundle only builds and packs.
+  Third-party crates are built as published, with no patch or overlay of ours inside them.
 
 ### Key entities
 
@@ -183,9 +176,9 @@ Each step of a run reports pass or fail by name, so a failed run says where it s
 | Step | Proves |
 |---|---|
 | `version` | The tag is `v<workspace version>`, and the newest metainfo release entry has the same version. |
-| `build` | The app builds and installs with Meson in the SDK from the checked-out tree, and every file the bundle installs exists (Meson stops at configuration when an installed file is missing). |
-| `metadata` | A Meson test: the desktop entry and the metainfo validate. |
-| `decode` | A Meson test: the committed audio and video fixtures decode with the runtime's FFmpeg. |
+| `build` | The app builds and installs in the SDK from the checked-out tree, and every file the bundle installs exists (a missing installed file stops the build before the compile). |
+| `metadata` | A test of the build: the desktop entry and the metainfo validate. |
+| `decode` | A test of the build: the committed audio and video fixtures decode with the runtime's FFmpeg. |
 | `install` | The bundle installs into an empty Flatpak installation from the file alone. |
 | `permissions` | The installed app's permissions equal the permission set above. |
 | `sandbox` | Only the loopback interface exists inside the sandbox, and a marker file in the host's home is not visible. |
@@ -220,8 +213,8 @@ The walkthrough in `crates/hindsight-app/tests/manual/flatpak-bundle.md` (instal
 - **Decoder**: audio only is decoded ([ADR 0003](../../docs/adr/0003-ffmpeg-for-media-decoding.md)), and the runtime supplies FFmpeg, so the bundle ships none and has no codec to relicense.
 - **Network**: installing needs network once, to fetch the runtime. The installed app has none. Building fetches crates; the app never does.
 - **Target users**: the cellist is on a GNOME-based Linux desktop where Flatpak is available; the bundle does not install Flatpak itself.
-- **Build system**: Meson (with Ninja) comes from the GNOME SDK. Cargo stays the compiler driver, and `Cargo.lock` stays the source of what is built. Third-party crates are built as published, with no patch, overlay or build-file of ours inside them (a build that compiled crates with Meson itself was tried and rejected for that reason, see research R12).
-- **Runtime**: GNOME 51 (FFmpeg 8 from the runtime; GNOME 50 before 2026-12-18). Moving to another runtime changes the FFmpeg major version and is its own change with its own run of the decode check.
+- **Build system**: Cargo stays the compiler, and `Cargo.lock` stays the source of what is built ([ADR 0025](../../docs/adr/0025-one-flatpak-manifest-for-release-and-sandbox-check.md)).
+- **Runtime**: GNOME 51, with FFmpeg 8 from the runtime. Moving to another runtime changes the FFmpeg major version and is its own change with its own run of the decode check.
 
 ## Out of scope
 
@@ -236,5 +229,5 @@ The walkthrough in `crates/hindsight-app/tests/manual/flatpak-bundle.md` (instal
 
 - [0003 FFmpeg decodes take media](../../docs/adr/0003-ffmpeg-for-media-decoding.md)
 - [0024 UI tests run in a private headless compositor](../../docs/adr/0024-ui-tests-run-in-a-private-headless-compositor.md)
-- [0025 One Flatpak manifest serves the release bundle and the sandbox check](../../docs/adr/0025-one-flatpak-manifest-for-release-and-sandbox-check.md)
+- [0025 One Flatpak manifest serves the release bundle and the sandbox check](../../docs/adr/0025-one-flatpak-manifest-for-release-and-sandbox-check.md), which also records the build system and the build-time tests
 - [0026 Release bundles are built natively per machine type and attached by a separate job](../../docs/adr/0026-release-bundles-are-built-natively-and-attached-by-a-separate-job.md)
