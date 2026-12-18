@@ -32,6 +32,7 @@ use hindsight_app::present::format;
 use hindsight_app::present::gate::{Visibility, gate};
 use hindsight_app::present::glance::{Glance, glance};
 use hindsight_app::present::marks::{OccurrenceChoice, marks};
+use hindsight_app::present::onset;
 use hindsight_app::present::take_status::{TakeStatus, take_status};
 
 /// Widget names, so tests can find widgets by name.
@@ -108,6 +109,8 @@ fn outcome_words(outcome: Outcome) -> String {
 pub struct DetailRow {
     pub label: String,
     pub value: String,
+    /// A smaller line under the value; empty when there is none.
+    pub byline: String,
 }
 
 impl DetailRow {
@@ -116,7 +119,14 @@ impl DetailRow {
         DetailRow {
             label,
             value: value.into(),
+            byline: String::new(),
         }
+    }
+
+    /// The row with `byline` under its value.
+    fn with_byline(mut self, byline: String) -> DetailRow {
+        self.byline = byline;
+        self
     }
 }
 
@@ -145,14 +155,24 @@ pub fn cents_text(note: &ReportNote) -> String {
     or_missing(note.deviation_cents.map(format::cents))
 }
 
-/// The onset deviation as the details show it.
-pub fn ms_text(note: &ReportNote) -> String {
-    or_missing(note.onset_deviation_ms.map(format::ms))
+/// The onset deviation as the details show it: a fraction of a note, or a dash where the engine
+/// gave none.
+pub fn onset_text(note: &ReportNote) -> String {
+    or_missing(
+        note.onset_deviation_beats
+            .map(|beats| onset::note_fraction(beats).words),
+    )
+}
+
+/// The onset in milliseconds under the fraction, when the engine gave one.
+pub fn onset_byline(note: &ReportNote) -> Option<String> {
+    note.onset_deviation_ms.map(onset::byline)
 }
 
 /// The rows of the details panel for `note_id`: the note, then every occurrence with its cents,
-/// milliseconds and status. Empty when the report knows no such note.
-pub fn note_detail_rows(report: &TakeReport, note_id: &str) -> Vec<DetailRow> {
+/// onset (with its milliseconds when `milliseconds` is on) and status. Empty when the report
+/// knows no such note.
+pub fn note_detail_rows(report: &TakeReport, note_id: &str, milliseconds: bool) -> Vec<DetailRow> {
     let played: Vec<&ReportNote> = report
         .notes
         .iter()
@@ -186,7 +206,11 @@ pub fn note_detail_rows(report: &TakeReport, note_id: &str) -> Vec<DetailRow> {
             rows.push(DetailRow::new(occurrence_text(n), ""));
         }
         rows.push(DetailRow::new(tr("Deviation (cents)"), cents_text(n)));
-        rows.push(DetailRow::new(tr("Onset (ms)"), ms_text(n)));
+        let onset_row = DetailRow::new(tr("Onset"), onset_text(n));
+        rows.push(match onset_byline(n).filter(|_| milliseconds) {
+            Some(byline) => onset_row.with_byline(byline),
+            None => onset_row,
+        });
         rows.push(DetailRow::new(tr("Status"), status_text(n.status)));
     }
     for m in &missed {
@@ -207,8 +231,10 @@ pub fn details_text(rows: &[DetailRow]) -> String {
         .map(|r| {
             if r.value.is_empty() {
                 r.label.clone()
-            } else {
+            } else if r.byline.is_empty() {
                 format!("{}: {}", r.label, r.value)
+            } else {
+                format!("{}: {}, {}", r.label, r.value, r.byline)
             }
         })
         .collect::<Vec<_>>()
@@ -245,23 +271,32 @@ fn occurrence_label(choice: OccurrenceChoice) -> String {
     }
 }
 
-/// A row with a right-aligned value; an empty `value` leaves the title alone.
-fn value_row(title: &str, value: &str) -> adw::ActionRow {
+/// A row with a right-aligned value, and a smaller byline under it when there is one; an empty
+/// `value` leaves the title alone.
+fn value_row(title: &str, value: &str, byline: &str) -> adw::ActionRow {
     let row = adw::ActionRow::builder()
         .title(title)
         .use_markup(false)
         .build();
     if !value.is_empty() {
-        row.add_suffix(
-            &gtk::Label::builder()
-                .label(value)
-                .valign(gtk::Align::Center)
+        let lines = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .valign(gtk::Align::Center)
+            .build();
+        let line = |text: &str, classes: &[&str]| {
+            gtk::Label::builder()
+                .label(text)
                 .xalign(1.0)
                 .wrap(true)
                 .justify(gtk::Justification::Right)
-                .css_classes(["numeric"])
-                .build(),
-        );
+                .css_classes(classes)
+                .build()
+        };
+        lines.append(&line(value, &["numeric"]));
+        if !byline.is_empty() {
+            lines.append(&line(byline, &["numeric", "caption", "dim-label"]));
+        }
+        row.add_suffix(&lines);
     }
     row
 }
@@ -278,6 +313,8 @@ struct RenderKey {
     report: ReportId,
     records: usize,
     viewing: Option<ReportId>,
+    /// The milliseconds byline is part of every shown onset, so a change redraws.
+    milliseconds: bool,
 }
 
 /// The page's widgets and state, shared by every clone of [`TakePage`].
@@ -1089,6 +1126,7 @@ impl TakePage {
             report: report.common.id.clone(),
             records: records.len(),
             viewing: s.viewing.borrow().clone(),
+            milliseconds: s.session.show_milliseconds(),
         };
         if s.key.borrow().as_ref() == Some(&key) {
             return;
@@ -1178,14 +1216,16 @@ impl TakePage {
         *s.selected.borrow_mut() = note_id.map(str::to_owned);
         let shown = s.shown.borrow().clone();
         let rows = match (note_id, shown) {
-            (Some(id), Some(report)) => note_detail_rows(&report, id),
+            (Some(id), Some(report)) => {
+                note_detail_rows(&report, id, s.session.show_milliseconds())
+            }
             _ => Vec::new(),
         };
         s.details.remove_all();
         s.details.set_visible(!rows.is_empty());
         s.panel.set_placeholder_visible(rows.is_empty());
         for r in &rows {
-            let row = value_row(&r.label, &r.value);
+            let row = value_row(&r.label, &r.value, &r.byline);
             if r.value.is_empty() {
                 row.add_css_class("heading");
             }

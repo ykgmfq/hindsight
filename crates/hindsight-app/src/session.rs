@@ -138,6 +138,7 @@ pub struct Session {
     loaded: RefCell<Option<Loaded>>,
     staged: RefCell<Option<Loaded>>,
     ear_training: Cell<bool>,
+    show_milliseconds: Cell<bool>,
     generation: Cell<u64>,
     /// Oldest first.
     pub report_history: RefCell<HashMap<TakeId, Vec<ReportRecord>>>,
@@ -165,6 +166,7 @@ impl Session {
     pub fn with_config(config: EngineConfig) -> Result<Session> {
         Ok(Session {
             ear_training: Cell::new(config.ear_training_enabled),
+            show_milliseconds: Cell::new(false),
             config,
             loaded: RefCell::new(None),
             staged: RefCell::new(None),
@@ -227,6 +229,19 @@ impl Session {
     /// Whether takes are hidden until rated. The setting belongs to the player, not to a score.
     pub fn ear_training(&self) -> bool {
         self.ear_training.get()
+    }
+
+    /// Whether the milliseconds show as a byline under each onset fraction. Off by default; it
+    /// belongs to the player like the ear-training setting and no engine knows it.
+    pub fn show_milliseconds(&self) -> bool {
+        self.show_milliseconds.get()
+    }
+
+    /// Stores the setting and tells the pages, which show every onset figure again.
+    pub fn set_show_milliseconds(&self, show: bool) {
+        if self.show_milliseconds.replace(show) != show {
+            self.notify();
+        }
     }
 
     /// The settings the ear-training gate reads.

@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use hindsight_app::present::format;
+use hindsight_app::present::onset::{byline, note_fraction, spread_fraction};
 use hindsight_core::{
     AggregateReport, AnalysisState, GroupStat, NoteKind, Rating, ReviewStatus, Score, ScoreId,
     Stat, TakeState,
@@ -254,23 +255,37 @@ fn stat_line(label: &str, stat: &Stat, mean: fn(f64) -> String, sd: fn(f64) -> S
         .replace("{n}", &format::n_label(stat.n))
 }
 
-/// The two subtitle lines the Overview should show for a group.
-fn expected_subtitle(stat: &GroupStat) -> String {
-    [
+/// The subtitle lines the Overview should show for a group: intonation, then the rhythm as
+/// note fractions, then the milliseconds when the setting is on.
+fn expected_subtitle(stat: &GroupStat, milliseconds: bool) -> String {
+    let beats = &stat.rhythm_beats;
+    let mut lines = vec![
         stat_line(
             &tr("Intonation: mean {mean}, sd {sd}, {n}"),
             &stat.intonation_cents,
             format::cents_text,
             format::cents_unsigned,
         ),
-        stat_line(
-            &tr("Rhythm: mean {mean}, sd {sd}, {n}"),
+        tr("Rhythm: mean {mean}, sd {sd}, {n}")
+            .replace("{mean}", &note_fraction(beats.mean.unwrap()).words)
+            .replace(
+                "{sd}",
+                &beats.sd.map_or_else(
+                    || format::cents_unsigned(f64::NAN),
+                    |sd| spread_fraction(sd).words,
+                ),
+            )
+            .replace("{n}", &format::n_label(beats.n)),
+    ];
+    if milliseconds {
+        lines.push(stat_line(
+            &tr("In milliseconds: mean {mean}, sd {sd}"),
             &stat.rhythm_ms,
-            format::ms_text,
+            byline,
             format::ms_unsigned,
-        ),
-    ]
-    .join("\n")
+        ));
+    }
+    lines.join("\n")
 }
 
 /// Adds three performances at different tempi and waits until they are analysed.
@@ -305,11 +320,30 @@ fn groups_and_findings() {
         assert_eq!(rows.len(), stats.len(), "{title}: {rows:?}");
         for (stat, (key, subtitle)) in stats.iter().zip(&rows) {
             assert_eq!(key, &stat.key, "{title}");
-            assert_eq!(subtitle, &expected_subtitle(stat), "{title} {key}");
+            assert_eq!(subtitle, &expected_subtitle(stat, false), "{title} {key}");
+            assert!(!subtitle.contains(" ms"), "{subtitle}");
             assert!(subtitle.contains("sd "), "{subtitle}");
             assert!(subtitle.contains(&format::n_label(stat.intonation_cents.n)));
         }
     }
+
+    // The milliseconds switch adds one line to each group, at once, and takes it away again.
+    etude.session().set_show_milliseconds(true);
+    support::settle();
+    for (title, stats) in [
+        (tr("By pitch"), &g.by_pitch),
+        (tr("By string"), &g.by_string),
+    ] {
+        let rows = group_rows(etude.overview(), &title);
+        for (stat, (key, subtitle)) in stats.iter().zip(&rows) {
+            assert_eq!(subtitle, &expected_subtitle(stat, true), "{title} {key}");
+        }
+    }
+    etude.session().set_show_milliseconds(false);
+    support::settle();
+    let rows = group_rows(etude.overview(), &tr("By pitch"));
+    assert_eq!(rows[0].1, expected_subtitle(&g.by_pitch[0], false));
+
     let c_sharp = g.by_pitch.iter().find(|s| s.key == "C#4").unwrap();
     assert_eq!(c_sharp.intonation_cents.n, 30);
     let mean = c_sharp.intonation_cents.mean.unwrap();

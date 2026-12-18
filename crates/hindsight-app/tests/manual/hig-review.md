@@ -22,6 +22,7 @@ Reviewer: ____  Date: ____  Build: ____  GNOME / libadwaita: ____
 
 ### Dialogs
 - [ ] Every dialog is an `AdwAlertDialog` or `AdwPreferencesDialog`, with a default and a cancel response.
+- [ ] Preferences holds the ear-training switch and the milliseconds switch, both reachable with no score loaded.
 - [ ] Destructive responses (Quit) are marked destructive and are not the default.
 - [ ] Dialog titles and body text are plain sentences, with no technical terms or engine codes.
 - [ ] Errors name the file and the problem, and say whether anything was added.
@@ -80,9 +81,10 @@ Run with Orca on, on an analysed take.
 The canvas selection is the only route to exact deviations, so this check must pass (ADR 0027).
 
 - [ ] Opening the take page announces the notation and the panel's tiles, concert pitch first.
-- [ ] On the canvas, ← and → announce each note's pitch, measure, beat, string, position, cents, milliseconds and status in one reading.
+- [ ] On the canvas, ← and → announce each note's pitch, measure, beat, string, position, cents, onset as a fraction of a note ("about 1/16 note late") and status in one reading, with no milliseconds.
 - [ ] ↑ and ↓ move by system, and Home and End go to the first and last note, each announced.
-- [ ] The cents and milliseconds are announced with their sign and unit, and match the details in the panel to ±0.1 cent and ±1 ms.
+- [ ] The cents are announced with their sign and unit, and the onset with its direction ("early" or "late", none for "on the beat"); both match the details in the panel to ±0.1 cent and the same fraction.
+- [ ] With *Show milliseconds beside note fractions* switched on in Preferences, the next announcement ends with the milliseconds (for example "+18 ms"), and with it off the milliseconds are gone again.
 - [ ] With the panel hidden, the announcement and the line under the notation are the same text.
 - [ ] Notes are read in the order of the score.
 - [ ] With ear training on and the take unrated, nothing announces a figure, a mark or an outcome.
@@ -122,5 +124,5 @@ Target: at least 9 of 10 players answer all four questions correctly, without he
 Passes: ___ of 10.
 
 ### Tuning
-If fewer than 9 pass, change the tier cut-offs in `crates/hindsight-app/src/present/marks.rs`, or the mark shapes, and repeat with new players.
+If fewer than 9 pass, change the tier cut-offs (`ON_THE_BEAT`, `GRID`, `OVER`) in `crates/hindsight-app/src/present/onset.rs`, or the mark shapes, and repeat with new players.
 Record the final cut-offs in the spec (`specs/002-desktop-app/spec.md`, Deviation marks).

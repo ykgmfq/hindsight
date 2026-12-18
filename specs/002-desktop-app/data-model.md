@@ -43,7 +43,7 @@ The exact rules and wording are in the [glance contract](contracts/glance-presen
 
 | Value | Fields | Notes |
 |---|---|---|
-| `OnsetFigure` (`present/onset.rs`) | `tier: Tier`, `direction: Option<Early or Late>`, `words: String` | From one note's `onset_deviation_beats`; `direction` is `None` only for "on the beat" in the text, the mark keeps the sign |
+| `OnsetFigure` (`present/onset.rs`) | `tier: Tier`, `direction: Early or Late`, `words: String` | From one note's `onset_deviation_beats`; `direction` is always the sign (a zero counts as late), and the words leave it out only for "on the beat" |
 | `SpreadFigure` | `words: String` | From a group's `rhythm_beats` standard deviation; no direction |
 
 The rules and wording are in the [onset contract](contracts/onset-presentation.md).

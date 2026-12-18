@@ -376,7 +376,7 @@ struct Inner {
 
     score: RefCell<Option<ScoreId>>,
     notation_of: RefCell<Option<ScoreId>>,
-    overview_report: RefCell<Option<ReportId>>,
+    overview_report: RefCell<Option<(ReportId, bool)>>,
     refusal: RefCell<Option<String>>,
     on_take: RefCell<Vec<TakeListener>>,
     on_choose: RefCell<Vec<TakeListener>>,
@@ -1023,9 +1023,11 @@ impl ScorePage {
             .flatten();
         match report {
             Some(report) => {
-                if inner.overview_report.borrow().as_ref() != Some(&report.common.id) {
+                let shown = (report.common.id.clone(), inner.session.show_milliseconds());
+                if inner.overview_report.borrow().as_ref() != Some(&shown) {
+                    inner.overview.set_show_milliseconds(shown.1);
                     inner.overview.set_aggregate(&report);
-                    *inner.overview_report.borrow_mut() = Some(report.common.id.clone());
+                    *inner.overview_report.borrow_mut() = Some(shown);
                 }
             }
             None => {

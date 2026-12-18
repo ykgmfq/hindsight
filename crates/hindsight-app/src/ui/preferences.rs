@@ -1,4 +1,4 @@
-//! The Preferences dialog. The one setting lives in the session, so no GSettings schema is
+//! The Preferences dialog. Both settings live in the session, so no GSettings schema is
 //! involved and the dialog works while no score is loaded.
 
 use std::cell::Cell;
@@ -15,6 +15,7 @@ use crate::session::Session;
 pub mod names {
     pub const DIALOG: &str = "preferences-dialog";
     pub const EAR_TRAINING: &str = "ear-training-switch";
+    pub const MILLISECONDS: &str = "milliseconds-switch";
 }
 
 /// The dialog, not yet shown. The switch starts at the session's current setting.
@@ -38,8 +39,24 @@ pub fn build_with(
         .active(current)
         .build();
 
+    let milliseconds = adw::SwitchRow::builder()
+        .name(names::MILLISECONDS)
+        .title(tr("Show milliseconds beside note fractions"))
+        .subtitle(tr(
+            "Add the onset in milliseconds under each fraction of a note.",
+        ))
+        .active(session.show_milliseconds())
+        .build();
+    {
+        let session = session.clone();
+        milliseconds.connect_active_notify(move |row| {
+            session.set_show_milliseconds(row.is_active());
+        });
+    }
+
     let group = adw::PreferencesGroup::new();
     group.add(&switch);
+    group.add(&milliseconds);
     let page = adw::PreferencesPage::new();
     page.add(&group);
 

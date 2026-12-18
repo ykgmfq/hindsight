@@ -16,6 +16,7 @@ use hindsight_app::present::format;
 use hindsight_app::present::glance::Glance;
 use hindsight_app::present::import::PendingImport;
 use hindsight_app::present::marks::{OccurrenceChoice, marks};
+use hindsight_app::present::onset;
 use hindsight_app::session::{ImportReply, Session};
 use hindsight_core::{
     AnalysisState, DeclaredProvenance, EngineConfig, Outcome, ReviewStatus, ScoreId, TakeId,
@@ -28,7 +29,9 @@ use crate::i18n::tr;
 use crate::support::{self, TempDir, TestSession};
 use crate::ui::glance_panel::{comparison_line, version_line};
 use crate::ui::score_canvas::ScoreCanvas;
-use crate::ui::take_page::{self, Content, TakePage, cents_text, ms_text, status_text};
+use crate::ui::take_page::{
+    self, Content, TakePage, cents_text, onset_byline, onset_text, status_text,
+};
 use crate::{Test, test_app};
 
 /// The tests of this module.
@@ -417,15 +420,44 @@ fn details_and_announce() {
     assert!(rows.iter().any(|r| r.label == tr("String")));
     assert!(rows.iter().any(|r| r.label == tr("Position")));
     assert_eq!(value(&tr("Deviation (cents)")), cents_text(note));
-    assert_eq!(value(&tr("Onset (ms)")), ms_text(note));
+    assert_eq!(value(&tr("Onset")), onset_text(note));
     assert_eq!(value(&tr("Status")), status_text(note.status));
 
+    // The fraction is the details' onset figure and the milliseconds stay out until asked for.
+    let beats = note.onset_deviation_beats.expect("a beats figure");
+    assert_eq!(onset_text(note), onset::note_fraction(beats).words);
+    let byline = onset_byline(note).expect("milliseconds");
+    assert!(rows.iter().all(|r| r.byline.is_empty()), "{rows:?}");
     let text = s.page.details_text();
+    assert!(!text.contains(&byline), "{text}");
+    assert!(!text.contains("(ms)"), "{text}");
+    assert!(text.contains(&onset_text(note)), "{text}");
     assert!(text.contains(&cents_text(note)), "{text}");
     assert_eq!(s.page.announcements().last(), Some(&text));
     assert!(has(&all_text(s.page.page()), &cents_text(note)));
     // The panel is open, so the one-line details under the notation stay hidden.
     assert!(!s.page.details_line().is_visible());
+
+    // The setting adds the milliseconds under the fraction, in the rows and in the text that is
+    // announced next, and takes them away again.
+    s.ts.session.set_show_milliseconds(true);
+    s.page.refresh();
+    let rows = s.page.detail_rows();
+    let onset_row = rows.iter().find(|r| r.label == tr("Onset")).unwrap();
+    assert_eq!(onset_row.value, onset_text(note));
+    assert_eq!(onset_row.byline, byline);
+    let text = s.page.details_text();
+    assert!(
+        text.contains(&format!("{}, {byline}", onset_text(note))),
+        "{text}"
+    );
+    assert!(has(&all_text(s.page.page()), &byline));
+    s.page.select_note(&id);
+    assert_eq!(s.page.announcements().last(), Some(&text));
+    s.ts.session.set_show_milliseconds(false);
+    s.page.refresh();
+    assert!(s.page.detail_rows().iter().all(|r| r.byline.is_empty()));
+    assert!(!has(&all_text(s.page.page()), &byline));
 
     // Escape clears the selection and the panel.
     assert!(press(s.page.canvas(), gdk::Key::Escape));

@@ -9,6 +9,7 @@ use gtk4 as gtk;
 use hindsight_app::present::format;
 use hindsight_app::present::gate::{Visibility, gate as ask_gate};
 use hindsight_app::present::glance::{Glance, glance};
+use hindsight_app::present::onset;
 use hindsight_app::present::take_status::take_status;
 use hindsight_core::{ErrorKind, Rating, TakeReport};
 use libadwaita::prelude::*;
@@ -99,7 +100,8 @@ fn values(report: &TakeReport) -> Vec<String> {
     out.extend(tiles.tempo.map(|t| t.word));
     for n in &report.notes {
         out.push(format::cents_text(n.deviation_cents.unwrap()));
-        out.push(format::ms_text(n.onset_deviation_ms.unwrap()));
+        out.push(onset::note_fraction(n.onset_deviation_beats.unwrap()).words);
+        out.push(onset::byline(n.onset_deviation_ms.unwrap()));
     }
     if let Some(tempo) = &report.tempo {
         out.extend(tempo.section_passes.iter().map(|p| format::qpm(p.mean_qpm)));
@@ -145,6 +147,8 @@ fn unrated_shows_only_the_prompt() {
     let figures = figures(&reference());
     let ts = TestSession::new();
     ear_training(&ts, true);
+    // The milliseconds are a figure of the report like the fraction: the gate holds both back.
+    ts.session.set_show_milliseconds(true);
     let score = import(&ts.session, "scale_g_major.musicxml");
     let take = add_take(&ts.session, &score, support::media("scale_g_major.m4a"));
     finish(&ts.session, &take);
@@ -220,6 +224,7 @@ fn unrated_shows_only_the_prompt() {
 fn rating_returns_the_report() {
     let ts = TestSession::new();
     ear_training(&ts, true);
+    ts.session.set_show_milliseconds(true);
     let score = import(&ts.session, "scale_g_major.musicxml");
     let takes: Vec<_> = (0..3)
         .map(|_| add_take(&ts.session, &score, support::media("scale_g_major.m4a")))
@@ -261,6 +266,14 @@ fn rating_returns_the_report() {
         let pitch = page.glance().pitch.expect("a pitch tile").headline;
         assert!(has(&shown, &pitch), "the tile appears once rated");
         assert!(page.mark_count() > 0);
+
+        // The fraction and its milliseconds byline appear with the rest of the report.
+        let note = report.notes[0].clone();
+        page.select_note(&note.note_id);
+        let text = page.details_text();
+        assert!(text.contains(&take_page::onset_text(&note)), "{text}");
+        let byline = onset::byline(note.onset_deviation_ms.unwrap());
+        assert!(text.contains(&byline), "{text}");
 
         // The header shows the same pitch while the panel is hidden.
         assert!(page.header_title().subtitle().is_empty());
@@ -542,6 +555,15 @@ fn preferences_without_a_score() {
     assert!(!switch.is_active());
     switch.set_active(true);
     assert!(session.ear_training());
+
+    // The milliseconds switch is off by default, belongs to the session and needs no score.
+    let ms = find_named(&shown.child().unwrap(), preferences::names::MILLISECONDS)
+        .and_downcast::<libadwaita::SwitchRow>()
+        .expect("the milliseconds switch");
+    assert!(!ms.is_active());
+    assert!(!session.show_milliseconds());
+    ms.set_active(true);
+    assert!(session.show_milliseconds());
     shown.close();
     support::settle();
 
@@ -559,9 +581,14 @@ fn preferences_without_a_score() {
         .and_downcast::<libadwaita::SwitchRow>()
         .expect("the switch");
     assert!(switch.is_active());
+    let ms = find_named(&reopened.child().unwrap(), preferences::names::MILLISECONDS)
+        .and_downcast::<libadwaita::SwitchRow>()
+        .expect("the milliseconds switch");
+    assert!(ms.is_active(), "the setting survives replacing the score");
 
     fx.open_with_defaults(&support::score("bad_measure.musicxml"));
     assert!(session.ear_training());
+    assert!(session.show_milliseconds());
     assert!(
         session
             .engine()

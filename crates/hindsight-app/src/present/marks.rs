@@ -9,11 +9,10 @@ use hindsight_core::{JumpKind, MatchStatus, Notation, Outcome, ReportNote, TakeR
 use hindsight_notation::{AboveShape, BelowShape, HeadShape, JumpEnd, Mark, Role, Tier};
 
 use crate::i18n::tr;
+use crate::present::onset::{Direction, note_fraction};
 
 /// Lower bounds of tiers 2, 3 and 4 in cents.
 pub const CENTS_TIER_CUTS: [f64; 3] = [5.0, 15.0, 30.0];
-/// Lower bounds of tiers 2, 3 and 4 in milliseconds.
-pub const MS_TIER_CUTS: [f64; 3] = [20.0, 50.0, 100.0];
 
 /// Which occurrence of a repeated note carries the marks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -27,7 +26,7 @@ pub enum OccurrenceChoice {
     Attempt(usize),
 }
 
-/// The tier of `value`'s magnitude against `cuts`, or `None` when it is out of range.
+/// The tier of `value`'s magnitude against the cents `cuts`, or `None` when it is out of range.
 fn tier(value: f64, cuts: &[f64; 3]) -> Option<Tier> {
     let below = cuts.iter().filter(|cut| value.abs() >= **cut).count();
     Tier::new(u8::try_from(below + 1).ok()?)
@@ -86,18 +85,17 @@ fn note_marks(note: &ReportNote, out: &mut Vec<Mark>) {
         }
         (MatchStatus::Correct, None) => {}
     }
-    if let Some(ms) = note.onset_deviation_ms
-        && let Some(tier) = tier(ms, &MS_TIER_CUTS)
-    {
-        let (shape, role) = if ms >= 0.0 {
-            (BelowShape::ChevronRight, Role::Late)
-        } else {
-            (BelowShape::ChevronLeft, Role::Early)
+    // The size comes from the same figure as the details text, so a mark and its words agree.
+    if let Some(beats) = note.onset_deviation_beats {
+        let figure = note_fraction(beats);
+        let (shape, role) = match figure.direction {
+            Direction::Late => (BelowShape::ChevronRight, Role::Late),
+            Direction::Early => (BelowShape::ChevronLeft, Role::Early),
         };
         out.push(Mark::Below {
             note_id: id.clone(),
             shape,
-            tier,
+            tier: figure.tier,
             role,
         });
     }
