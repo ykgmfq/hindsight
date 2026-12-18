@@ -891,7 +891,7 @@ checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 
 [[package]]
 name = "hindsight-app"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "gettext-rs",
  "gio",
@@ -906,7 +906,7 @@ dependencies = [
 
 [[package]]
 name = "hindsight-audio"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -915,7 +915,7 @@ dependencies = [
 
 [[package]]
 name = "hindsight-cli"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "hindsight-core",
@@ -927,7 +927,7 @@ dependencies = [
 
 [[package]]
 name = "hindsight-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "hindsight-audio",
  "jsonschema",
@@ -948,7 +948,7 @@ dependencies = [
 
 [[package]]
 name = "hindsight-io"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "ffmpeg-next",
  "hindsight-audio",
@@ -967,7 +967,7 @@ dependencies = [
 
 [[package]]
 name = "hindsight-notation"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "hindsight-core",
  "hindsight-notation",
