@@ -442,6 +442,9 @@ fn report_card(heading: &str, record: &ReportRecord, report: &TakeReport) -> gtk
     card
 }
 
+/// The least height of the score canvas, in px; the window's least height leaves room for it.
+const CANVAS_MIN_HEIGHT: i32 = 120;
+
 /// A no-argument callback that is safe to hand to GTK signals.
 type Handler = Rc<dyn Fn()>;
 
@@ -481,6 +484,8 @@ struct State {
     occurrence: gtk::DropDown,
     canvas: ScoreCanvas,
     details: gtk::ListBox,
+    details_scroller: gtk::ScrolledWindow,
+    details_hint: gtk::Label,
     table: NotesTable,
     summary: adw::PreferencesPage,
     summary_groups: RefCell<Vec<adw::PreferencesGroup>>,
@@ -512,6 +517,8 @@ impl TakePage {
     pub fn new(session: Rc<Session>, score: ScoreId, take: TakeId) -> TakePage {
         let canvas = ScoreCanvas::new();
         canvas.set_reserve_mark_room(true);
+        // The canvas paints its whole layout; the clip keeps it inside its scroller.
+        canvas.set_overflow(gtk::Overflow::Hidden);
         let table = NotesTable::new();
 
         let analyse_again = gtk::Button::builder()
@@ -548,31 +555,36 @@ impl TakePage {
             .margin_top(6)
             .margin_bottom(12)
             .build();
-        details.set_placeholder(Some(
-            &gtk::Label::builder()
-                .label(tr("Select a note to see its details"))
-                .css_classes(["dim-label"])
-                .margin_top(12)
-                .margin_bottom(12)
-                .build(),
-        ));
         details.update_property(&[gtk::accessible::Property::Label(&tr("Note details"))]);
         let canvas_scroller = gtk::ScrolledWindow::builder()
             .child(&canvas)
             .vexpand(true)
-            .min_content_height(160)
+            .min_content_height(CANVAS_MIN_HEIGHT)
             .build();
         let details_scroller = gtk::ScrolledWindow::builder()
             .child(&details)
             .hscrollbar_policy(gtk::PolicyType::Never)
             .propagate_natural_height(true)
             .max_content_height(240)
+            .visible(false)
+            .build();
+        // A blank card would cover the foot of the score, so until a note is selected a line of
+        // text stands in for the list.
+        let details_hint = gtk::Label::builder()
+            .label(tr("Select a note to see its details"))
+            .css_classes(["dim-label"])
+            .margin_start(12)
+            .margin_end(12)
+            .margin_top(10)
+            .margin_bottom(10)
+            .wrap(true)
             .build();
         let notation = gtk::Box::new(gtk::Orientation::Vertical, 0);
         notation.append(&outcome);
         notation.append(&occurrence_row);
         notation.append(&canvas_scroller);
         notation.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        notation.append(&details_hint);
         notation.append(&details_scroller);
 
         let summary = adw::PreferencesPage::builder().name(names::SUMMARY).build();
@@ -695,6 +707,8 @@ impl TakePage {
             occurrence,
             canvas,
             details,
+            details_scroller,
+            details_hint,
             table,
             summary,
             summary_groups: RefCell::new(Vec::new()),
@@ -1309,6 +1323,8 @@ impl TakePage {
             _ => Vec::new(),
         };
         s.details.remove_all();
+        s.details_scroller.set_visible(!rows.is_empty());
+        s.details_hint.set_visible(rows.is_empty());
         for r in &rows {
             let row = value_row(&r.label, &r.value);
             if r.value.is_empty() {

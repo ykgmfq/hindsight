@@ -24,6 +24,8 @@ use hindsight_app::session::{ImportReply, Session};
 const COLLAPSE_BELOW: &str = "max-width: 600sp";
 /// Narrowest supported window width.
 pub const MIN_WIDTH: i32 = 360;
+/// Least window height: the take page's header, facts, banner, notation and bottom bar fit it.
+pub const MIN_HEIGHT: i32 = 400;
 
 /// Widget names, so tests and later code can find widgets by name.
 pub mod names {
@@ -142,6 +144,7 @@ impl Window {
             .default_width(1000)
             .default_height(700)
             .width_request(MIN_WIDTH)
+            .height_request(MIN_HEIGHT)
             .content(&toasts)
             .build();
 
@@ -870,7 +873,10 @@ fn split_view(
     list: &ScoreList,
     content: &gtk::Stack,
 ) -> (adw::NavigationSplitView, gtk::Button) {
+    // The sidebar is too narrow for the label, which would shrink to an ellipsis.
     let open = open_button(names::SIDEBAR_OPEN_BUTTON);
+    open.set_icon_name("document-open-symbolic");
+    open.update_property(&[gtk::accessible::Property::Label(&tr("Open Score…"))]);
     let header = adw::HeaderBar::new();
     header.pack_start(&open);
     header.pack_end(menu_button);
@@ -896,6 +902,8 @@ fn split_view(
         .name(names::SPLIT_VIEW)
         .sidebar(&sidebar)
         .content(&content)
+        .min_sidebar_width(240.0)
+        .sidebar_width_fraction(0.3)
         .build();
     (split, open)
 }
