@@ -57,6 +57,8 @@ echo "== permissions"
 actual=$(flatpak info --user --show-permissions "$id" | sed '/^$/d')
 [ "$actual" = "$(sed '/^$/d' "$expected")" ] || {
     echo "$actual" | diff -u "$expected" - >&2 || true
+    flatpak --version >&2
+    flatpak info --user --show-metadata "$id" >&2 || true
     fail permissions "differs from packaging/flatpak/permissions.expected"
 }
 
