@@ -5,7 +5,7 @@ description: "Task list for the 2026-12-18 revision of the desktop app"
 
 # Tasks: Desktop app, one loaded score and a glanceable take page
 
-**Input**: [spec.md](spec.md), [plan.md](plan.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/glance-presentation.md](contracts/glance-presentation.md), [quickstart.md](quickstart.md)
+**Input**: [spec.md](spec.md), [plan.md](plan.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/glance-presentation.md](contracts/glance-presentation.md), [contracts/onset-presentation.md](contracts/onset-presentation.md), [quickstart.md](quickstart.md)
 
 **Tests**: included. The project's existing suites reference the removed widgets, so they must be rewritten anyway, and the plan names new tests (`tests/present/glance.rs`, the replace flow, the panel).
 
@@ -125,7 +125,34 @@ description: "Task list for the 2026-12-18 revision of the desktop app"
 
 ---
 
-## Phase 8: Polish & cross-cutting
+## Phase 8: Onset as a note fraction (FR-036; serves US3 and US4)
+
+**Goal**: a note's onset deviation reads as a fraction of a whole note against the written music, in the details, the announced text, the mark sizes and the Overview, with the milliseconds as an opt-in byline. The engine already gives the beats (`onset_deviation_beats`, `rhythm_beats`); no engine change.
+
+**Independent Test**: [quickstart.md](quickstart.md) section 3a.
+
+**Note**: these tasks were added after the others were done, so their IDs follow the Polish phase's; the order below is the execution order. `app/` stands for `crates/hindsight-app/`.
+
+### Tests
+
+- [ ] T043 [P] [US3] Create `app/tests/present/onset.rs` (register it in `app/tests/present/main.rs`): one case per row of [contracts/onset-presentation.md](contracts/onset-presentation.md) for `note_fraction` and `spread_fraction`, both signs, each midpoint exactly on its boundary (rounds up), "on the beat" has no direction, `beats = ±0.25` reads "about 1/16 note", a spread of 0 reads "±1/64 note", values above 1/4 read "over 1/4 note" and "over ±1/4 note"; the cut-offs are referenced by their constants
+- [ ] T044 [P] [US3] In `app/tests/marks.rs`, replace the millisecond tier cases with cases built from `onset_deviation_beats` (tier 1 to 4 at the contract's boundaries, chevron direction from the sign, tier 1 chevron kept for "on the beat"); keep the cents cases
+- [ ] T045 [P] [US3] In `app/tests/ui/report.rs` (the "Onset (ms)" check near the details test) and `app/tests/ui/gate.rs` (the check that builds the figure text of a note), assert the onset row reads the fraction words, the milliseconds appear only while the setting is on, and that with ear training on and no rating neither the fraction nor the byline shows; add a Preferences case in `app/tests/ui/widgets.rs` (or the file that already covers the Preferences dialog): the switch is off by default, and changing it updates the shown details and the announced text at once, with no score loaded too
+
+### Implementation
+
+- [ ] T046 [US3] Create `app/src/present/onset.rs` (add to `app/src/present/mod.rs`): `OnsetFigure` and `SpreadFigure` per [data-model.md](data-model.md), `note_fraction`, `spread_fraction`, `byline` (wraps `format::ms_text`), and the named constants `ON_THE_BEAT`, `GRID` and `OVER`; all texts through `tr`
+- [ ] T047 [US3] In `app/src/present/marks.rs`, take the onset mark's tier and direction from `note_fraction(note.onset_deviation_beats)` and remove `MS_TIER_CUTS`; a note with no beats figure gets no onset mark
+- [ ] T048 [US3] In `app/src/session.rs`, add `show_milliseconds` (data-model.md `Session.show_milliseconds`: default off, session-owned, not written to any engine) with a getter and a setter, and in `app/src/ui/preferences.rs` add a switch row for it beside ear training; a change refreshes every shown note, the Overview and the announced text through the same refresh path as the ear-training change
+- [ ] T049 [US3] In `app/src/ui/take_page.rs`, replace `ms_text` and the "Onset (ms)" detail row (`note_detail_rows`) with an "Onset" row that shows `note_fraction(...).words` from `note.onset_deviation_beats`, adds the `byline` of `note.onset_deviation_ms` under it only when `session.show_milliseconds()` is on, and shows the dash where the engine gives no figure; the announced text and the one-line detail under the notation use the same string; keep the gate's `Visibility` check around both
+- [ ] T050 [US4] In `app/src/ui/overview.rs`, change `group_subtitle`'s rhythm line to the mean as `note_fraction(rhythm_beats.mean)` and the spread as `spread_fraction(rhythm_beats.sd)` with the n of `rhythm_beats`, adding the `rhythm_ms` mean and spread as a byline only when the setting is on; update the expectation in `app/tests/ui/overview.rs` (the `stat_text` check near line 269) accordingly; leave `app/src/present/compare.rs` on milliseconds
+- [ ] T051 [US3] Run `app/tests/present`, `app/tests/marks.rs` and the `ui` target (T043 to T045), and fix failures
+
+**Checkpoint**: onset reads as a note fraction everywhere it is shown; the milliseconds appear only on request.
+
+---
+
+## Phase 9: Polish & cross-cutting
 
 - [X] T035 [P] Write `docs/adr/0027-take-page-is-one-view-with-a-side-panel.md` (decision of research R2 and R5; "Supersedes 0022")
 - [X] T036 [P] Write `docs/adr/0028-an-engine-lives-exactly-as-long-as-its-score.md` (research R1; "Refines 0008")
@@ -133,8 +160,10 @@ description: "Task list for the 2026-12-18 revision of the desktop app"
 - [X] T038 [P] Extend `app/tests/manual/hig-review.md` with the Orca check of announced note details and the HIG review of the side panel (SC-011, quickstart section 4)
 - [X] T039 [P] Regenerate `po/hindsight-app.pot` with `tools/update-pot.sh` and commit it with the changes
 - [X] T040 Run `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` in the devcontainer; confirm the `hindsight-core` public-API snapshot is unchanged
-- [ ] T041 Walk through [quickstart.md](quickstart.md) sections 2 and 3 in the real app
+- [ ] T041 Walk through [quickstart.md](quickstart.md) sections 2, 3 and 3a in the real app
 - [ ] T042 Check whether the screenshots in `packaging/flatpak/screenshots/` still match the UI (the old window shows a score list) and replace them if not
+- [ ] T052 [P] Regenerate `po/hindsight-app.pot` with `tools/update-pot.sh` for the new onset strings, and extend the Orca check in `app/tests/manual/hig-review.md` to confirm the announced onset is the fraction (and the milliseconds with the switch on)
+- [ ] T053 Run `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` in the devcontainer once more after Phase 8
 
 ---
 
@@ -143,7 +172,8 @@ description: "Task list for the 2026-12-18 revision of the desktop app"
 - **Phase 1** has no dependencies. **Phase 2** follows it and blocks everything below, except T022 and T024 (pure presentation, no session dependency), which may start at once.
 - **US1 (Phase 3)** follows Phase 2 and owns `window.rs` and `session.rs` changes that the other stories build on, so it comes first.
 - **US2** needs T013 (it edits the same session code). **US3** needs T017 (the page lives in the new window) except its pure parts T022 and T024. **US4** needs T017. **US5** needs T004, T005 and T028.
-- **Polish** follows the stories it documents; T035 to T039 may start once US3 is done.
+- **Phase 8 (onset)** needs T028 (details and announcement), T032 (Overview) and T034 (gate); T043 to T045 and T046 may start at once. T047 to T050 need T046; T049 and T050 need T048.
+- **Polish** follows the stories it documents; T035 to T039 may start once US3 is done; T052 and T053 follow Phase 8.
 
 ### Within a story
 
@@ -154,7 +184,8 @@ Tests first and failing, then presentation (`present/`), then session, then widg
 - Phase 2: T006 and T007 (different files) after T003 to T005.
 - US1: T008, T009, T010 and T011 (tests), then T014 and T015 alongside T012 and T013.
 - US3: T022, T023 and T024 start early; T025 runs beside T024 once the types exist.
-- Polish: T035, T036, T038 and T039.
+- Phase 8: T043, T044 and T045 (tests, different files) beside T046; then T047, T048 and T050 touch different files and may run together once T046 exists.
+- Polish: T035, T036, T038, T039 and T052.
 
 ```text
 Example, US3 in parallel:
@@ -166,10 +197,10 @@ Example, US3 in parallel:
 
 1. **MVP = Phases 1 to 3 (US1)**: one loaded score and the replace flow; the rest of the app works as before.
 2. Add **US2** (guard against stale tasks) and **US3** (the take page): both are P1 and together deliver the revision's visible value. Validate with the quickstart after each.
-3. **US4** and **US5** are small follow-ups; **Polish** closes with the ADRs, the catalogue and the manual checks.
+3. **US4** and **US5** are small follow-ups; **Phase 8** adds the onset fractions on top of them; **Polish** closes with the ADRs, the catalogue and the manual checks.
 4. When delivered, run `/speckit-wrapup-finish` so the living spec absorbs the revision and the plan, research and task files are removed.
 
 ## Notes
 
 - `[P]` tasks touch different files; tasks in `session.rs`, `window.rs` and `take_page.rs` are sequential.
-- Commit after each phase checkpoint. No engine or CLI code changes in this feature; if one appears necessary, stop and revisit [research R1](research.md).
+- Commit after each phase checkpoint. No engine or CLI code changes in this feature (Phase 8 reads fields the engine already gives); if one appears necessary, stop and revisit [research R1](research.md).
