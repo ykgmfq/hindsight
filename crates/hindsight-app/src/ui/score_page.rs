@@ -46,6 +46,9 @@ pub mod names {
     pub const TAKE_LIST: &str = "take-list";
 }
 
+/// Space between the notation and the edge of its card, in px.
+const CANVAS_INSET: i32 = 12;
+
 /// Names of the pages of the view stack.
 pub mod views {
     pub const SCORE: &str = "score";
@@ -461,6 +464,12 @@ impl ScorePage {
         let canvas = ScoreCanvas::new();
         canvas.set_widget_name(names::CANVAS);
         canvas.set_reserve_mark_room(false);
+        // Inset inside the card; the clip keeps scrolled content out of the inset.
+        canvas.set_margin_top(CANVAS_INSET);
+        canvas.set_margin_bottom(CANVAS_INSET);
+        canvas.set_margin_start(CANVAS_INSET);
+        canvas.set_margin_end(CANVAS_INSET);
+        canvas.set_overflow(gtk::Overflow::Hidden);
         let canvas_scroller = gtk::ScrolledWindow::builder()
             .child(&canvas)
             .min_content_height(300)

@@ -6,3 +6,4 @@ node_modules/
 takes/
 target/
 .claude/worktrees/
+repo/
