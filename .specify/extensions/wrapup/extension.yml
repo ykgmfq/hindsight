@@ -1,0 +1,40 @@
+schema_version: "1.0"
+
+extension:
+  id: wrapup
+  name: "Feature Wrap-up"
+  version: "1.0.0"
+  description: "Close out a finished feature: rewrite spec.md into a living spec, move rationale into ADRs, delete delivery artifacts"
+  author: local
+  license: MIT
+
+requires:
+  speckit_version: ">=0.2.0"
+  tools:
+    - name: git
+      required: true
+
+provides:
+  commands:
+    - name: speckit.wrapup.finish
+      file: commands/speckit.wrapup.finish.md
+      description: "Close out a finished Spec Kit feature: living spec, ADRs, remove plan/tasks/research and other delivery artifacts"
+
+  config:
+    - name: "wrapup-config.yml"
+      template: "config-template.yml"
+      description: "Wrap-up configuration (test and format commands, ADR directory, commit message)"
+      required: false
+
+tags:
+  - "living-spec"
+  - "adr"
+  - "cleanup"
+
+config:
+  defaults:
+    adr_dir: docs/adr
+    test_command: ""
+    post_edit_command: ""
+    keep_globs: []
+    commit_message: "Wrap up {feature}: living spec, ADRs, remove delivery artifacts"

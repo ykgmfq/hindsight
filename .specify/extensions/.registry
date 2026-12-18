@@ -18,6 +18,20 @@
       },
       "registered_skills": [],
       "installed_at": "2026-12-13T13:22:42.577709+00:00"
+    },
+    "wrapup": {
+      "version": "1.0.0",
+      "source": "local",
+      "manifest_hash": "sha256:a1d24fcbdf0528852488cd1be29d4d08647227940c5c5942cb05cda3430303ed",
+      "enabled": true,
+      "priority": 10,
+      "registered_commands": {
+        "claude": [
+          "speckit.wrapup.finish"
+        ]
+      },
+      "registered_skills": [],
+      "installed_at": "2026-12-18T11:12:26.314481+00:00"
     }
   }
 }

@@ -1,0 +1,1 @@
+../../../.specify/extensions/wrapup/.specify-dev/agent-commands/claude/speckit-wrapup-finish/SKILL.md

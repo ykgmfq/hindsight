@@ -1,9 +1,5 @@
 ---
-name: feature-wrapup
-description: "Close out a finished Spec Kit feature: rewrite its spec.md into a living spec (the Spec Kit 'living spec' persistence model), move implementation rationale into ADRs, and delete the feature's supporting files (plan, tasks, research, data-model, quickstart, contracts prose, checklists)."
-compatibility: "Requires spec-kit project structure with .specify/ directory"
-user-invocable: true
-disable-model-invocation: true
+description: "Close out a finished Spec Kit feature: living spec, ADRs, remove plan/tasks/research and other delivery artifacts"
 ---
 
 ## User Input
@@ -14,6 +10,16 @@ $ARGUMENTS
 
 Optional: a feature directory (e.g. `specs/001-headless-backend`).
 If empty, use `feature_directory` from `.specify/feature.json`.
+
+## Configuration
+
+Read `.specify/extensions/wrapup/wrapup-config.yml` (and `local-config.yml` beside it, if present, which overrides):
+
+- `adr_dir`: where ADRs go.
+- `test_command`: empty means detect from the repo and say which command you chose.
+- `post_edit_command`: empty means skip.
+- `keep_globs`: extra paths in the feature dir to never delete.
+- `commit_message`: used only if the user asks for a commit.
 
 ## Goal
 
@@ -27,10 +33,11 @@ End state of `<feature_dir>/`:
 - `spec.md`: the living spec.
 - Machine-consumed files that code, tests or build steps read at runtime (e.g. JSON Schemas under `contracts/`): **kept in place**.
   They are part of the contract, not supporting prose, and deleting them breaks the build.
+  Plus anything matching `keep_globs`.
   Nothing else.
 - Everything else: deleted.
 
-Plus new files under `docs/adr/` (created if missing).
+Plus new files under `<adr_dir>/`.
 
 ## Steps
 
@@ -43,7 +50,7 @@ Plus new files under `docs/adr/` (created if missing).
   The feature is not done.
 - `git status --porcelain` must be empty, so the whole wrap-up is recoverable with git.
   If not, tell the user to commit or stash first.
-- Run the project's test suite (Rust: `cargo test --workspace`; use `uv` for any Python).
+- Run `test_command`.
   If it fails, stop and report.
 
 ### 2. Inventory
@@ -54,7 +61,7 @@ Classify each:
 - **Core**: `spec.md`.
 - **Source material** (read fully before anything is deleted): `plan.md`, `research.md`, `data-model.md`, `quickstart.md`, `contracts/*.md`, `checklists/*`, `tasks.md`.
 - **Machine-consumed**: any file referenced from code, tests, build config or CI.
-  Find them with `grep -rnF "<file name>" . --exclude-dir=target --exclude-dir=.git --exclude-dir=specs -I` (also check `include_str!`, `include_bytes!`, `CARGO_MANIFEST_DIR`-relative paths and `.github/`).
+  Find them with `grep -rnF "<file name>" . --exclude-dir=.git --exclude-dir=specs -I`, excluding build output directories (also check compile-time includes such as `include_str!`, manifest-relative paths and `.github/`).
   Keep these.
 
 ### 3. Extract decisions into ADRs
@@ -66,7 +73,7 @@ Do not write ADRs for things the code states plainly or for routine choices.
 
 Rules:
 
-- One decision per file: `docs/adr/NNNN-kebab-title.md`, numbered sequentially from the highest existing number (start at `0001`).
+- One decision per file: `<adr_dir>/NNNN-kebab-title.md`, numbered sequentially from the highest existing number (start at `0001`).
 - Format:
 
   ```markdown
@@ -117,7 +124,7 @@ Remove:
 - Header noise: `Feature Branch`, `Created`, `Input`, `Status: Draft`, "Clarifications" session headings, `[NEEDS CLARIFICATION]`, template comments, empty sections.
 - Task and phase vocabulary, effort or priority bookkeeping that only mattered during delivery (keep P1/P2 on stories only if they still express real importance).
 - Implementation detail: library, crate, algorithm, file layout, storage format, thresholds that are tuning rather than contract.
-  Where it matters, it lives in an ADR; add a **Related decisions** section at the end linking `docs/adr/NNNN-*.md`.
+  Where it matters, it lives in an ADR; add a **Related decisions** section at the end linking `<adr_dir>/NNNN-*.md`.
 
 Set the header to:
 
@@ -135,24 +142,26 @@ After rewriting, diff old vs new and list anything dropped in the final report.
 
 - Every machine-consumed file still exists and is not on the delete list.
 - The new `spec.md` links resolve (ADRs, kept schemas).
-- Re-run the build and tests if any non-feature file will change in step 6.
+- Re-run `test_command` if any non-feature file will change in step 6.
 
 ### 6. Delete supporting files
 
 Use `git rm -r` for tracked files, so the deletion is one reviewable change and history keeps the originals.
-Delete every file inventoried as source material and not machine-consumed, then any directory left empty.
+Delete every file inventoried as source material and not machine-consumed or kept by `keep_globs`, then any directory left empty.
 Do not touch `.specify/` (including `feature.json`), `specs/` of other features, or the constitution.
 
 ### 7. Repair dangling references
 
-Search the repo (excluding `target/`, `.git/`) for references to every deleted file: `grep -rnE "plan\.md|tasks\.md|research\.md|data-model\.md|quickstart\.md|engine-api\.md|checklists/" . --exclude-dir=target --exclude-dir=.git -I`
+Search the repo (excluding build output and `.git/`) for references to every deleted file, e.g.
+`grep -rnE "plan\.md|tasks\.md|research\.md|data-model\.md|quickstart\.md|checklists/" . --exclude-dir=.git -I`
+plus the names of any deleted contract files.
 
 - README and docs links: repoint to `spec.md` (or the right ADR), or remove the link.
   If the deleted `quickstart.md` held the only build/run instructions, move the essentials into the README first (step 4 must not lose them).
 - Source and test comments pointing at deleted docs (e.g. `data-model.md`, `research R10`, `quickstart scenario 3.1`, task ids like `T077`): repoint to the ADR or the spec's FR/SC/user story, or drop the pointer if the code already says it.
   Build a mapping from the old research/decision ids to the new ADR numbers first, apply it with a script restricted to comment lines (use `grep -I` to skip binary fixtures), then review the whole diff: mechanical remaps leave duplicated ids, empty parentheses and dangling `(` that need hand fixes.
-  Run `cargo fmt` afterwards, since string literals in asserts may have changed.
-- Re-run build and tests after edits.
+- Run `post_edit_command`, since string literals in asserts may have changed.
+- Re-run `test_command`.
 
 ### 8. Report
 
@@ -162,8 +171,8 @@ Output, briefly:
 - Files deleted; files kept and why.
 - Requirements/scenarios dropped or merged during the rewrite.
 - References repaired.
-- Build/test result.
+- Test result.
 
 Do **not** commit unless the user asked.
-If they do ask: one commit, message like `Wrap up <feature>: living spec, ADRs, remove delivery artifacts`, and **no Co-Authored-By line** (project rule in CLAUDE.md).
+If they do ask: one commit using `commit_message` (with `{feature}` replaced), following the repo's own commit conventions (CLAUDE.md, contributing docs) for trailers and attribution.
 Merging the branch is a separate decision; do not do it here.

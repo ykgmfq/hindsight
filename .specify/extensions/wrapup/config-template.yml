@@ -1,0 +1,22 @@
+# Feature Wrap-up Extension Configuration
+# Copied to .specify/extensions/wrapup/wrapup-config.yml on install.
+# Per-machine overrides go in local-config.yml next to it (git-ignored).
+
+# Where ADRs are written. Created if missing.
+adr_dir: docs/adr
+
+# Run in preflight and again after the cleanup. A failure stops the wrap-up.
+# Empty: detect from the repo (Cargo.toml, pyproject.toml, package.json, ...)
+# and tell the user which command was chosen.
+test_command: ""
+
+# Run after references are repaired (formatter, lint --fix, ...). Empty: skip.
+post_edit_command: ""
+
+# Extra globs, relative to the feature directory, that are never deleted
+# (on top of files that code, tests or build config reference).
+keep_globs: []
+
+# Commit message when the user asks for a commit. {feature} is the feature
+# directory name. Follow the repo's own commit rules (e.g. CLAUDE.md) for trailers.
+commit_message: "Wrap up {feature}: living spec, ADRs, remove delivery artifacts"
