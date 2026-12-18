@@ -6,4 +6,8 @@ node_modules/
 takes/
 target/
 .claude/worktrees/
+.flatpak-builder/
+build-dir/
 repo/
+*.flatpak
+*.flatpak.sha256

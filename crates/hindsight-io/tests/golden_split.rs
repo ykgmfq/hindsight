@@ -178,13 +178,18 @@ fn decoder(entry: &Value) -> &Value {
     &entry["analysis"]["versions"]["decoder"]
 }
 
-/// An outcome without what depends on the decoder build: the digest, the version and the report.
+/// An outcome without what depends on the decoder build: the digest, the version, the report and
+/// the duration.
 ///
 /// Another build of the decoder may round samples differently, so numbers derived from them
 /// are comparable only against a golden recorded with the same decoder version (SC-008).
+/// The duration of an MP3 depends on the build too: whether it counts the encoder padding.
 fn without_decoder_numerics(entry: &Value) -> Value {
     let mut entry = entry.clone();
     entry["report"] = Value::Null;
+    if let Some(media) = entry["media"].as_object_mut() {
+        media.remove("duration_seconds");
+    }
     if let Some(analysis) = entry["analysis"].as_object_mut() {
         analysis.remove("result_digest");
         if let Some(versions) = analysis["versions"].as_object_mut() {

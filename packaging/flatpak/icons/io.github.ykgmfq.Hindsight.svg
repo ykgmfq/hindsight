@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#62a0ea"/>
+      <stop offset="1" stop-color="#1c71d8"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e5a50a"/>
+      <stop offset="1" stop-color="#b5600b"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="url(#bg)"/>
+  <!-- Cello body: two bouts and a waist -->
+  <path d="M64 44c-13 0-22 8-22 19 0 6 3 10 6 13-4 3-8 8-8 15 0 12 10 19 24 19s24-7 24-19c0-7-4-12-8-15 3-3 6-7 6-13 0-11-9-19-22-19z" fill="url(#wood)" stroke="#613583" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Neck and scroll -->
+  <rect x="61" y="14" width="6" height="36" rx="2" fill="#241f31"/>
+  <circle cx="64" cy="16" r="6" fill="#613583"/>
+  <!-- f-holes -->
+  <path d="M55 70c-2 4-2 9 0 13M73 70c2 4 2 9 0 13" fill="none" stroke="#241f31" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Strings and bridge -->
+  <path d="M62.5 24v62M65.5 24v62" stroke="#f6f5f4" stroke-width="1" opacity=".85"/>
+  <rect x="56" y="82" width="16" height="3" rx="1.5" fill="#241f31"/>
+  <!-- A curved bow stroke across the body: the player has already played -->
+  <path d="M30 98c22-14 52-14 70 0" fill="none" stroke="#f6f5f4" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

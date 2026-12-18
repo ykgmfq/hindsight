@@ -1,0 +1,65 @@
+name: Bundle
+
+# Reusable: builds the Flatpak bundle for both machine types, installs it into an empty Flatpak
+# installation from the file alone, and checks it. Attaching files to a release is release.yml's job.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version part of the bundle file names
+        type: string
+        default: dev
+
+permissions:
+  contents: read
+
+env:
+  APP_ID: io.github.ykgmfq.Hindsight
+
+jobs:
+  bundle:
+    name: bundle ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-26.04
+          - arch: aarch64
+            runner: ubuntu-26.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the tools
+        run: |
+          # See .github/actions/setup for why the Microsoft source goes.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* /etc/apt/sources.list.d/*microsoft*
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            flatpak flatpak-builder elfutils appstream desktop-file-utils jq mutter dbus-daemon libglib2.0-bin
+          # Newer Ubuntu images restrict the user namespaces that Flatpak's sandbox needs.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Install the GNOME 51 SDK
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y flathub \
+            org.gnome.Platform//51 org.gnome.Sdk//51 \
+            org.freedesktop.Sdk.Extension.rust-stable//26.08 \
+            org.freedesktop.Sdk.Extension.llvm23//26.08
+      # Steps build (which runs the Meson tests: metadata and decode) and bundle.
+      - name: Build
+        run: tools/build-bundle.sh "${{ matrix.arch }}" "${{ inputs.version }}"
+      - name: Install into an empty installation, from the file only
+        run: |
+          export FLATPAK_USER_DIR="$RUNNER_TEMP/empty-flatpak"
+          flatpak install --user -y "hindsight-${{ inputs.version }}-${{ matrix.arch }}.flatpak"
+          echo "FLATPAK_USER_DIR=$FLATPAK_USER_DIR" >> "$GITHUB_ENV"
+      - name: Check the installed app
+        run: tools/check-bundle.sh "$APP_ID"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle-${{ matrix.arch }}
+          path: |
+            hindsight-${{ inputs.version }}-${{ matrix.arch }}.flatpak
+            hindsight-${{ inputs.version }}-${{ matrix.arch }}.flatpak.sha256
+          if-no-files-found: error

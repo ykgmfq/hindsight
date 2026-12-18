@@ -327,7 +327,7 @@ Every control can be reached with Tab and Shift+Tab, and every dialog has a defa
 - Recording in the app, listening back to a take, editing scores, converting PDFs, showing a live tuner and zooming the notation are out of scope.
   Zoom is a later feature; until then the system's text scale is the way to enlarge the notation.
 - The app is delivered as a native executable built from source.
-  Packaging and distribution (Flatpak, desktop entry, icon, app metadata, Flathub) belong to a later feature; working sandboxed (FR-031) is still tested.
+  Packaging and distribution are in [006-delivery](../006-delivery/spec.md); working sandboxed (FR-031) is checked there against the shipped manifest.
 - The target is the GNOME desktop on Linux (x86_64 and aarch64), GNOME 47 or later.
   macOS and Windows are not targeted, although the engine itself runs on macOS.
 - Design scale: one user, pieces of up to about 3,000 unfolded notes, takes of up to 30 minutes, a few dozen takes per score.
@@ -350,7 +350,7 @@ The check is repeated in the later feature that adds recording.
 - [ADR 0020: GTK 4 with libadwaita, widgets built in code](../../docs/adr/0020-gtk4-libadwaita-gui.md)
 - [ADR 0021: reports only, and polling for progress](../../docs/adr/0021-reports-only-and-polling.md)
 - [ADR 0022: a Notes table is the screen-reader view of the notation](../../docs/adr/0022-notes-table-is-the-screen-reader-view-of-the-notation.md)
-- [ADR 0023: sandbox behaviour is verified with a test-only Flatpak](../../docs/adr/0023-sandbox-is-verified-with-a-test-only-flatpak.md)
+- [ADR 0023: sandbox behaviour is verified with a test-only Flatpak](../../docs/adr/0023-sandbox-is-verified-with-a-test-only-flatpak.md), superseded by [ADR 0025](../../docs/adr/0025-one-flatpak-manifest-for-release-and-sandbox-check.md)
 - [ADR 0024: UI tests run against a private headless compositor](../../docs/adr/0024-ui-tests-run-in-a-private-headless-compositor.md)
 - [ADR 0013: a native, GTK-free notation renderer](../../docs/adr/0013-native-notation-renderer.md) and [ADR 0014](../../docs/adr/0014-text-in-renderer-reserved-frames.md)
 - [ADR 0002: in-process library API, no IPC](../../docs/adr/0002-in-process-library-api-no-ipc.md)
