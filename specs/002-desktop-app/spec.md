@@ -201,6 +201,7 @@ Comparing one's own judgement with the measured result trains the ear; the const
 - **FR-008**: The app MUST show the written structure and the unfolded playing order of a score.
 - **FR-009**: Opening the file that is already loaded MUST say so and change nothing.
 - **FR-033**: The app MUST work on one loaded score at a time and MUST NOT offer a list of scores.
+  The engine session lives exactly as long as that score: opening another score starts a new session and ends the old one, so nothing of a replaced score survives.
   Opening a score replaces the loaded one, but only after the import has succeeded: a failed or cancelled open MUST leave the loaded score, its takes, ratings and reports untouched.
   When the loaded score has takes, ratings or reports, or an analysis is running, the app MUST first say what would be lost, in the wording of FR-027, and offer Cancel (the default) and a destructive Replace.
 
@@ -362,7 +363,7 @@ Every control can be reached with Tab and Shift+Tab, and every dialog has a defa
 - The instrument is the cello, as in the engine.
 - The player works on one piece at a time.
   Going back to an earlier score means opening its file again; nothing is kept between scores or sessions anyway.
-  Where the engine cannot yet drop a replaced score's data, it stays in memory until quit but is not reachable in the app.
+  A replaced score's takes, ratings and reports are gone for good, and opening the same file again starts that score afresh.
 - The at-a-glance change applies to the take page only.
   The score's Overview keeps its groups and findings (FR-019), now for the loaded score.
 - The app builds on the engine and does not change what the engine analyses or reports.
