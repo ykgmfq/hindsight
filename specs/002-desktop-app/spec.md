@@ -283,6 +283,8 @@ Comparing one's own judgement with the measured result trains the ear; the const
   The player enters the mode with the **Full Screen** button in the header or with F11, only from the Score view of a loaded score, and leaves it with Escape or F11, back to the window as it was.
   Entering opens the page that holds the first system visible in the window, and leaving returns the Score view to the first system of the page last shown, so the player keeps their place both ways.
   The mode offers no other function of the app: no header, view switcher, score or take actions, and no Takes, Overview or Take page.
+  Closing the window and quitting still work, with the Quit? dialog where FR-027 asks for it, so the mode never traps the player.
+  While the mode is on, the screen is kept from blanking or locking from idleness, since the player reads while playing; it is released on leaving.
   A thin, quiet status line at the bottom edge MUST show the score's title, its review status (`unreviewed`, `checked` or `corrected`, as FR-005 requires) and "Page n of m", and nothing else.
 
 **Ear training**

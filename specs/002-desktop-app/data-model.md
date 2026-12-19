@@ -48,6 +48,28 @@ The exact rules and wording are in the [glance contract](contracts/glance-presen
 
 The rules and wording are in the [onset contract](contracts/onset-presentation.md).
 
+## Full-screen state (`window.rs`, `fullscreen_score.rs`; UI only)
+
+Nothing in the session or the engine changes. The window holds this state only while the mode is on.
+
+| Field | Type | Meaning | Rules |
+|---|---|---|---|
+| `active` | `Cell<bool>` | The full-screen score is shown | Set by `win.fullscreen-score`; cleared on Escape, F11, the window manager ending fullscreen, or a changed loaded score |
+| `was_fullscreen` | `Cell<bool>` | Whether the window was already fullscreen before entering | Restored on leaving, so "back to the window as it was" |
+| `idle_cookie` | `Cell<Option<u32>>` | The cookie of the idle hold | Set on entering, released on leaving and on destroy |
+| `seen_fullscreen` | `Cell<bool>` | The window has become fullscreen since entering | The window-manager exit is acted on only after it |
+| anchor | `usize` (first measure index, in the paged canvas) | The first measure of the page last shown | Set on entering from the Score view, on every turn; read on leaving |
+
+### Page values (`present/pages.rs`)
+
+| Value | Fields | Notes |
+|---|---|---|
+| `SystemSpan` | `first_measure: usize`, `top: f32`, `bottom: f32` | One per laid-out system, in order, from `System.measures.start` and `System.bounds` |
+| `Pages` | `ranges: Vec<Range<usize>>` | Runs of system indices; never empty for a non-empty score; each range non-empty; together they cover every system once |
+| `Page` | `index: usize`, `of: usize` | For "Page {n} of {m}"; `n` is `index + 1` |
+
+Rules are in the [full-screen contract](contracts/fullscreen-score.md).
+
 ## Removed
 
 `SummarySection` and its `Plain` kind, `report_sections`, the take page's `ViewStack`, `NotesTable` (`notes_table.rs`) and `ScoreList` as a widget. `SectionKind::Comparison` and `SectionKind::History` live on in the About dialog.

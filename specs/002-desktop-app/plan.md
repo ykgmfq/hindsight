@@ -1,17 +1,23 @@
-# Implementation Plan: Desktop app, one loaded score and a glanceable take page
+# Implementation Plan: Desktop app, one loaded score, a glanceable take page and a full-screen score
 
-**Branch**: `002-desktop-app` | **Date**: 2026-12-18 | **Spec**: [spec.md](spec.md)
+**Branch**: `002-desktop-app` | **Date**: 2026-12-19 | **Spec**: [spec.md](spec.md)
 
-**Input**: The 2026-12-18 revision of the living spec: one loaded score (FR-033), no Notes view, a take page of notation plus a collapsible side panel (FR-034), the inferred concert pitch (FR-035), onset deviation as a note fraction (FR-036).
+**Input**: The 2026-12-18 revision of the living spec (one loaded score FR-033, no Notes view, a take page of notation plus a collapsible side panel FR-034, the inferred concert pitch FR-035, onset deviation as a note fraction FR-036), all delivered, and the 2026-12-19 clarifications: a full-screen mode of the Score view, read page by page (FR-037). Items 1 to 4 below are delivered; item 5 is the new work.
 
 ## Summary
 
-The delivered app (GTK 4 and libadwaita over the in-process engine) changes in four places, all in `hindsight-app`. This feature changes nothing in the engine: it reads the beats figures that engine API 2.1.0 already gives ([R8](research.md)).
+The delivered app (GTK 4 and libadwaita over the in-process engine) changes in five places, all in `hindsight-app`. This feature changes nothing in the engine: it reads the beats figures that engine API 2.1.0 already gives ([R8](research.md)), and the full-screen mode needs only the notation the app already holds.
 
 1. **One loaded score.** The sidebar score list and its split view go. **An engine lives exactly as long as its score**: opening a score creates a new engine for it, and the session swaps it in when the player confirms (or nothing is at stake) and shuts the old one down. With no score loaded there is no engine at all. A failed or cancelled open never touches the loaded score, and the old takes, ratings and reports are really dropped ([research R1](research.md)).
 2. **A take page that is one view.** The Notation/Summary/Notes view stack becomes the notation plus an `adw::OverlaySplitView` side panel on the start side. The panel holds three tiles (concert pitch, tempo, accuracy), a few small facts, an **About this analysis** dialog button and the selected note's details. It is hidden with F9 or a header button, and collapses over the notation in a narrow window ([R2](research.md)).
 3. **Plain wording from the report.** A new pure module `present::glance` turns a `TakeReport` into the three tiles ([contract](contracts/glance-presentation.md)), including the concert pitch in whole Hz ([R3](research.md)).
 4. **Timing against the written music.** A new pure module `present::onset` turns the engine's onset deviation in beats into a note fraction with direction, the mark tiers and the Overview's mean and spread; a Preferences switch adds the milliseconds as a byline ([contract](contracts/onset-presentation.md), [R8](research.md)).
+
+5. **A full-screen score, read page by page.** The Score view's notation can fill the screen one page at a time with nothing else on it but a status line ([R9 to R12](research.md), [contract](contracts/fullscreen-score.md)).
+   - A new pure module `present::pages` cuts the laid-out systems into pages that fit the screen height and keeps the player's place across a resize by the first measure of the page.
+   - `ScoreCanvas` gains a **paged** mode: a second canvas shows one page and is inert (no selection, no keys). The Score view's own canvas is untouched, so leaving returns to it by a measure-to-scroll mapping.
+   - A new `ui/fullscreen_score.rs` holds that canvas, the status line and the page-turn input. The window gets a third root-stack page for it, a `win.fullscreen-score` action (F11, header button), and switches every other action off while the mode is on.
+   - While the mode is on the screen is kept from blanking, since the player reads while playing ([R12](research.md)).
 
 ## Technical Context
 
@@ -21,7 +27,7 @@ The delivered app (GTK 4 and libadwaita over the in-process engine) changes in f
 
 **Storage**: None. The session is the unit of use (FR-027); the engine holds everything in memory.
 
-**Testing**: `cargo test` for `tests/present` (pure wording, new `glance.rs`), `tests/marks.rs`, `tests/gate.rs`; the `ui` test target (custom harness, private headless compositor, ADR 0024) for windows, dialogs and layout; manual checks in `tests/manual` (Orca, HIG).
+**Testing**: `cargo test` for `tests/present` (pure wording, new `glance.rs`), `tests/marks.rs`, `tests/gate.rs`; the `ui` test target (custom harness, private headless compositor, ADR 0024) for windows, dialogs and layout; manual checks in `tests/manual` (Orca, HIG, a real full-screen run on GNOME, the idle inhibit). New: `tests/present/pages.rs` (pagination, anchors) and `tests/ui/fullscreen.rs` (enter and leave, page turns, status line, disabled actions, place kept both ways).
 
 **Target Platform**: GNOME 47 or later on Linux, x86_64 and aarch64, native executable, sandbox-clean.
 
@@ -29,9 +35,9 @@ The delivered app (GTK 4 and libadwaita over the in-process engine) changes in f
 
 **Performance Goals**: SC-004 (interactions under 100 ms while analysing) and SC-003 stay as they are. Opening a score creates one engine (a thread and a temp directory) and must feel immediate.
 
-**Constraints**: Silence rule untouched; the ear-training gate must cover every new figure, including the header's concert pitch and the onset fractions and their millisecond byline. No engine or CLI change by this feature (it uses the 2.1.0 fields, `onset_deviation_beats` and `rhythm_beats`). All new text goes through `tr`/`ntr`.
+**Constraints**: Silence rule untouched; the ear-training gate must cover every new figure, including the header's concert pitch and the onset fractions and their millisecond byline. No engine or CLI change by this feature (it uses the 2.1.0 fields, `onset_deviation_beats` and `rhythm_beats`). All new text goes through `tr`/`ntr`. The full-screen pages must never move by themselves (FR-003): a page changes only on a key, click or tap, a resize or a text-scale change (which re-cut the pages and keep the place, [R9](research.md)). They draw the written notation only: no marks, no selection, no report data.
 
-**Scale/Scope**: One user, one score, pieces up to about 3,000 unfolded notes, a few dozen takes. About a dozen source files change, one is removed (`notes_table.rs`), one more ceases to be a widget (`score_list.rs`).
+**Scale/Scope**: One user, one score, pieces up to about 3,000 unfolded notes, a few dozen takes. About a dozen source files changed for items 1 to 4, one removed (`notes_table.rs`), one more ceased to be a widget (`score_list.rs`). Item 5 adds three files (`present/pages.rs`, `ui/fullscreen_score.rs`, tests) and touches `score_canvas.rs`, `score_page.rs` and `window.rs`. Pagination runs over at most a few hundred systems, once per layout.
 
 ## Constitution Check
 
@@ -39,16 +45,16 @@ The delivered app (GTK 4 and libadwaita over the in-process engine) changes in f
 
 | Principle / constraint | Verdict | Why |
 |---|---|---|
-| I. Silence while playing | Pass | No capture, no live data. The new panel and header line read only a finished `TakeReport`, shown through `present::gate` like every other figure (FR-021, FR-023). |
+| I. Silence while playing | Pass | No capture, no live data. The new panel and header line read only a finished `TakeReport`, shown through `present::gate` like every other figure (FR-021, FR-023). The full-screen score shows static notation only: it reads no report, draws no marks, follows nothing, and a page turns only on the player's input (FR-003, FR-037). Screen blanking is held off by the player's own session, not by anything heard. |
 | II. Offline, robust analysis | Pass (no change) | The engine is untouched. |
 | III. Context-aware reference | Pass | The reference line stays on the page (FR-017). The concert pitch makes the take-relative measurement visible instead of implying A4 = 440 Hz. Onset deviation is shown against the written music, using the engine's local-tempo figure, so the tempo is still factored out. |
 | IV. Actionable, aggregated reports | Pass | The Overview (FR-019) is unchanged and still gives n and findings. The take tiles are the "pattern" form of a single take, each with its n. |
-| V. Local-first, simple | Pass | No new dependency and no new layer. The engine swap is chosen over an engine API change because it is the smaller change ([R1](research.md)). |
-| VI. Provenance and review status | Pass | The unreviewed notice and review status stay on every take page and the Overview. A replaced score is imported with the same provenance dialog. |
+| V. Local-first, simple | Pass | No new dependency and no new layer. The engine swap is chosen over an engine API change because it is the smaller change ([R1](research.md)). The full-screen mode reuses the canvas and the window's root stack; the idle hold is GTK's own `Application::inhibit` ([R12](research.md)). |
+| VI. Provenance and review status | Pass | The unreviewed notice and review status stay on every take page and the Overview. A replaced score is imported with the same provenance dialog. The full-screen status line shows the review status in all three states (FR-005, FR-037). |
 | Compiled codebase, single process, in-process calls | Pass | One process, at most one live engine for the loaded score, plus a staged one for the length of an import. |
 | Dev workflow | Pass | Principle I check recorded above; analysis and reference logic are not touched, so no new fixture takes are needed. |
 
-Post-design re-check: the data model ([data-model.md](data-model.md)) adds only presentation values, a loaded-score slot that owns the engine, and a staged slot. No gate changes.
+Post-design re-check: the data model ([data-model.md](data-model.md)) adds only presentation values, a loaded-score slot that owns the engine, a staged slot, and the window's full-screen state (UI only, nothing in the session or the engine). No gate changes.
 
 ## Project Structure
 
@@ -63,7 +69,8 @@ specs/002-desktop-app/
 ├── quickstart.md
 ├── contracts/
 │   ├── glance-presentation.md
-│   └── onset-presentation.md
+│   ├── onset-presentation.md
+│   └── fullscreen-score.md
 └── tasks.md             # /speckit-tasks
 ```
 
@@ -76,14 +83,17 @@ crates/hindsight-app/
 │   ├── present/
 │   │   ├── glance.rs         # NEW: tiles, concert pitch, left-out line (pure)
 │   │   ├── onset.rs          # NEW: beats to note fraction, tiers, group mean and spread (pure)
+│   │   ├── pages.rs          # NEW (full screen): systems to pages, place by first measure (pure)
 │   │   ├── marks.rs          # onset tiers follow onset.rs; MS_TIER_CUTS removed
 │   │   ├── format.rs         # millisecond helpers stay for the byline
 │   │   ├── import.rs         # Duplicate outcome becomes AlreadyLoaded
 │   │   ├── loss.rs           # loss text reused for the Replace Score? dialog
 │   │   └── mod.rs
 │   └── ui/
-│       ├── window.rs         # no split view or sidebar; loaded score drives the page
-│       ├── score_page.rs     # gains Open Score… and the main menu in its header
+│       ├── window.rs         # no split view or sidebar; loaded score drives the page; full-screen page, action, idle hold
+│       ├── score_page.rs     # gains Open Score… and the main menu in its header; Full Screen button (Score view only)
+│       ├── score_canvas.rs   # paged mode: one page, inert; first visible measure, scroll to measure
+│       ├── fullscreen_score.rs # NEW: paged canvas, status line, page-turn keys and click zones
 │       ├── score_list.rs     # REMOVED; the word helpers move to ui/score_words.rs
 │       ├── take_page.rs      # view stack, summary sections removed; side panel added
 │       ├── notes_table.rs    # REMOVED
@@ -94,6 +104,8 @@ crates/hindsight-app/
 ├── tests/
 │   ├── present/glance.rs     # NEW
 │   ├── present/onset.rs      # NEW
+│   ├── present/pages.rs      # NEW (full screen)
+│   ├── ui/fullscreen.rs      # NEW (full screen)
 │   ├── ui/                   # score-list and Notes-table tests removed or rewritten
 │   └── manual/hig-review.md  # Orca note details check
 po/hindsight-app.pot          # regenerated with tools/update-pot.sh
@@ -106,3 +118,4 @@ docs/adr/0028-…               # NEW: an engine lives exactly as long as its sc
 ## Complexity Tracking
 
 No constitution violations. The one non-obvious design cost, a staged engine per import, is justified in [research R1](research.md).
+The second design cost is a paged mode inside `ScoreCanvas`, which is already about 1,100 lines: the alternative, a separate page widget, would copy the render-node cache and the item painting. The mode is a handful of fields and one branch in `paint`, `measure` and the input handlers, and it is justified in [research R10](research.md).

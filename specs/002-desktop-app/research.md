@@ -98,3 +98,62 @@ All unknowns from the plan's Technical Context are settled here. Nothing is left
 - `format::ms*` stays for the byline and for `compare.rs` (which only compares rounded milliseconds to say whether deviations differ, and shows no figure).
 - Findings keep the engine's wording, so a timing finding may still quote milliseconds (Assumptions); this is accepted.
 - The test helpers that build reports (`tests/support/reports.rs`) already carry the beats fields from the engine change.
+
+## R9. Cutting the notation into pages
+
+**Decision**: a page is a run of whole systems. The pure function `present::pages::paginate(spans, height)` takes one `SystemSpan { first_measure, top, bottom }` per laid-out system, in order, and the height of the page area, and returns the page ranges. It fills greedily: a page starts at system `a` and takes every following system `b` while `bottom(b) − top(a) <= height`. A page always holds at least one system, so a system taller than the screen (a huge text scale on a small display) gets its own page and is clipped at the bottom rather than refused. A page is drawn with its first system's top at the top of the page area; space left below the last system stays empty.
+The place survives a re-cut by an **anchor**: the first measure of the page last shown. After any new layout (the window or screen size changed, the text scale changed) the current page is the one whose systems contain the anchor measure; a turn sets the anchor to the new page's first measure. So a resize never jumps to page 1 and never turns a page by itself (FR-003).
+`page_of_measure(pages, spans, measure)` and the status text "Page n of m" come from the same module.
+
+**Rationale**:
+- Whole systems keep every staff line and its notes intact; cutting at a fixed pixel height would split systems.
+- The layout already wraps systems to the width and draws at the one fixed size that follows the system's text scale (FR-004), so pagination needs no layout change and no zoom.
+- The anchor is by measure because system boundaries differ between the Score view's layout and the full-screen layout (different widths), while measure numbers are the same in both. It is the same mapping that carries the place into and out of the mode (FR-037).
+- Pure and index-based, so it is tested without GTK.
+
+**Alternatives considered**:
+- *Fixed-height pages cut through systems*: rejected (split staves).
+- *Shrinking the notation to fit a tall system*: rejected, since the notation has no zoom and the size is the player's text scale; the case needs a scale far beyond normal.
+- *Balancing systems over the pages to leave no empty space*: rejected as surprising; a page then holds a different number of systems after each resize, and the player loses their place on the page.
+- *Remember the page number across a re-cut*: rejected; the same page number is a different place once the pages change.
+
+## R10. How the mode is built into the window
+
+**Decision**:
+- **Notation**: a second `ScoreCanvas` in a new **paged** mode, given the same `Notation` as the Score view's canvas. In paged mode the canvas does not select, has no key or click handling and is not focusable; its `measure` reports no natural height (it fills what the window gives it); `paint` draws only the systems of the current page, translated to the page top; it never gets marks. It reports the page count and current page through a `page-changed` signal. Its public additions are `set_paged`, `turn(Turn) -> bool`, `set_anchor_measure`, `anchor_measure`, `page_count`, `current_page`, plus `first_visible_measure` and `scroll_to_measure` for the Score view's canvas.
+- **Page**: `ui/fullscreen_score.rs` holds a vertical box with the paged canvas above a status line. The status line is one caption row, dimmed: the title (ellipsised) at the start, the review status in words beside it, and "Page n of m" at the end. It adds the input: a key controller, and a click gesture whose left 30 % turns back and the rest turns forward (R11).
+- **Window**: `Inner.root_stack` gets a third named page, `pages::FULLSCREEN`, besides `EMPTY` and `SCORES`. Entering switches the stack to it and calls `set_fullscreened(true)`; leaving switches back to `SCORES` and restores the fullscreened state the window had before (a player may already have made the window fullscreen with the window manager's own shortcut). The `win.fullscreen-score` action (F11) toggles. A **Full Screen** button in the score page's header uses the same action and is visible only while the Score view is the visible view.
+- **Entering is allowed** only when a score is loaded, the Score view is shown, the Score page is the visible navigation page (so not over a Take page) and no import is running. The action is disabled otherwise, which also greys the button.
+- **Other actions**: while the mode is on, `open-score`, `add-takes`, `preferences`, `shortcuts`, `about`, `main-menu` and the three view actions are disabled. `close` and `app.quit` stay, with the Quit? dialog where FR-027 asks for it, so the mode never traps the player. Leaving re-enables them through the usual `refresh` (which already derives `add-takes`).
+- **Place**: entering reads `first_visible_measure` from the Score view's canvas (the first system whose bottom is below the scroll offset) and sets it as the anchor; leaving reads the anchor and calls `scroll_to_measure` on the Score view's canvas, which scrolls to the top of the system that contains the measure. The Score view's own canvas is never changed by the mode, so its selection and layout stay as they were.
+- **Ending the mode from outside**: if the window manager ends fullscreen while the mode is on, the mode ends with it (same path as Escape, without asking the window to leave fullscreen again). The handler listens to `notify::fullscreened` but acts only after it has seen the window become fullscreen once, because a compositor may answer the request late (or, in the headless test compositor, not at all).
+- **If the score changes while the mode is on** (cannot happen through the player's actions, which are off), `refresh` leaves the mode first.
+
+**Rationale**: the Score view's canvas is a scrollable inside a scrolled window inside the navigation page; reusing that widget for pages would fight the scroller, and keeping a second instance leaves the Score view exactly where the player left it. A third root-stack page gives full control of the content (no header, no switcher, no toasts below the status line) with no change to the pages that exist. Reusing `ScoreCanvas` keeps one painter and one render-node cache.
+
+**Alternatives considered**:
+- *Hide the header and view switcher of the existing Score page and switch the scroller to paging.* More fragile: the page holds the facts sidebar, the banner and the stack, and every one would need a hide path.
+- *A separate top-level window.* Two windows share one session and one set of actions; the Quit? flow and focus handling get harder, and the spec says one window.
+- *A separate `PageView` widget that paints systems itself.* Duplicates `build_node` and the cache for the same pixels.
+
+## R11. Page-turn input
+
+**Decision**: the page's box is focusable and takes the focus on entering. A key controller handles → Page Down Space (next), ← Page Up (previous), Home and End (first and last), Escape (leave); F11 is the window's accelerator. Keys with a command modifier (Ctrl, Alt, Super) are not handled, so the usual window shortcuts that remain (Ctrl+Q, Ctrl+W) work. A primary-button `GestureClick` on the page turns back when the click lies in the left 30 % of the width (`PREVIOUS_ZONE_FRACTION = 0.3`) and forward otherwise; a touch tap arrives as the same gesture. There is no swipe and no visible turn button: the page stays clean, and page turners and pedals, which send keys, work. Turning past the first or last page changes nothing.
+
+**Rationale**: a small left zone and a large right zone is the usual ebook layout, since most turns are forward and a misplaced tap should not go back. The fraction is a named constant, adjustable after trying it on a tablet or touch laptop. Keeping the handlers on the page box, not the canvas, leaves the canvas inert, so the Score view's note keys cannot leak into the mode.
+
+**Alternatives considered**: halves (a wrong tap on the forward half goes back as often as forward), swipe (not in the spec, and a pedal or key is what a player with hands on a cello can use).
+
+## R12. Keeping the screen on while reading
+
+**Decision**: entering calls `gtk::Application::inhibit(window, IDLE, reason)` and keeps the cookie; leaving, and the window's destruction, call `uninhibit`. The reason string is translated ("Reading the score").
+
+**Rationale**: GNOME blanks and locks the screen after a few idle minutes, and the player turns pages only now and then with a hand on a bow, so without the hold the score would go dark mid-piece. GTK sends the request to the session, and inside the sandbox through the Inhibit portal, so the shipped manifest needs no new permission (to be confirmed in [006-delivery](../006-delivery/spec.md)'s sandbox check). It is a window-level request with no data about the player's playing.
+
+**Alternatives considered**: nothing (the screen would blank), a setting (a switch for something every reader wants is needless, YAGNI).
+
+## R13. Screen readers
+
+**Decision**: on each page turn and on entering, the page announces "Page n of m" through `Accessible::announce`, and the status line labels are ordinary labels. The paged canvas keeps the accessible role and label of the Score view's canvas ("Score notation"). The mode does not add a text form of the notes: the Score view already has none, and the full-screen score is for reading the staff by eye.
+
+**Rationale**: it follows the existing announce path (R5), gives a non-visual user the position and the way out, and adds no surface to test beyond the announced string.

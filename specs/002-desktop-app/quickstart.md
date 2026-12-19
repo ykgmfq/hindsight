@@ -12,7 +12,7 @@ cargo test -p hindsight-app --test ui   # private headless compositor (ADR 0024)
 tools/update-pot.sh && git diff --exit-code po/hindsight-app.pot
 ```
 
-Expected: all green, including `tests/present/onset.rs`; this feature adds no engine change, so the public-API snapshot of `hindsight-core` matches the one on main.
+Expected: all green, including `tests/present/onset.rs`, `tests/present/pages.rs` and `tests/ui/fullscreen.rs`; this feature adds no engine change, so the public-API snapshot of `hindsight-core` matches the one on main.
 
 ## 2. One loaded score (FR-033, FR-009, SC-014)
 
@@ -44,9 +44,21 @@ Launch the app with the fixture score in `crates/hindsight-core/tests/fixtures` 
 4. In the Overview each group's rhythm line shows the mean as a fraction with direction and the spread as "±…", with the milliseconds as a byline only while the switch is on.
 5. With ear training on and a take unrated, neither the fraction nor the byline shows.
 
+## 3b. Full-screen score (FR-037)
+
+1. Open the fixture score with enough measures to need several pages at the window size. Scroll the Score view down so that a later system is at the top. The header offers **Full Screen**; on the Takes and Overview views it is not shown, and F11 does nothing there or on a Take page.
+2. Press **F11**: the window fills the screen and shows one page, which holds the system that was at the top. At the bottom edge a quiet line reads the title, the review status and "Page n of m", and nothing else is on screen: no header, no marks, no selection.
+3. Turn with → Page Down Space, back with ← Page Up, jump with Home and End; click or tap the right part and the left part of the screen. On the first and last pages the matching turn does nothing. Leave the pointer and the keys alone for a minute: the page does not move.
+4. Try Ctrl+O, Ctrl+Shift+O, Ctrl+, F10 and Alt+2: nothing opens. Ctrl+Q still asks as before when takes exist.
+5. Open a score marked `unreviewed`, then `checked` (use the review dialog before entering): the status line shows each wording.
+6. Change the window size (leave full screen first, resize, enter again) or raise the system's text scale: the page shown is the one that holds the measure that was at its top.
+7. Leave with **Escape**, with F11 and with the compositor's own full-screen key: the Score view is back, scrolled to the system that holds the first measure of the page last read, and the window is as it was before (not fullscreen, unless it was).
+8. While in the mode, check that the screen does not blank (`gnome-session-inhibit --list` names the app), and that it is released after leaving.
+9. With Orca on: entering and each turn announce "Page n of m".
+
 ## 4. Manual checks (cannot be automated)
 
-With Orca on: select notes with the arrow keys and confirm each note's pitch, measure, beat, string, position, cents, milliseconds and status are spoken (now the only route to exact deviations, FR-016). Record the result in `tests/manual/hig-review.md`, with the HIG review of the new panel (SC-011).
+With Orca on: select notes with the arrow keys and confirm each note's pitch, measure, beat, string, position, cents, milliseconds and status are spoken (now the only route to exact deviations, FR-016). Record the result in `tests/manual/hig-review.md`, with the HIG review of the new panel (SC-011). Add: a real full-screen run on GNOME (steps 2 to 8 of section 3b, which the headless compositor cannot show), the idle hold, and a foot pedal or page turner that sends keys.
 
 ## 5. Usability checks (SC-013, SC-015)
 

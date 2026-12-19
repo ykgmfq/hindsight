@@ -1,11 +1,11 @@
 ---
 
-description: "Task list for the 2026-12-18 revision of the desktop app"
+description: "Task list for the 2026-12-18 revision of the desktop app and the 2026-12-19 full-screen score"
 ---
 
-# Tasks: Desktop app, one loaded score and a glanceable take page
+# Tasks: Desktop app, one loaded score, a glanceable take page and a full-screen score
 
-**Input**: [spec.md](spec.md), [plan.md](plan.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/glance-presentation.md](contracts/glance-presentation.md), [contracts/onset-presentation.md](contracts/onset-presentation.md), [quickstart.md](quickstart.md)
+**Input**: [spec.md](spec.md), [plan.md](plan.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/glance-presentation.md](contracts/glance-presentation.md), [contracts/onset-presentation.md](contracts/onset-presentation.md), [contracts/fullscreen-score.md](contracts/fullscreen-score.md), [quickstart.md](quickstart.md)
 
 **Tests**: included. The project's existing suites reference the removed widgets, so they must be rewritten anyway, and the plan names new tests (`tests/present/glance.rs`, the replace flow, the panel).
 
@@ -152,7 +152,36 @@ description: "Task list for the 2026-12-18 revision of the desktop app"
 
 ---
 
-## Phase 9: Polish & cross-cutting
+## Phase 9: Full-screen score (FR-037; extends the Score view of US1)
+
+**Goal**: the Score view's notation can fill the screen one page at a time, with only a status line besides it, turned by keys and clicks, left by Escape or F11, keeping the player's place both ways (FR-037, plan item 5). No engine change and no session change: the state is the window's alone.
+
+**Independent Test**: [quickstart.md](quickstart.md) section 3b.
+
+**Note**: FR-037 has no story of its own in the spec, so these tasks carry the label of the Score view's story, [US1]. They were added after the others were done, so their IDs follow the Polish phase's; the order below is the execution order. `app/` stands for `crates/hindsight-app/`. Rules, texts and constants are in [contracts/fullscreen-score.md](contracts/fullscreen-score.md) and [research.md](research.md) R9 to R13; this list does not repeat them.
+
+### Tests for the full-screen score
+
+- [ ] T054 [P] [US1] Create `app/tests/present/pages.rs` (register it in `app/tests/present/main.rs`): one case per rule 1 to 6 of the contract's Pagination section for `paginate` and `page_of_measure`, a system taller than the height standing alone, an anchor before, inside and after the pages, equal inputs giving equal pages, and a smaller height never giving fewer pages
+- [ ] T055 [P] [US1] In `app/tests/ui/canvas.rs`, add cases for the paged canvas: the page count follows the height given; `painted_systems` lists exactly the current page's systems; a click selects nothing, the navigation keys do nothing and the canvas is not focusable; `turn` stops at both ends and returns whether the page changed; `page-changed` is emitted with the page and the count; after a width change the page holding the anchor measure is shown; `first_visible_measure` and `scroll_to_measure` agree on a scrolled Score canvas
+- [ ] T056 [P] [US1] Create `app/tests/ui/fullscreen.rs` (register it in `app/tests/ui/main.rs`, with `tests()` in `all_tests`): the contract's UI test list in its "Tests that pin this contract" section, with the window tests driven through the `win.fullscreen-score` action, key events and a click at a position in each zone; assert the window's `fullscreened` request, not the compositor's answer, which the headless compositor may not give
+
+### Implementation for the full-screen score
+
+- [ ] T057 [US1] Create `app/src/present/pages.rs` (declare it in `app/src/present/mod.rs`): `SystemSpan`, `Pages` (constraints of `Pages.ranges` in [data-model.md](data-model.md): ranges non-empty, consecutive, covering every system once) and `Page`, with `paginate`, `page_of_measure` and the "Page {n} of {m}" text through `ntr`/`tr`; no GTK, no I/O
+- [ ] T058 [US1] In `app/src/ui/score_canvas.rs`, add the paged mode of [research.md](research.md) R10: `set_paged`, `turn` (with a `Turn` enum: next, previous, first, last), `set_anchor_measure`, `anchor_measure`, `page_count`, `current_page`, `first_visible_measure`, `scroll_to_measure` and the `page-changed` signal; build the spans from the layout and call `paginate` with the allocated height in `update_layout`; in paged mode `paint` draws only the current page translated to its top, `measure` reports no natural height, the key and click handlers do nothing, and the canvas is not focusable and never gets marks; an unpaged canvas behaves exactly as before
+- [ ] T059 [US1] Create `app/src/ui/fullscreen_score.rs` (declare it in `app/src/ui/mod.rs`) with the widget of research R10 and R11: the vertical box (paged canvas, then the status line of the contract), `PREVIOUS_ZONE_FRACTION`, the key controller (no handling of keys with Ctrl, Alt or Super), the click gesture with its two zones, `show(summary, notation, anchor_measure)` and `anchor_measure()` for leaving, the "Page n of m" announcement on each turn through `Accessible::announce`, the widget names in a `names` module, and accessors the tests read (status text, page text); the status line uses `score_words::review_status_words` and the dimmed caption style
+- [ ] T060 [US1] In `app/src/ui/score_page.rs`, add the **Full Screen** header button (icon `view-fullscreen-symbolic`, tooltip "Full Screen (F11)", `action-name` `win.fullscreen-score`), shown only while the Score view is the visible view of the view stack, with a getter for tests
+- [ ] T061 [US1] In `app/src/ui/window.rs`, add the `FULLSCREEN` page to `pages` and to `root_stack`, the `FULLSCREEN_SCORE` name to `actions`, the `win.fullscreen-score` action with the accelerator F11, and `enter_fullscreen`/`leave_fullscreen` as in the contract's "Entering and leaving" and "Place into and out of the mode" (state fields `active` and `was_fullscreen` of the data model's Full-screen state); the action's enabled state follows the contract's four conditions and is updated from `refresh`, the navigation view's visible page, the view stack's visible view and `imports_running`; Escape in the mode leaves it
+- [ ] T062 [US1] In `app/src/ui/window.rs`, finish the mode's edges: disable the actions of the contract's Inside-the-mode table on entering and restore them on leaving (`add-takes` through `update_add_takes`); make `refresh` leave the mode first when the loaded score changed and otherwise leave `root_stack` alone while it is active (it sets the visible page on every session change today, and analysis progress polling triggers it); end the mode when the window manager ends fullscreen, acting only after `seen_fullscreen` of the data model; start the idle hold on entering and release it on leaving and when the window is destroyed (`idle_cookie`, research R12)
+- [ ] T063 [P] [US1] In `app/src/ui/dialogs.rs`, add F11 and the full-screen page keys to `shortcuts_window` beside the Score notation group, in the wording of the spec's Keyboard table
+- [ ] T064 [US1] Run `app/tests/present`, the `canvas` and `fullscreen` tests of the `ui` target (T054 to T056) and the rest of the `ui` target, and fix failures; the existing canvas, keyboard and adaptive tests must pass unchanged
+
+**Checkpoint**: the full-screen score works per FR-037; the quickstart's section 3b steps 1 to 7 pass in the real app.
+
+---
+
+## Phase 10: Polish & cross-cutting
 
 - [X] T035 [P] Write `docs/adr/0027-take-page-is-one-view-with-a-side-panel.md` (decision of research R2 and R5; "Supersedes 0022")
 - [X] T036 [P] Write `docs/adr/0028-an-engine-lives-exactly-as-long-as-its-score.md` (research R1; "Refines 0008")
@@ -164,6 +193,10 @@ description: "Task list for the 2026-12-18 revision of the desktop app"
 - [ ] T042 Check whether the screenshots in `packaging/flatpak/screenshots/` still match the UI (the old window shows a score list) and replace them if not
 - [X] T052 [P] Regenerate `po/hindsight-app.pot` with `tools/update-pot.sh` for the new onset strings, and extend the Orca check in `app/tests/manual/hig-review.md` to confirm the announced onset is the fraction (and the milliseconds with the switch on)
 - [X] T053 Run `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` in the devcontainer once more after Phase 8
+- [ ] T065 [P] Extend `app/tests/manual/hig-review.md` with the full-screen checks the headless compositor cannot show: a real full-screen run on GNOME (quickstart 3b steps 2 to 8), Orca announcing "Page n of m", the idle hold (`gnome-session-inhibit --list`), and a foot pedal or page turner that sends keys
+- [ ] T066 [P] Regenerate `po/hindsight-app.pot` with `tools/update-pot.sh` for the new full-screen strings
+- [ ] T067 Confirm in the sandbox check of [006-delivery](../006-delivery/spec.md) (the Flatpak manifest under `packaging/flatpak/`) that the idle hold works without a new permission; if it does not, add the smallest permission and say so in that spec
+- [ ] T068 Run `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` in the devcontainer once more after Phase 9, then walk through [quickstart.md](quickstart.md) section 3b in the real app
 
 ---
 
@@ -173,7 +206,8 @@ description: "Task list for the 2026-12-18 revision of the desktop app"
 - **US1 (Phase 3)** follows Phase 2 and owns `window.rs` and `session.rs` changes that the other stories build on, so it comes first.
 - **US2** needs T013 (it edits the same session code). **US3** needs T017 (the page lives in the new window) except its pure parts T022 and T024. **US4** needs T017. **US5** needs T004, T005 and T028.
 - **Phase 8 (onset)** needs T028 (details and announcement), T032 (Overview) and T034 (gate); T043 to T045 and T046 may start at once. T047 to T050 need T046; T049 and T050 need T048.
-- **Polish** follows the stories it documents; T035 to T039 may start once US3 is done; T052 and T053 follow Phase 8.
+- **Phase 9 (full-screen score)** has no dependency on the open Polish tasks and needs only the finished window and canvas. T054 to T056 and T057 may start at once; T058 needs T057; T059 needs T058; T060 may run beside T059; T061 needs T059 and T060; T062 needs T061; T063 may run beside T061.
+- **Polish** follows the stories it documents; T035 to T039 may start once US3 is done; T052 and T053 follow Phase 8; T065 to T068 follow Phase 9.
 
 ### Within a story
 
@@ -185,7 +219,8 @@ Tests first and failing, then presentation (`present/`), then session, then widg
 - US1: T008, T009, T010 and T011 (tests), then T014 and T015 alongside T012 and T013.
 - US3: T022, T023 and T024 start early; T025 runs beside T024 once the types exist.
 - Phase 8: T043, T044 and T045 (tests, different files) beside T046; then T047, T048 and T050 touch different files and may run together once T046 exists.
-- Polish: T035, T036, T038, T039 and T052.
+- Phase 9: T054, T055 and T056 (tests, different files) beside T057; T060 beside T059; T063 beside T061.
+- Polish: T035, T036, T038, T039, T052, T065 and T066.
 
 ```text
 Example, US3 in parallel:
@@ -197,10 +232,10 @@ Example, US3 in parallel:
 
 1. **MVP = Phases 1 to 3 (US1)**: one loaded score and the replace flow; the rest of the app works as before.
 2. Add **US2** (guard against stale tasks) and **US3** (the take page): both are P1 and together deliver the revision's visible value. Validate with the quickstart after each.
-3. **US4** and **US5** are small follow-ups; **Phase 8** adds the onset fractions on top of them; **Polish** closes with the ADRs, the catalogue and the manual checks.
+3. **US4** and **US5** are small follow-ups; **Phase 8** adds the onset fractions on top of them; **Phase 9** adds the full-screen score (FR-037) on top of the Score view; **Polish** closes with the ADRs, the catalogue and the manual checks.
 4. When delivered, run `/speckit-wrapup-finish` so the living spec absorbs the revision and the plan, research and task files are removed.
 
 ## Notes
 
 - `[P]` tasks touch different files; tasks in `session.rs`, `window.rs` and `take_page.rs` are sequential.
-- Commit after each phase checkpoint. No engine or CLI code changes in this feature (Phase 8 reads fields the engine already gives); if one appears necessary, stop and revisit [research R1](research.md).
+- Commit after each phase checkpoint. No engine or CLI code changes in this feature (Phases 8 and 9 read fields and notation the app already has); if one appears necessary, stop and revisit [research R1](research.md).
