@@ -125,9 +125,6 @@ impl DetailRow {
     }
 }
 
-/// How many playings the details show before they scroll.
-pub const PLAYING_SLOTS_MAX: usize = 3;
-
 /// Which pass and attempt a note was played in.
 pub fn occurrence_text(note: &ReportNote) -> String {
     tr("Pass {pass} · Attempt {attempt}")
@@ -136,7 +133,7 @@ pub fn occurrence_text(note: &ReportNote) -> String {
 }
 
 /// The most playings, played plus missed, any one note of `report` has, at least 1. The details
-/// hold this many slots, so their size depends on the take and never on the selected note.
+/// are built with this many slots; a note shows as many as it has playings.
 pub fn playing_slots(report: &TakeReport) -> usize {
     let mut count: HashMap<&str, usize> = HashMap::new();
     for id in report
@@ -148,6 +145,21 @@ pub fn playing_slots(report: &TakeReport) -> usize {
         *count.entry(id).or_default() += 1;
     }
     count.values().copied().max().unwrap_or(1).max(1)
+}
+
+/// Whether the report has more than one pass or attempt, counting the missed notes' passes.
+fn has_several_passes(report: &TakeReport) -> bool {
+    let passes = report
+        .notes
+        .iter()
+        .map(|n| n.pass)
+        .chain(report.missed.iter().map(|m| m.pass));
+    let first = report.notes.first().map(|n| (n.pass, n.attempt));
+    passes.clone().any(|p| Some(p) != first.map(|f| f.0))
+        || report
+            .notes
+            .iter()
+            .any(|n| Some(n.attempt) != first.map(|f| f.1))
 }
 
 /// The label of the cents row.
@@ -214,7 +226,9 @@ pub fn note_detail_rows(report: &TakeReport, note_id: &str, style: DetailStyle) 
         .filter(|m| m.note_id == note_id)
         .collect();
     let mut rows = Vec::new();
-    let several = played.len() + missed.len() > 1;
+    // A take with several passes or attempts names the pass on every note, so a note played
+    // once does not look like one without a pass.
+    let several = played.len() + missed.len() > 1 || has_several_passes(report);
     for n in &played {
         if several {
             rows.push(DetailRow::heading(occurrence_text(n)));
@@ -687,7 +701,7 @@ impl TakePage {
         s.details_line
             .update_property(&[gtk::accessible::Property::Label(&line)]);
         s.details_line
-            .set_visible(hidden && reporting && s.slots.borrow().is_some());
+            .set_visible(hidden && reporting && !line.is_empty());
     }
 
     /// A handle for signal handlers, so they do not keep the page alive.
@@ -1226,12 +1240,12 @@ impl TakePage {
     }
 
     /// Builds the slots of the details for `report`, once: their count is the most playings any
-    /// note has, so the panel and the one-line version keep their size for every note.
+    /// note has; a note shows as many as it has playings.
     fn build_slots(&self, report: &TakeReport) {
         let s = &self.state;
         let slots = playing_slots(report);
         let labels = [cents_label(), onset_label(), status_label()];
-        let panel = SlotStack::new_panel(slots, slots.min(PLAYING_SLOTS_MAX), &labels);
+        let panel = SlotStack::new_panel(slots, &labels);
         panel.widget().set_widget_name(names::DETAILS);
         panel
             .widget()

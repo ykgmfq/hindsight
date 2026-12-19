@@ -20,6 +20,7 @@ use crate::i18n::tr;
 use crate::import::Fixture;
 use crate::report::{add_take, all_text, find_named, finish, gauges, has, import, open};
 use crate::support::{self, TestSession};
+use crate::ui::glance_panel::{self, ROW_CLASS};
 use crate::ui::overview::Overview;
 use crate::ui::preferences;
 use crate::ui::scale_gauge::GaugeSize;
@@ -170,7 +171,6 @@ fn assert_no_details(page: &TakePage) {
         assert!(
             ![
                 symbol_icon::names::CELL,
-                symbol_icon::names::BLANK,
                 symbol_icon::names::ICON,
                 take_page::names::DETAILS,
             ]
@@ -181,22 +181,24 @@ fn assert_no_details(page: &TakePage) {
     }
 }
 
-/// Asserts that every blank cell below `root` holds no scale, symbol, text or words and has no
-/// tooltip. With `nothing_selected` every slot is blank, so no figure and no tooltip is anywhere
-/// below `root`; the labels of the rows and the placeholder are structure, not values.
-fn assert_blank_cells(root: &gtk::Widget, report: &TakeReport, nothing_selected: bool) {
-    let blanks: Vec<_> = descendants(root)
+/// Asserts that the details of a note hold no figure of an unplayed row: the cells below `root`
+/// are exactly the shown rows' figures, and every row without one is hidden and empty. With
+/// `nothing_selected` no row, heading or figure is shown at all, only the placeholder is, and no
+/// figure of the report or tooltip is anywhere below `root`.
+fn assert_hidden_rows(root: &gtk::Widget, report: &TakeReport, nothing_selected: bool) {
+    let rows: Vec<_> = descendants(root)
         .into_iter()
-        .filter(|w| w.widget_name() == symbol_icon::names::BLANK)
+        .filter(|w| w.has_css_class(ROW_CLASS))
         .collect();
-    assert!(!blanks.is_empty(), "no blank cell to check");
-    for blank in &blanks {
-        assert!(blank.first_child().is_none(), "a blank cell has content");
-        assert!(blank.tooltip_text().is_none());
-        assert!(blank.tooltip_markup().is_none());
-        assert_eq!(blank.opacity(), 0.0);
-        assert!(!blank.is_focusable());
-        assert!(!blank.can_target());
+    assert!(!rows.is_empty(), "no row to check");
+    for row in &rows {
+        let holder = row.last_child().expect("a holder");
+        if !row.is_visible() {
+            assert!(holder.first_child().is_none(), "a hidden row has content");
+            assert!(row.tooltip_text().is_none());
+        } else {
+            assert!(!nothing_selected, "a row is shown with nothing selected");
+        }
     }
     if !nothing_selected {
         return;
@@ -211,16 +213,23 @@ fn assert_blank_cells(root: &gtk::Widget, report: &TakeReport, nothing_selected:
     for widget in descendants(root) {
         assert!(!widget.is::<SymbolIcon>());
         assert_ne!(widget.widget_name(), symbol_icon::names::CELL);
-        assert!(widget.tooltip_text().is_none(), "a tooltip in a blank slot");
+        assert!(widget.tooltip_text().is_none(), "a tooltip with no note");
         assert!(widget.tooltip_markup().is_none());
         if let Some(label) = widget.downcast_ref::<gtk::Label>() {
             let text = label.text();
             assert!(structure.iter().any(|s| *s == text), "label {text:?}");
+            if text != tr("Select a note to see how it was played") {
+                assert!(!label.is_visible(), "label {text:?} is shown");
+            }
         }
     }
-    let shown = all_text(root);
+    let shown: Vec<String> = descendants(root)
+        .iter()
+        .filter(|w| w.is_visible())
+        .filter_map(|w| w.downcast_ref::<gtk::Label>().map(|l| l.text().to_string()))
+        .collect();
     for figure in &values(report) {
-        assert!(!has(&shown, figure), "{figure:?} is shown in a blank slot");
+        assert!(!has(&shown, figure), "{figure:?} is shown with no note");
     }
 }
 
@@ -357,7 +366,7 @@ fn rating_returns_the_report() {
         assert!(has(&shown, &pitch), "the tile appears once rated");
         assert!(page.mark_count() > 0);
 
-        // The slots exist now, and with no note selected every one is blank.
+        // The slots exist now, and with no note selected only the placeholder is shown.
         let host = page.panel().details_host();
         assert!(
             host.first_child().is_some(),
@@ -365,8 +374,12 @@ fn rating_returns_the_report() {
         );
         assert!(gauges(host.upcast_ref()).is_empty());
         assert!(page.details_text().is_empty());
-        assert_blank_cells(host.upcast_ref(), &report, true);
-        assert_blank_cells(page.details_line().upcast_ref(), &report, true);
+        assert_hidden_rows(host.upcast_ref(), &report, true);
+        let placeholder = find_named(host.upcast_ref(), glance_panel::names::DETAILS_PLACEHOLDER)
+            .expect("the placeholder");
+        assert!(placeholder.is_visible());
+        assert!(!page.details_line().is_visible());
+        assert_hidden_rows(page.details_line().upcast_ref(), &report, true);
 
         // The fraction, with the milliseconds in its words, appears with the rest of the report.
         let note = report.notes[0].clone();
@@ -383,10 +396,10 @@ fn rating_returns_the_report() {
         let ms = format::ms_magnitude_text(note.onset_deviation_ms.unwrap());
         assert!(onset_words.contains(&ms), "{onset_words}");
 
-        // A missed note has a status only: its cents and onset rows are blank.
+        // A missed note has a status only: its cents and onset rows are hidden.
         if let Some(missed) = report.missed.first() {
             page.select_note(&missed.note_id);
-            assert_blank_cells(page.panel().details_host().upcast_ref(), &report, false);
+            assert_hidden_rows(page.panel().details_host().upcast_ref(), &report, false);
         }
         page.select_note(&note.note_id);
 

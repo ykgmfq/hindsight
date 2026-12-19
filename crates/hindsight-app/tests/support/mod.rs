@@ -62,6 +62,27 @@ pub fn settle() {
     });
 }
 
+/// Runs the main loop until `probe` has given the same value four times, 30 ms apart, and
+/// returns it. For sizes, which follow a change only with the next frame.
+pub fn settled<T: PartialEq>(mut probe: impl FnMut() -> T) -> T {
+    let mut last = probe();
+    let mut same = 0;
+    for _ in 0..100 {
+        run_until(Duration::from_millis(30), || false);
+        let now = probe();
+        if now == last {
+            same += 1;
+            if same >= 4 {
+                break;
+            }
+        } else {
+            same = 0;
+            last = now;
+        }
+    }
+    last
+}
+
 /// A directory removed on drop.
 pub struct TempDir(PathBuf);
 

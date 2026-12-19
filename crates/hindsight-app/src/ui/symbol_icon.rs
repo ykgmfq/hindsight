@@ -14,7 +14,6 @@ use gtk::{gdk, gsk};
 use gtk4 as gtk;
 use libadwaita as adw;
 
-use crate::i18n::tr;
 use crate::ui::scale_gauge::{GaugeSize, ScaleGauge, gauge_extent, line_height};
 use crate::ui::score_canvas::{rgba, system_style};
 use hindsight_app::present::palette;
@@ -28,7 +27,6 @@ const SPACING: i32 = 6;
 /// Widget names, so tests can find widgets by name.
 pub mod names {
     pub const CELL: &str = "figure-cell";
-    pub const BLANK: &str = "blank-cell";
     pub const ICON: &str = "symbol-icon";
 }
 
@@ -36,14 +34,6 @@ pub mod names {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shape {
     Symbol(Symbol),
-}
-
-/// Which figure a cell holds, and so how big a blank one is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CellKind {
-    Cents,
-    Onset,
-    Status,
 }
 
 glib::wrapper! {
@@ -81,7 +71,15 @@ pub fn figure_cell(cell: &Cell, size: GaugeSize) -> gtk::Widget {
         .accessible_role(gtk::AccessibleRole::Group)
         .build();
     if let Some(scale) = &cell.scale {
-        row.append(&ScaleGauge::new(scale, size));
+        let gauge = ScaleGauge::new(scale, size);
+        if size == GaugeSize::Regular {
+            // In the panel the scale takes the width the row has left.
+            gauge.set_hexpand(true);
+            gauge.set_halign(gtk::Align::Fill);
+            row.set_hexpand(true);
+            row.set_halign(gtk::Align::Fill);
+        }
+        row.append(&gauge);
     }
     if let Some(symbol) = cell.symbol {
         row.append(&SymbolIcon::new(Shape::Symbol(symbol)));
@@ -103,43 +101,6 @@ pub fn figure_cell(cell: &Cell, size: GaugeSize) -> gtk::Widget {
         gtk::accessible::Property::Description(&cell.words),
     ]);
     row.upcast()
-}
-
-/// An invisible cell of the size of the real one of `kind`: it holds no scale, symbol or text, is
-/// not hidden so it keeps its place, and is neither read nor reachable.
-pub fn blank_cell(kind: CellKind, size: GaugeSize) -> gtk::Widget {
-    let blank = gtk::Box::builder()
-        .name(names::BLANK)
-        .valign(gtk::Align::Center)
-        .halign(gtk::Align::Start)
-        .opacity(0.0)
-        .focusable(false)
-        .can_target(false)
-        .accessible_role(gtk::AccessibleRole::Presentation)
-        .build();
-    blank.update_state(&[gtk::accessible::State::Hidden(true)]);
-    let fit = move |blank: &gtk::Box| {
-        let (width, height) = match kind {
-            CellKind::Cents | CellKind::Onset => gauge_extent(blank, size),
-            CellKind::Status => status_extent(blank),
-        };
-        blank.set_size_request(width, height);
-    };
-    fit(&blank);
-    blank.connect_map(fit);
-    blank.upcast()
-}
-
-/// The size of a status cell: the symbol, then the widest of the status words.
-fn status_extent(widget: &gtk::Box) -> (i32, i32) {
-    let side = (line_height(widget) * SIDE).ceil() as i32;
-    let (mut width, mut height) = (0, side);
-    for word in [tr("Correct"), tr("Wrong pitch"), tr("Missed")] {
-        let (w, h) = widget.create_pango_layout(Some(&word)).pixel_size();
-        width = width.max(w);
-        height = height.max(h);
-    }
-    (side + SPACING + width, height)
 }
 
 /// The widget implementation behind [`SymbolIcon`].

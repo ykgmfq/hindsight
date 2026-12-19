@@ -8,7 +8,7 @@ use libadwaita as adw;
 use libadwaita::prelude::*;
 
 use crate::i18n::tr;
-use crate::report::{analysed, find_named, gauges};
+use crate::report::{analysed, find_named, gauges, settle_layout};
 use crate::support::{self, TestSession};
 use crate::ui::preferences::{self, names};
 use crate::ui::scale_gauge::ScaleGauge;
@@ -169,7 +169,7 @@ fn ranges_redraw_the_scales() {
     let size = |w: &gtk::Widget| (w.width(), w.height());
 
     s.page.select_note(&cents_note.note_id);
-    support::settle();
+    settle_layout(&panel);
     let (host_size, panel_size) = (size(&host), size(&panel));
     let cents_width = drawn_width(&host, ScaleKind::Cents);
     for (index, range) in CENTS.into_iter().enumerate() {
@@ -190,7 +190,7 @@ fn ranges_redraw_the_scales() {
     }
 
     s.page.select_note(&onset_note.note_id);
-    support::settle();
+    settle_layout(&panel);
     let (host_size, panel_size) = (size(&host), size(&panel));
     let onset_width = drawn_width(&host, ScaleKind::Onset);
     for (index, range) in ONSET.into_iter().enumerate() {
