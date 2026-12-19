@@ -23,6 +23,7 @@ use crate::ui::glance_panel::{
     comparison_line, version_line,
 };
 use crate::ui::overview;
+use crate::ui::scale_gauge::GaugeSize;
 use crate::ui::score_canvas::{CANVAS_INSET, ScoreCanvas};
 use crate::ui::symbol_icon::figure_cell;
 use hindsight_app::present::compare::compare;
@@ -106,7 +107,7 @@ fn outcome_words(outcome: Outcome) -> String {
 }
 
 /// One labelled figure of the note details panel. A row without a cell heads the rows below it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct DetailRow {
     pub label: String,
     pub cell: Option<FigureCell>,
@@ -259,7 +260,7 @@ fn figure_row(row: &DetailRow) -> adw::ActionRow {
             .halign(gtk::Align::End)
             .spacing(2)
             .build();
-        let figure = figure_cell(cell);
+        let figure = figure_cell(cell, GaugeSize::Regular);
         figure.set_halign(gtk::Align::End);
         lines.append(&figure);
         if !row.byline.is_empty() {
@@ -292,7 +293,7 @@ fn fill_details_line(line: &gtk::FlowBox, rows: &[DetailRow]) {
         };
         item.append(&gtk::Label::builder().label(label).build());
         if let Some(cell) = &row.cell {
-            item.append(&figure_cell(cell));
+            item.append(&figure_cell(cell, GaugeSize::Small));
             if !row.byline.is_empty() {
                 item.append(
                     &gtk::Label::builder()

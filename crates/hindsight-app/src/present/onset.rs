@@ -71,6 +71,14 @@ fn size(whole_notes: f64) -> Size {
     }
 }
 
+/// The row of [`GRID`] a note value stands for.
+pub fn grid_index(note: NoteValue) -> usize {
+    NOTES
+        .iter()
+        .position(|n| *n == note)
+        .expect("every note value is a grid row")
+}
+
 /// The note value of a grid row, finest first.
 const NOTES: [NoteValue; 4] = [
     NoteValue::ThirtySecond,

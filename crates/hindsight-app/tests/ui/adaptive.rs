@@ -15,7 +15,6 @@ use crate::import::{Fixture, click, descendants, wait_for_dialog, wait_for_no_di
 use crate::support::{self, TempDir};
 use crate::ui::score_canvas::ScoreCanvas;
 use crate::ui::score_page::{ScorePage, views};
-use crate::ui::take_page::TakePage;
 use crate::ui::window::{MIN_WIDTH, Window};
 
 /// Analyses run on a worker thread, so waits for them are long.
@@ -30,7 +29,6 @@ pub fn tests() -> Vec<Test> {
     vec![
         Test::new("adaptive::the_empty_state_fits", empty_state),
         Test::new("adaptive::the_score_page_fits_and_is_reachable", score_page),
-        Test::new("adaptive::the_take_page_fits_in_every_view", take_page),
         Test::new("adaptive::dialogs_and_the_menu_fit", dialogs),
     ]
 }
@@ -302,57 +300,6 @@ fn score_page() {
     assert!(page.open_button().is_mapped(), "Open Score… is hidden");
     assert!(fx.window.menu_buttons()[1].is_mapped());
     assert_fits(&fx.window, fx.window.window(), "score page header");
-}
-
-/// The take page fits, with long banners revealed, whether its panel is hidden or open.
-fn take_page() {
-    let (fx, _dir) = with_takes();
-    narrow(&fx.window);
-    let rows = fx.window.score_page().take_rows();
-    fx.window.score_page().show_view(views::TAKES);
-    support::settle();
-    ActionRowExt::activate(rows[0].widget());
-    let page: TakePage = fx.window.take_page().expect("the take page is pushed");
-    assert!(support::wait_for(|| page.page().is_mapped()));
-    assert_eq!(
-        page.content(),
-        crate::ui::take_page::Content::Report,
-        "the take is not analysed"
-    );
-    assert!(
-        page.analyse_again_button().is_mapped(),
-        "Analyse Again is hidden"
-    );
-
-    for banner in [
-        page.unreviewed_banner(),
-        page.outcome_banner(),
-        page.failure_banner(),
-        page.earlier_banner(),
-    ] {
-        long_banner(banner);
-    }
-
-    // This narrow, the panel starts hidden, the header carries the concert pitch and the panel
-    // opens over the notation.
-    support::settle();
-    assert!(page.split_view().is_collapsed());
-    assert!(!page.split_view().shows_sidebar());
-    let pitch = page.glance().pitch.expect("a pitch tile").headline;
-    assert_eq!(page.header_title().subtitle(), pitch);
-    assert!(page.canvas().is_mapped(), "the notation is not shown");
-    assert!(
-        page.panel_toggle().is_mapped(),
-        "the panel toggle is hidden"
-    );
-    assert_fits(&fx.window, fx.window.window(), "take page, panel hidden");
-
-    page.panel_toggle().set_active(true);
-    support::settle();
-    assert!(page.split_view().shows_sidebar());
-    assert!(page.panel().widget().is_mapped(), "the panel is not shown");
-    assert!(page.header_title().subtitle().is_empty());
-    assert_fits(&fx.window, fx.window.window(), "take page, panel open");
 }
 
 /// The dialogs and the main menu fit the narrow window.

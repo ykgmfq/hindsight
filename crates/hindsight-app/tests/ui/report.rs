@@ -17,7 +17,7 @@ use hindsight_app::present::glance::Glance;
 use hindsight_app::present::import::PendingImport;
 use hindsight_app::present::marks::{OccurrenceChoice, marks};
 use hindsight_app::present::onset;
-use hindsight_app::present::symbols::{self, NoteValue, Symbol};
+use hindsight_app::present::symbols::{self, NoteValue, ScaleKind, Symbol};
 use hindsight_app::session::{ImportReply, Session};
 use hindsight_core::{
     AnalysisState, DeclaredProvenance, EngineConfig, MatchStatus, Outcome, ReviewStatus, ScoreId,
@@ -29,6 +29,7 @@ use libadwaita::prelude::*;
 use crate::i18n::tr;
 use crate::support::{self, TempDir, TestSession};
 use crate::ui::glance_panel::{comparison_line, version_line};
+use crate::ui::scale_gauge::{GaugeSize, ScaleGauge};
 use crate::ui::score_canvas::ScoreCanvas;
 use crate::ui::symbol_icon::{Shape, SymbolIcon, figure_cell, names as symbol_names};
 use crate::ui::take_page::{self, Content, TakePage, cents_cell, onset_byline, onset_cell};
@@ -507,6 +508,15 @@ fn hidden_panel() {
         assert_eq!(widget.tooltip_text().map(String::from), tooltip_of(cell));
         assert_eq!(shapes(widget), shapes_of(cell));
     }
+    // Both scales are there, in the small size, each at its cell's position.
+    let line_gauges = gauges(s.page.details_line().upcast_ref());
+    let scales: Vec<_> = expected.iter().filter_map(|c| c.scale).collect();
+    assert_eq!(scales.len(), 2, "cents and onset each have a scale");
+    assert_eq!(line_gauges.len(), scales.len());
+    for (gauge, scale) in line_gauges.iter().zip(&scales) {
+        assert_eq!(gauge.size(), GaugeSize::Small);
+        assert_eq!(gauge.scale(), *scale);
+    }
     assert_eq!(s.page.announcements().last(), Some(&text));
 
     assert!(press(s.page.canvas(), gdk::Key::Return));
@@ -524,6 +534,20 @@ fn cell_widgets(widget: &gtk::Widget) -> Vec<gtk::Widget> {
     let mut child = widget.first_child();
     while let Some(c) = child {
         out.extend(cell_widgets(&c));
+        child = c.next_sibling();
+    }
+    out
+}
+
+/// The scale gauges at and below `widget`, in order.
+pub fn gauges(widget: &gtk::Widget) -> Vec<ScaleGauge> {
+    let mut out = Vec::new();
+    if let Some(gauge) = widget.downcast_ref::<ScaleGauge>() {
+        out.push(gauge.clone());
+    }
+    let mut child = widget.first_child();
+    while let Some(c) = child {
+        out.extend(gauges(&c));
         child = c.next_sibling();
     }
     out
@@ -604,26 +628,32 @@ fn details_cells() {
     assert_eq!(labels, [tr("Deviation (cents)"), tr("Onset"), tr("Status")]);
     let widgets: Vec<_> = rows
         .iter()
-        .map(|r| figure_cell(r.cell.as_ref().unwrap()))
+        .map(|r| figure_cell(r.cell.as_ref().unwrap(), GaugeSize::Regular))
         .collect();
-    // Cents: a triangle down and the signed whole cents; the direction words are the tooltip.
-    assert_eq!(shapes(&widgets[0]), [Shape::Symbol(Symbol::Flat)]);
+    // Cents: a scale with the marker left of the target and the signed whole cents; the
+    // direction words are the tooltip.
+    let g = gauges(&widgets[0]);
+    assert_eq!(g.len(), 1);
+    assert_eq!(g[0].size(), GaugeSize::Regular);
+    assert_eq!(g[0].scale().kind, ScaleKind::Cents);
+    assert!(g[0].scale().position < 0.0, "{:?}", g[0].scale());
+    assert!(shapes(&widgets[0]).is_empty());
     assert_eq!(label_texts(&widgets[0]), ["-17"]);
     assert_eq!(widgets[0].tooltip_text().as_deref(), Some("17 cents flat"));
-    // Onset: a chevron left and a sixteenth note, and no visible words.
-    assert_eq!(
-        shapes(&widgets[1]),
-        [
-            Shape::Symbol(Symbol::Early),
-            Shape::Note(NoteValue::Sixteenth)
-        ]
-    );
+    // Onset: a scale with the marker left of the target and a sixteenth note, and no visible
+    // words.
+    let g = gauges(&widgets[1]);
+    assert_eq!(g.len(), 1);
+    assert_eq!(g[0].scale().kind, ScaleKind::Onset);
+    assert!(g[0].scale().position < 0.0, "{:?}", g[0].scale());
+    assert_eq!(shapes(&widgets[1]), [Shape::Note(NoteValue::Sixteenth)]);
     assert!(label_texts(&widgets[1]).is_empty());
     assert_eq!(
         widgets[1].tooltip_text().as_deref(),
         Some("1/16 note early")
     );
-    // Status: a check mark before its word.
+    // Status: a check mark before its word, and no scale.
+    assert!(gauges(&widgets[2]).is_empty());
     assert_eq!(shapes(&widgets[2]), [Shape::Symbol(Symbol::Correct)]);
     assert_eq!(label_texts(&widgets[2]), [tr("Correct")]);
     for w in &widgets {
@@ -642,7 +672,9 @@ fn details_cells() {
             tr("Correct")
         )
     );
-    for symbol in ['\u{25b2}', '\u{25bc}', '\u{25c0}', '\u{25b6}', '\u{2713}'] {
+    for symbol in [
+        '\u{25b2}', '\u{25bc}', '\u{25c0}', '\u{25b6}', '\u{2713}', '\u{25cf}',
+    ] {
         assert!(!text.contains(symbol), "{text}");
     }
     assert!(!text.contains("about"));
@@ -657,15 +689,21 @@ fn details_cells() {
     };
     assert_eq!(cell(&tr("Status")).symbol, Some(Symbol::WrongPitch));
     assert_eq!(cell(&tr("Status")).words, tr("Wrong pitch"));
-    assert_eq!(cell(&tr("Deviation (cents)")).symbol, Some(Symbol::Sharp));
-    let onset = figure_cell(&cell(&tr("Onset")));
-    assert_eq!(shapes(&onset), [Shape::Symbol(Symbol::Neutral)]);
+    let sharp = figure_cell(&cell(&tr("Deviation (cents)")), GaugeSize::Regular);
+    assert!(gauges(&sharp)[0].scale().position > 0.0);
+    // On the beat: the marker sits on the target and there is no note symbol.
+    let onset = figure_cell(&cell(&tr("Onset")), GaugeSize::Regular);
+    let g = gauges(&onset);
+    assert_eq!(g.len(), 1);
+    assert_eq!(g[0].scale().position, 0.0);
+    assert!(shapes(&onset).is_empty());
     assert_eq!(onset.tooltip_text().as_deref(), Some("on the beat"));
 
     // A note that was not played: a dashed ring before "Missed".
     let rows = take_page::note_detail_rows(&report, "n3", false);
     assert_eq!(rows.len(), 1);
-    let missed = figure_cell(rows[0].cell.as_ref().unwrap());
+    let missed = figure_cell(rows[0].cell.as_ref().unwrap(), GaugeSize::Regular);
+    assert!(gauges(&missed).is_empty());
     assert_eq!(shapes(&missed), [Shape::Symbol(Symbol::Missed)]);
     assert_eq!(label_texts(&missed), [tr("Missed")]);
 
@@ -731,6 +769,12 @@ fn occurrence_switcher() {
             take_page::occurrence_text(n)
         );
     }
+
+    // Each playing has its own pair of scales.
+    let playings = report.notes.iter().filter(|n| n.note_id == id).count();
+    let panel = gauges(s.page.panel().widget().upcast_ref());
+    assert_eq!(panel.len(), 2 * playings, "a pair of scales per playing");
+    assert!(panel.iter().all(|g| g.size() == GaugeSize::Regular));
 
     // Choosing an attempt re-marks the score with that attempt's notes.
     let index = choices

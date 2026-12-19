@@ -7,6 +7,7 @@ pub mod fullscreen_score;
 pub mod glance_panel;
 pub mod overview;
 pub mod preferences;
+pub mod scale_gauge;
 pub mod score_canvas;
 pub mod score_page;
 pub mod score_words;

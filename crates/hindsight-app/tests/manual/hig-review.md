@@ -147,9 +147,13 @@ The headless test compositor cannot show these.
 Run on an analysed take with a flat or sharp note, an early or late note, a wrong-pitch note and a missed note, and walk through section 3c of `specs/002-desktop-app/quickstart.md`.
 
 - [ ] Hovering a figure in the details shows its words as a tooltip ("17 cents flat", "1/16 note early", "Wrong pitch"), and so does pressing Tab until the figure has focus.
-- [ ] Orca reads the words of each figure and not the names of the symbols (no "triangle", "chevron", "dot" or "ring"), in the panel and in the line under the notation.
-- [ ] The symbols are legible and keep their colours in the light, dark and high-contrast styles, on the panel's rows and under the notation; the sixteenth and thirty-second note symbols show their flags.
-- [ ] The symbols and note symbols follow the text scale (try 150 % and 200 %), and no row is cut off.
+- [ ] Orca reads the words of each figure and not the scales or the names of the symbols (no "scale", "triangle", "chevron", "dot" or "ring"), in the panel and in the line under the notation.
+- [ ] The status symbols and note symbols are legible and keep their colours in the light, dark and high-contrast styles, on the panel's rows and under the notation; the sixteenth and thirty-second note symbols show their flags.
+- [ ] The scales (cents and onset) show the line, the ticks, the hollow target ring in the middle and the filled value marker in the light, dark and high-contrast styles; the target ring and the ticks stay visible, and a marker on the target reads as a filled ring.
+- [ ] The scales and the symbols follow the text scale (try 150 % and 200 %), and no row is cut off; at the largest scale the target ring and the marker still tell apart.
+- [ ] At 360 px wide the line under the notation shows both small scales, wrapping onto a second row rather than dropping one or reaching past the window.
+- [ ] A value past an end (a cents figure beyond ±50, an onset over 1/4 note) puts the marker on that end with the heavier end-stop, and the figure beside it keeps the true amount.
+- [ ] A note played twice shows a pair of scales for each playing.
 - [ ] They show with no Bravura or music font installed on the system.
 - [ ] No figure carries a decimal: cents are whole, milliseconds are in steps of ten and percentages are whole, in the details, the Overview, the About dialog's comparison and the Score page's progress.
 - [ ] Touch only: a tooltip needs hover or focus, so a touch-only player does not see the words of a direction symbol; the status keeps its word. Note any trouble reading the symbols without the tooltip for the usability test (SC-008).

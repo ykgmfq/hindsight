@@ -2,7 +2,7 @@
 
 use hindsight_app::present::onset::{GRID, ON_THE_BEAT, OVER};
 use hindsight_app::present::symbols::{
-    NoteValue, Symbol, cents_cell, missed_cell, onset_cell, status_cell,
+    Cell, NoteValue, Scale, ScaleKind, Symbol, cents_cell, missed_cell, onset_cell, status_cell,
 };
 use hindsight_core::MatchStatus;
 use hindsight_notation::Role;
@@ -14,39 +14,55 @@ fn beats(whole_notes: f64) -> f64 {
 
 const DASH: &str = "\u{2013}";
 
+/// The scale of a cell that has one.
+fn scale(cell: &Cell) -> Scale {
+    cell.scale.expect("the cell has a scale")
+}
+
 #[test]
-fn sharp_cents_show_a_triangle_up_and_the_signed_whole_cents() {
+fn sharp_cents_put_the_marker_right_of_the_target_with_the_signed_whole_cents() {
     let c = cents_cell(Some(17.4));
-    assert_eq!(c.symbol, Some(Symbol::Sharp));
-    assert_eq!((c.note, c.over), (None, false));
+    let s = scale(&c);
+    assert_eq!(s.kind, ScaleKind::Cents);
+    assert!((s.position - 17.0 / 50.0).abs() < 1e-9, "{}", s.position);
+    assert!(!s.beyond);
+    assert_eq!(s.role(), Role::Sharp);
+    assert_eq!((c.symbol, c.note, c.over), (None, None, false));
     assert_eq!(c.text, "+17");
     assert_eq!(c.words, "17 cents sharp");
 }
 
 #[test]
-fn flat_cents_show_a_triangle_down_and_keep_the_minus_sign() {
+fn flat_cents_put_the_marker_left_of_the_target_and_keep_the_minus_sign() {
     let c = cents_cell(Some(-17.4));
-    assert_eq!(c.symbol, Some(Symbol::Flat));
+    let s = scale(&c);
+    assert!((s.position + 17.0 / 50.0).abs() < 1e-9, "{}", s.position);
+    assert_eq!(s.role(), Role::Flat);
     assert_eq!(c.text, "-17");
     assert_eq!(c.words, "17 cents flat");
 }
 
 #[test]
-fn a_figure_that_rounds_to_zero_is_a_neutral_dot_with_no_sign() {
+fn a_figure_that_rounds_to_zero_sits_on_the_target_with_no_sign() {
     for v in [0.0, -0.0, 0.4, -0.4, 0.499] {
         let c = cents_cell(Some(v));
-        assert_eq!(c.symbol, Some(Symbol::Neutral), "{v}");
+        let s = scale(&c);
+        assert_eq!(s.position, 0.0, "{v}");
+        assert!(!s.beyond, "{v}");
+        assert_eq!(s.role(), Role::Ink, "{v}");
         assert_eq!(c.text, "0", "{v}");
         assert_eq!(c.words, "0 cents", "{v}");
     }
 }
 
 #[test]
-fn half_a_cent_rounds_away_from_zero_and_the_symbol_follows() {
-    assert_eq!(cents_cell(Some(0.5)).symbol, Some(Symbol::Sharp));
-    assert_eq!(cents_cell(Some(0.5)).words, "1 cent sharp");
-    assert_eq!(cents_cell(Some(-0.5)).symbol, Some(Symbol::Flat));
-    assert_eq!(cents_cell(Some(-0.5)).text, "-1");
+fn half_a_cent_rounds_away_from_zero_and_the_marker_follows() {
+    let up = cents_cell(Some(0.5));
+    assert!((scale(&up).position - 1.0 / 50.0).abs() < 1e-9);
+    assert_eq!(up.words, "1 cent sharp");
+    let down = cents_cell(Some(-0.5));
+    assert!((scale(&down).position + 1.0 / 50.0).abs() < 1e-9);
+    assert_eq!(down.text, "-1");
 }
 
 #[test]
@@ -56,8 +72,24 @@ fn one_cent_is_singular() {
 }
 
 #[test]
-fn a_missing_cents_figure_is_a_dash_without_symbol_or_words() {
+fn the_span_ends_at_fifty_cents_and_a_value_past_it_sits_on_the_end() {
+    for (v, position, beyond) in [
+        (50.0, 1.0, false),
+        (-50.0, -1.0, false),
+        (51.0, 1.0, true),
+        (-51.0, -1.0, true),
+        (400.0, 1.0, true),
+    ] {
+        let s = scale(&cents_cell(Some(v)));
+        assert_eq!((s.position, s.beyond), (position, beyond), "{v}");
+    }
+    assert_eq!(cents_cell(Some(51.0)).words, "51 cents sharp");
+}
+
+#[test]
+fn a_missing_cents_figure_is_a_dash_without_scale_or_words() {
     for c in [cents_cell(None), cents_cell(Some(f64::NAN))] {
+        assert_eq!(c.scale, None);
         assert_eq!(c.symbol, None);
         assert_eq!(c.text, DASH);
         assert_eq!(c.words, "");
@@ -66,45 +98,57 @@ fn a_missing_cents_figure_is_a_dash_without_symbol_or_words() {
 }
 
 #[test]
-fn on_the_beat_is_a_neutral_dot_with_the_words_in_the_tooltip_only() {
+fn on_the_beat_puts_the_marker_on_the_target_with_the_words_in_the_tooltip_only() {
     for b in [0.0, 0.01, -0.01, beats(ON_THE_BEAT) - 0.0001] {
         let c = onset_cell(Some(b));
-        assert_eq!(c.symbol, Some(Symbol::Neutral), "{b}");
-        assert_eq!((c.note, c.over), (None, false), "{b}");
+        let s = scale(&c);
+        assert_eq!(s.kind, ScaleKind::Onset, "{b}");
+        assert_eq!((s.position, s.beyond), (0.0, false), "{b}");
+        assert_eq!(s.role(), Role::Ink, "{b}");
+        assert_eq!((c.symbol, c.note, c.over), (None, None, false), "{b}");
         assert_eq!(c.text, "", "{b}");
         assert_eq!(c.words, "on the beat", "{b}");
     }
 }
 
 #[test]
-fn each_grid_row_is_a_chevron_and_a_note_symbol_with_its_words() {
+fn each_grid_row_is_a_marker_on_its_tick_and_a_note_symbol_with_its_words() {
     let rows = [
-        (GRID[0], NoteValue::ThirtySecond, "1/32"),
-        (GRID[1], NoteValue::Sixteenth, "1/16"),
-        (GRID[2], NoteValue::Eighth, "1/8"),
-        (GRID[3], NoteValue::Quarter, "1/4"),
+        (GRID[0], NoteValue::ThirtySecond, 0.125, "1/32"),
+        (GRID[1], NoteValue::Sixteenth, 0.25, "1/16"),
+        (GRID[2], NoteValue::Eighth, 0.5, "1/8"),
+        (GRID[3], NoteValue::Quarter, 1.0, "1/4"),
     ];
-    for (f, note, name) in rows {
+    for (f, note, position, name) in rows {
         let late = onset_cell(Some(beats(f)));
-        assert_eq!(late.symbol, Some(Symbol::Late), "{name}");
+        let s = scale(&late);
+        assert!((s.position - position).abs() < 1e-9, "{name}");
+        assert!(!s.beyond, "{name}");
+        assert_eq!(s.role(), Role::Late, "{name}");
         assert_eq!((late.note, late.over), (Some(note), false), "{name}");
         assert_eq!(late.text, "", "{name}");
         assert_eq!(late.words, format!("{name} note late"));
         let early = onset_cell(Some(-beats(f)));
-        assert_eq!(early.symbol, Some(Symbol::Early), "{name}");
+        let s = scale(&early);
+        assert!((s.position + position).abs() < 1e-9, "{name}");
+        assert_eq!(s.role(), Role::Early, "{name}");
         assert_eq!((early.note, early.over), (Some(note), false), "{name}");
         assert_eq!(early.words, format!("{name} note early"));
     }
 }
 
 #[test]
-fn over_a_quarter_note_is_a_chevron_a_greater_than_sign_and_a_quarter_note() {
+fn over_a_quarter_note_sits_on_the_end_with_a_greater_than_sign_and_a_quarter_note() {
     let late = onset_cell(Some(beats(OVER + 0.1)));
-    assert_eq!(late.symbol, Some(Symbol::Late));
+    let s = scale(&late);
+    assert_eq!((s.position, s.beyond), (1.0, true));
+    assert_eq!(s.role(), Role::Late);
     assert_eq!((late.note, late.over), (Some(NoteValue::Quarter), true));
     assert_eq!(late.words, "over 1/4 note late");
     let early = onset_cell(Some(-beats(OVER + 0.1)));
-    assert_eq!(early.symbol, Some(Symbol::Early));
+    let s = scale(&early);
+    assert_eq!((s.position, s.beyond), (-1.0, true));
+    assert_eq!(s.role(), Role::Early);
     assert_eq!(early.words, "over 1/4 note early");
 }
 
@@ -116,11 +160,41 @@ fn the_onset_words_are_those_of_the_onset_figure() {
 }
 
 #[test]
-fn a_missing_onset_is_a_dash_without_symbol_or_words() {
+fn a_missing_onset_is_a_dash_without_scale_or_words() {
     let c = onset_cell(None);
-    assert_eq!((c.symbol, c.note, c.over), (None, None, false));
+    assert_eq!(
+        (c.scale, c.symbol, c.note, c.over),
+        (None, None, None, false)
+    );
     assert_eq!(c.text, DASH);
     assert_eq!(c.words, "");
+}
+
+#[test]
+fn the_ticks_of_the_cents_scale_are_every_ten_cents_each_side() {
+    assert_eq!(
+        Scale::ticks(ScaleKind::Cents),
+        [-1.0, -0.8, -0.6, -0.4, -0.2, 0.2, 0.4, 0.6, 0.8, 1.0]
+    );
+}
+
+#[test]
+fn the_ticks_of_the_onset_scale_are_the_note_fraction_steps_each_side() {
+    assert_eq!(
+        Scale::ticks(ScaleKind::Onset),
+        [-1.0, -0.5, -0.25, -0.125, 0.125, 0.25, 0.5, 1.0]
+    );
+}
+
+#[test]
+fn a_status_cell_has_no_scale() {
+    for c in [
+        status_cell(MatchStatus::Correct),
+        status_cell(MatchStatus::WrongPitch),
+        missed_cell(),
+    ] {
+        assert_eq!(c.scale, None);
+    }
 }
 
 #[test]
@@ -147,13 +221,8 @@ fn the_status_keeps_its_word_beside_the_symbol_and_in_the_tooltip() {
 }
 
 #[test]
-fn every_symbol_has_the_role_of_its_mark() {
+fn every_status_symbol_has_the_role_of_its_mark() {
     let roles = [
-        (Symbol::Sharp, Role::Sharp),
-        (Symbol::Flat, Role::Flat),
-        (Symbol::Early, Role::Early),
-        (Symbol::Late, Role::Late),
-        (Symbol::Neutral, Role::Ink),
         (Symbol::Correct, Role::Ink),
         (Symbol::WrongPitch, Role::Attention),
         (Symbol::Missed, Role::Attention),

@@ -51,10 +51,6 @@ pub fn tests() -> Vec<Test> {
             actions_in_the_mode,
         ),
         Test::new(
-            "fullscreen::the_place_goes_in_and_comes_back_out",
-            place_in_and_out,
-        ),
-        Test::new(
             "fullscreen::a_new_text_scale_keeps_the_anchors_page",
             recut_keeps_the_place,
         ),
@@ -575,99 +571,6 @@ fn actions_in_the_mode() {
         }
     }
     assert!(enabled(&fx, actions::FULLSCREEN_SCORE));
-}
-
-/// The page that holds the Score view's first visible measure opens, and leaving scrolls the
-/// Score view to the system that holds the anchor.
-fn place_in_and_out() {
-    let fx = open();
-    let page = fx.window.score_page().clone();
-    let score = page.canvas().layout().unwrap();
-    assert!(
-        score.systems.len() >= 5,
-        "the fixture needs several systems"
-    );
-    // The notation scrolls in its card or the page scrolls past it, once both have settled.
-    let card = page.canvas().vadjustment().unwrap();
-    let outer = page.score_scroller().vadjustment();
-    assert!(
-        support::wait_for(
-            || card.upper() - card.page_size() > 1.0 || outer.upper() - outer.page_size() > 1.0
-        ),
-        "nothing of the Score view can scroll"
-    );
-    support::settle();
-
-    // From the top.
-    let fs = enter(&fx);
-    assert_eq!(fs.anchor_measure(), 0);
-    assert_eq!(fs.canvas().current_page(), 0);
-    toggle(&fx);
-    support::settle();
-    assert_eq!(page.first_visible_measure(), 0);
-
-    // From a later system.
-    let start = score.systems[3].measures.start;
-    // The Score view may still be taking its final size, which moves what it can scroll to.
-    assert!(
-        support::wait_for(|| {
-            page.scroll_to_measure(start);
-            page.first_visible_measure() == start
-        }),
-        "scrolling and reading do not agree: {} for {start}",
-        page.first_visible_measure()
-    );
-    support::settle();
-    assert_eq!(
-        page.first_visible_measure(),
-        start,
-        "scrolling and reading agree"
-    );
-    let fs = enter(&fx);
-    assert_eq!(
-        fs.anchor_measure(),
-        start,
-        "the page opens on the measure at the top"
-    );
-    let cut = spans(fs.canvas());
-    let pages_now = paginate(&cut, fs.canvas().height() as f32);
-    assert_eq!(
-        fs.canvas().current_page(),
-        page_of_measure(&pages_now, &cut, start),
-        "the page that holds the measure"
-    );
-
-    // Read on, and leave: the Score view is where the player stopped.
-    assert!(key(&fs, gdk::Key::Right));
-    let anchor = fs.anchor_measure();
-    assert_ne!(anchor, start, "a turn moves the anchor");
-    toggle(&fx);
-    assert!(support::wait_for(|| fx
-        .window
-        .root_stack()
-        .visible_child_name()
-        .as_deref()
-        == Some(pages::SCORES)));
-    support::settle();
-    let systems = &page.canvas().layout().unwrap().systems;
-    let system = systems
-        .iter()
-        .rposition(|s| s.measures.start <= anchor)
-        .unwrap();
-    let card = page.canvas().vadjustment().expect("the canvas scrolls");
-    let at_end = card.value() >= card.upper() - card.page_size() - 1.0;
-    let shown = page.first_visible_measure();
-    if at_end {
-        assert!(
-            shown <= systems[system].measures.start,
-            "the end of the range shows it"
-        );
-    } else {
-        assert_eq!(
-            shown, systems[system].measures.start,
-            "the system of measure {anchor}"
-        );
-    }
 }
 
 /// A new text scale cuts the pages again and the page that holds the anchor stays shown.

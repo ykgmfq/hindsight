@@ -18,10 +18,11 @@ use libadwaita::prelude::*;
 use crate::Test;
 use crate::i18n::tr;
 use crate::import::Fixture;
-use crate::report::{add_take, all_text, find_named, finish, has, import, open};
+use crate::report::{add_take, all_text, find_named, finish, gauges, has, import, open};
 use crate::support::{self, TestSession};
 use crate::ui::overview::Overview;
 use crate::ui::preferences;
+use crate::ui::scale_gauge::GaugeSize;
 use crate::ui::score_page::TakeRow;
 use crate::ui::take_page::{self, Content, TakePage};
 
@@ -123,6 +124,9 @@ fn assert_nothing_shown(page: &TakePage, figures: &[String]) {
     for figure in figures {
         assert!(!has(&shown, figure), "{figure:?} is shown: {shown:?}");
     }
+    // No scale, cell or tooltip of the details exists, so nothing can be read from them.
+    assert!(gauges(page.page().upcast_ref()).is_empty());
+    assert!(gauges(page.details_line().upcast_ref()).is_empty());
     assert!(page.shown_report().is_none());
     assert_eq!(page.mark_count(), 0);
     assert_eq!(page.glance(), Glance::default());
@@ -273,6 +277,11 @@ fn rating_returns_the_report() {
         let note = report.notes[0].clone();
         page.select_note(&note.note_id);
         let text = page.details_text();
+        let regular = gauges(page.page().upcast_ref())
+            .into_iter()
+            .filter(|g| g.size() == GaugeSize::Regular)
+            .count();
+        assert_eq!(regular, 2, "cents and onset");
         assert!(text.contains(&take_page::onset_cell(&note).words), "{text}");
         let byline = onset::byline(note.onset_deviation_ms.unwrap());
         assert!(text.contains(&byline), "{text}");

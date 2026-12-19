@@ -14,6 +14,7 @@ use libadwaita as adw;
 
 use hindsight_notation::Glyph;
 
+use crate::ui::scale_gauge::{GaugeSize, ScaleGauge};
 use crate::ui::score_canvas::{rgba, system_style};
 use hindsight_app::present::palette;
 use hindsight_app::present::symbols::{Cell, NoteValue, Symbol};
@@ -61,10 +62,10 @@ impl SymbolIcon {
     }
 }
 
-/// The widget of one figure of the details: its symbol, a ">" where the deviation is more than
+/// The widget of one figure of the details: its scale, its status symbol, a ">" where the deviation is more than
 /// the note value, its note symbol and its text. The words are the tooltip and the accessible
 /// description, and the cell takes keyboard focus so that the tooltip shows there too.
-pub fn figure_cell(cell: &Cell) -> gtk::Widget {
+pub fn figure_cell(cell: &Cell, size: GaugeSize) -> gtk::Widget {
     let row = gtk::Box::builder()
         .name(names::CELL)
         .orientation(gtk::Orientation::Horizontal)
@@ -73,6 +74,9 @@ pub fn figure_cell(cell: &Cell) -> gtk::Widget {
         .focusable(true)
         .accessible_role(gtk::AccessibleRole::Group)
         .build();
+    if let Some(scale) = &cell.scale {
+        row.append(&ScaleGauge::new(scale, size));
+    }
     if let Some(symbol) = cell.symbol {
         row.append(&icon(Shape::Symbol(symbol)));
     }
@@ -122,7 +126,7 @@ mod imp {
     impl Default for SymbolIcon {
         fn default() -> Self {
             SymbolIcon {
-                shape: Cell::new(Shape::Symbol(Symbol::Neutral)),
+                shape: Cell::new(Shape::Symbol(Symbol::Correct)),
                 style_handlers: RefCell::default(),
             }
         }
@@ -234,33 +238,6 @@ fn paint_symbol(snapshot: &gtk::Snapshot, symbol: Symbol, side: f32, colour: &gd
     let u = |v: f32| v * side;
     let builder = gsk::PathBuilder::new();
     match symbol {
-        Symbol::Sharp | Symbol::Flat => {
-            let (tip, base) = if symbol == Symbol::Sharp {
-                (0.15, 0.82)
-            } else {
-                (0.85, 0.18)
-            };
-            builder.move_to(u(0.5), u(tip));
-            builder.line_to(u(0.9), u(base));
-            builder.line_to(u(0.1), u(base));
-            builder.close();
-            snapshot.append_fill(&builder.to_path(), gsk::FillRule::Winding, colour);
-        }
-        Symbol::Early | Symbol::Late => {
-            let (tip, back) = if symbol == Symbol::Early {
-                (0.28, 0.7)
-            } else {
-                (0.72, 0.3)
-            };
-            builder.move_to(u(back), u(0.15));
-            builder.line_to(u(tip), u(0.5));
-            builder.line_to(u(back), u(0.85));
-            stroke(snapshot, &builder.to_path(), u(0.17), None, colour);
-        }
-        Symbol::Neutral => {
-            builder.add_circle(&gtk::graphene::Point::new(u(0.5), u(0.5)), u(0.17));
-            snapshot.append_fill(&builder.to_path(), gsk::FillRule::Winding, colour);
-        }
         Symbol::Correct => {
             builder.move_to(u(0.16), u(0.54));
             builder.line_to(u(0.4), u(0.78));
