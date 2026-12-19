@@ -1,5 +1,5 @@
 name: Set up the build environment
-description: FFmpeg development libraries (ADR 0003), GTK 4 and libadwaita for the app crate, libclang for ffmpeg-next's build-time bindings, the pinned Rust toolchain and the cargo cache.
+description: FFmpeg development libraries (ADR 0003), PipeWire with its daemon and session manager for the capture backend tests, GTK 4 and libadwaita for the app crate, libclang for ffmpeg-next's build-time bindings, the pinned Rust toolchain and the cargo cache.
 
 runs:
   using: composite
@@ -15,8 +15,9 @@ runs:
         sudo apt-get install -y --no-install-recommends \
           pkg-config clang libclang-dev \
           libavcodec-dev libavformat-dev libavutil-dev libswresample-dev \
-          libgtk-4-dev libadwaita-1-dev gettext mutter
-        pkg-config --modversion libavformat libavcodec libswresample
+          libgtk-4-dev libadwaita-1-dev gettext mutter \
+          libpipewire-0.3-dev pipewire pipewire-bin wireplumber
+        pkg-config --modversion libavformat libavcodec libswresample libpipewire-0.3
         # The versions checked below are the minimum hindsight-app needs.
         # If the runner image ships older ones, run the clippy and test jobs in a container image that has them.
         pkg-config --atleast-version=4.16 gtk4 && pkg-config --atleast-version=1.6 libadwaita-1
