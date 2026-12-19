@@ -35,7 +35,7 @@ The app is a native executable built from source for the GNOME desktop on Linux.
 - Q: Which page or place in the score should be shown when the player enters or leaves the full-screen score? → A: Entering opens the page holding the first system visible in the window; leaving returns the Score view to the first system of the page last shown.
 - Q: On a wide screen, should the full-screen score show one page at a time or two pages side by side? → A: Always one page at a time; the systems wrap to the full screen width and the page holds as many systems as fit the screen height.
 - Q: In which places should direction symbols and status symbols appear in the note details? → A: Only in the selected note's details (the side panel and the one-line version under the notation); the Overview, take states, outcomes and review status stay as they are.
-- Q: What should the direction symbols in the details look like? → A: The notation's shapes and hues at one fixed size (▲ sharp, ▼ flat, ◀ early, ▶ late, a neutral dot for "on the beat"), before the value; and the onset's note fraction is written as the note symbol of that value instead of "1/16". (The direction symbols are superseded by the scale of the last Session 2026-12-19 answers below; the note symbol stays.)
+- Q: What should the direction symbols in the details look like? → A: The notation's shapes and hues at one fixed size (▲ sharp, ▼ flat, ◀ early, ▶ late, a neutral dot for "on the beat"), before the value; and the onset's note fraction is written as the note symbol of that value instead of "1/16". (Superseded: the direction symbols by the scales, and the note symbol by the tooltip, in the later answers of this session.)
 - Q: What symbols should the three match statuses get in the details? → A: The notation's marks: ✓ Correct, a solid ring ○ Wrong pitch, a dashed ring ◌ Missed, before the word.
 - Q: Should the status words also leave the visible details? → A: No; the status keeps its word beside its symbol (the two rings look alike), and the word is the tooltip too.
 - Q: How precise should numbers be across the app? → A: Only as fine as a cellist can use and the analysis can support: whole cents, milliseconds to the nearest 10, whole qpm, whole percent, whole Hz; a figure that rounds to zero shows no sign or direction (FR-039).
@@ -43,7 +43,13 @@ The app is a native executable built from source for the GNOME desktop on Linux.
 - Q: Should the onset wording keep the "about" qualifier ("about 1/16 note early")? → A: No; every figure is an approximation, so it reads "1/16 note early" everywhere, in the details, the screen-reader text and the Overview.
 - Q: Where should a scale with a target marker replace the direction symbols (▲ ▼ ◀ ▶ and the neutral dot)? → A: In the selected note's details only (the side panel and the one-line version); the notation keeps its triangle and chevron marks.
 - Q: What range and markings should the two scales have? → A: Cents ±50 with a tick every 10 cents; onset ±1/4 note with ticks at 1/32, 1/16, 1/8 and 1/4 on each side; ticks only, no labels; a value beyond the end sits at the end with an end-stop mark.
-- Q: When the panel is hidden, should the one-line details under the notation show both scales or only the figures? → A: Both scales in small form with their figures and the status symbol; the line wraps onto a second row when the window is too narrow.
+- Q: When the panel is hidden, should the one-line details under the notation show both scales or only the figures? → A: Both scales in small form with the status symbol (the figures were dropped later in this session); the line wraps onto a second row when the window is too narrow.
+- Q: When a note was played more than once, how should the details keep the same height while the player clicks from note to note? → A: The area for the playings is sized once per take for the most playings any note has (up to a named cap, scrolling beyond); unused rows stay blank.
+- Q: Once the text beside the scales is gone, where does the player read a note's exact amounts? → A: Only in the value's tooltip and the screen-reader text; nothing is written beside the scales. The millisecond switch adds milliseconds to those and, in the Overview, as a byline. (This also removes the note symbol written in the details, and the figures beside the scales, of the answers above.)
+- Q: When the window is resized, what gives way first in the details? → A: The details break before the scale: the label and the status word wrap to the next line, and a scale always keeps its full drawn length; the break depends only on the width.
+- Q: How should the logarithmic onset scale be laid out? → A: Each doubling of the onset value is one equal step: the target is 1/64 note or less ("on the beat"), then ticks at 1/32, 1/16, 1/8 and 1/4 per side, evenly spaced; the marker snaps to the tick of the rounded step.
+- Q: Should the scales' range be selectable, and what should the presets change? → A: Yes, in Preferences, as narrow, normal (default) and wide presets for both scales: the drawn length is constant and the outermost value changes (cents ±25, ±50, ±100; onset ±1/8, ±1/4).
+- Q: How should the wide preset treat the onset scale? → A: The onset scale has no wide option: it offers two ranges, narrow (±1/8) and normal (±1/4), set by its own Preferences setting next to the cents scale's three.
 
 ## Screens and navigation
 
@@ -54,7 +60,7 @@ The app is a native executable built from source for the GNOME desktop on Linux.
   The view switcher sits in the header when the window is wide and at the bottom when it is narrow.
 - **Take page**, opened from the take list: one page with no views to switch between.
   The **notation** with its deviation marks fills it, and a **side panel** sits on its start side (left), as in the system's document viewer: the **at-a-glance panel** of three tiles (concert pitch, tempo and accuracy, each one large figure or word with one short phrase) on top, and the **selected note's details** below it (FR-034).
-  With no note selected, the details area says "Select a note to see its exact figures".
+  With no note selected, the details area says "Select a note to see how it was played".
   The panel can be hidden and shown again (**F9** or a header button).
   In a narrow window it opens over the notation instead of beside it, and starts hidden.
   While it is hidden, the header shows the concert pitch as a short line, and a selected note's details appear in one line under the notation.
@@ -70,7 +76,7 @@ The app is a native executable built from source for the GNOME desktop on Linux.
   - *Replace Score?* appears when opening a score would drop takes, ratings or reports (FR-033).
   - *Change Review Status* is reached from the review row of the Score page.
   - *Quit?* appears when quitting would lose work (FR-027).
-  - *Preferences* holds the ear-training switch and the switch for showing milliseconds beside note fractions (FR-036).
+  - *Preferences* holds the ear-training switch, the switch for showing milliseconds beside note fractions (FR-036) and the range of each scale: cents narrow, normal or wide, onset narrow or normal (FR-038).
 - File choosers are the system's, filtered to MusicXML (`.musicxml`, `.xml`, `.mxl`) for scores, and to audio and video for takes, with several files selectable.
 
 ## User Scenarios & Testing
@@ -249,7 +255,7 @@ Comparing one's own judgement with the measured result trains the ear; the const
 - **FR-015**: The app MUST start analysis when a take is complete, show only stage and progress while it runs, and stay usable meanwhile.
 - **FR-016**: The take report MUST show per-note intonation and onset deviation, recorded jumps, and wrong, extra and missed notes on the notation, and an at-a-glance panel (FR-034).
   There is no separate per-note table or list.
-  On the notation, each analysed note MUST carry a mark whose shape and colour give the direction (sharp or flat, early or late) and whose size gives the amount; selecting a note by mouse or keyboard MUST show its exact deviation in cents and its onset deviation as a fraction of a note (FR-036), with a scale for each and a status symbol (FR-038), and the same values MUST be available to screen readers.
+  On the notation, each analysed note MUST carry a mark whose shape and colour give the direction (sharp or flat, early or late) and whose size gives the amount; selecting a note by mouse or keyboard MUST show its intonation and onset deviation on a scale each and its match status as a symbol (FR-038), with the exact deviation in cents and the onset as a fraction of a note (FR-036) as the scales' tooltips, and the same values MUST be available to screen readers.
   Where a note was played more than once, the marks MUST show the latest pass or attempt unless the player switches, and the selected note's details MUST list every playing.
   The notation MUST be navigable by keyboard from note to note, and each selected note's details MUST be announced to screen readers, so the exact values are reachable without the pointer and without a table.
 - **FR-017**: Every report MUST show the name and version of the intonation reference, the sample counts behind each figure, and the score's review status, with a visible notice when the score was unreviewed.
@@ -266,7 +272,7 @@ Comparing one's own judgement with the measured result trains the ear; the const
   The Hz value is arithmetic on the engine's offset and changes nothing the engine reports.
   With ear training on, it is shown only after the rating (FR-023).
 - **FR-034**: The take page MUST be one view: the notation with a side panel on its start side, holding an at-a-glance panel of three tiles and, below the tiles, the selected note's details.
-  Selecting a note never replaces the tiles or moves the notation, and in a normal window the notation, the tiles and the details are visible together.
+  Selecting a note never replaces the tiles, moves the notation or changes the size or position of anything in the panel (FR-038), and in a normal window the notation, the tiles and the details are visible together.
   The player can hide and show the panel (F9 or a header button), and the panel starts shown in a wide window and hidden in a narrow one, where it opens over the notation.
   While it is hidden, the header MUST show the concert pitch (FR-035) and a selected note's details MUST appear in one line under the notation, so nothing in FR-016 depends on the panel being open.
   Each tile carries one large figure or word and one short phrase, and the at-a-glance panel MUST NOT contain tables or lists of sections, passes, notes or categories.
@@ -278,10 +284,10 @@ Comparing one's own judgement with the measured result trains the ear; the const
 - **FR-036**: A note's onset deviation MUST be shown relative to the written music, as a fraction of a whole note with its direction (for example "1/32 note late"), not as milliseconds.
   The wording never says "about": every figure is an approximation, so the qualifier adds nothing.
   The fraction is the engine's onset deviation in quarter-note beats at the note's local tempo (`onset_deviation_beats`, see Assumptions), divided by 4 into a fraction of a whole note by the app.
-  A Preferences switch, off by default, adds the milliseconds as a byline under the fraction (for example "20 ms", FR-039); the setting applies at once to every shown note and to the screen-reader text.
+  A Preferences switch, off by default, adds the milliseconds to the value's tooltip and the screen-reader text (for example "1/16 note early, 20 ms", FR-039) and, in the Overview, as a byline under the fraction; the setting applies at once everywhere it is shown.
   The fraction is rounded to the nearest of 1/4, 1/8, 1/16 and 1/32 note; a deviation under 1/64 note reads "on the beat" with no direction, and one over 1/4 note reads "over 1/4 note early" or "late".
   These cut-offs are named presentation constants, adjustable from the usability test (SC-008), and change nothing the engine reports.
-  Where the engine gives no fraction for a note, the app shows no onset figure for it.
+  Where the engine gives no fraction for a note, the app shows no onset value for it.
   In the Overview, a group's mean reads like a note's figure (rounded the same way, with direction, "on the beat" under 1/64 note), and its spread is a size without direction (for example "±1/16 note", "±1/64 note" for anything under 1/64 note, "over ±1/4 note" above 1/4 note), from the engine's `rhythm_beats` statistics.
 
 - **FR-038**: In the selected note's details (the side panel and the one-line version under the notation, and nowhere else), the cents and the onset MUST each be shown on a simple scale with markings and a target marker in the middle, and the match status (correct, wrong pitch, missed) MUST carry a symbol, so the details can be read at a glance without reading the words.
@@ -291,18 +297,33 @@ Comparing one's own judgement with the measured result trains the ear; the const
   The Overview, the take states, the outcomes and the review status are not changed by this requirement.
   The scale takes the place of the direction symbols (▲ ▼ ◀ ▶ and the neutral dot); the notation's triangle and chevron marks (Deviation marks) are unchanged.
   Each scale is a horizontal line with ticks and a target marker fixed in the middle: flat and early lie to its left, sharp and late to its right, and the note's value is a second marker placed on the line.
-  The cents scale spans ±50 cents with a tick every 10 cents; the onset scale spans ±1/4 note with ticks at 1/32, 1/16, 1/8 and 1/4 on each side, the steps of FR-036.
-  The scales carry no labels: the figure beside each scale (FR-039, FR-036) gives the amount.
-  A value beyond an end of its scale sits at that end, with an end-stop mark, and its figure still shows the true amount.
-  The one-line version under the notation shows both scales in small form, each with its figure, and the status symbol; the line wraps onto a second row where the window is too narrow, so no scale is dropped.
+  The cents scale is linear; the onset scale is logarithmic: the target stands for 1/64 note or less ("on the beat"), and ticks follow on each side, each one doubling of the onset value and one equal step further out, so the target and the ticks are evenly spaced.
+  Two Preferences settings, **Cents scale range** and **Onset scale range**, set the outermost value of each scale; the drawn length of each scale is the same in every option, so a narrower range spreads the ticks further apart.
+  The cents scale offers three options, narrow, normal (the default) and wide; the onset scale offers two, narrow and normal (the default), and no wide option.
+  The values (named presentation constants, adjustable from the usability test, SC-008) are:
+
+  | Option | Cents (linear, a tick every fifth of the range) | Onset (logarithmic, ticks at note fractions) |
+  |---|---|---|
+  | Narrow | ±25, tick every 5 cents | ±1/8: 1/32, 1/16, 1/8 |
+  | Normal | ±50, tick every 10 cents | ±1/4: 1/32, 1/16, 1/8, 1/4 |
+  | Wide | ±100, tick every 20 cents | none |
+
+  A setting takes effect at once on every scale it governs, in the panel and in the one-line version, and changes nothing the engine reports, the rounding of FR-036 and FR-039 or the tiers of the notation's marks.
+  The onset marker snaps to the tick of the value's rounded step (FR-036), so it always agrees with the tooltip, the tiers of the notation's chevron and the screen-reader text; "on the beat" sits on the target, and a value beyond the outermost value of the option in use sits at the end-stop.
+  The cents scale stays linear and its marker sits at the whole-cent value (FR-039).
+  The scales carry no labels, and no figure or other text is written beside them: the marker's place on the scale gives the amount at a glance, and the exact amount is the tooltip of the value (with the direction words, as above) and part of the screen-reader text, with the precision of FR-039 and FR-036.
+  A value beyond an end of its scale sits at that end, with an end-stop mark, and its tooltip still gives the true amount.
+  The one-line version under the notation shows both scales in small form and the status symbol, likewise without figures; the line wraps onto a second row where the window is too narrow, so no scale is dropped.
   Where a note was played more than once, each playing has its own pair of scales.
-  The cents keep their sign, and the amount stays in the number or fraction.
+  The details keep one fixed height while the player clicks from note to note: the area for the playings is sized once per take for the most playings any note of that take has, up to a named cap (a presentation constant) beyond which it scrolls, and rows a note does not need stay blank.
+  Selecting a note changes only the values in the rows, never the number of rows, their height or the position of anything in the panel; a value the engine did not give keeps its place and shows a dash.
+  When the window or the panel is made narrower, the details break before a scale is squeezed: whatever shares a line with a scale (its label, the status word) moves to the next line first, and a scale keeps its full drawn length and is never shortened or clipped.
+  Where the line breaks depends only on the width, so it is the same for every note and the details stay stable while the player clicks through them.
+  The cents keep their sign in the tooltip and the screen-reader text.
   A value the engine did not give shows a dash and no scale.
   The match status keeps its word after its symbol: ✓ Correct, ○ Wrong pitch (the notation's circled notehead) and ◌ Missed (its dashed ring), so the three differ in shape and not only in hue.
   Unlike the direction words, the status word stays visible, because the two rings are close in shape at small sizes.
-  In the details, the onset's note fraction (FR-036) is written as the note symbol of that value (quarter, eighth, sixteenth or thirty-second note) in place of "1/4", "1/8", "1/16" or "1/32", for example the sixteenth-note symbol, whose tooltip reads "1/16 note early".
-  The note symbols MUST NOT depend on a system font having them: the app draws them itself or ships the font that holds them.
-  The screen-reader text, the Overview and the millisecond byline keep the written fraction and the milliseconds.
+  The screen-reader text and the Overview write the fraction and the milliseconds in words and figures.
 
 - **FR-039**: Every number the app computes for display MUST be rounded to the finest step a cellist can use and the analysis can support, and no finer.
   Cents are shown in whole cents, whatever the source (a note, a group's mean or spread), since a player cannot hear a tenth of a cent and the pitch tracker is not that exact.
@@ -368,7 +389,7 @@ Comparing one's own judgement with the measured result trains the ear; the const
 - Mark colours follow the system's light, dark and high-contrast styles, with a contrast of at least 3:1 against the notation's background.
 - A low-confidence or not-analysable take shows no marks, and the take page shows a banner with the reason (FR-018).
 - When any note was played more than once, the take page shows a switcher between passes and attempts (default: latest).
-- Selecting a note shows its pitch, measure, beat, string and position, then each playing's cents, onset as a note fraction (FR-036) and status, each with its scale or status symbol (FR-038), with milliseconds as a byline only when that preference is on; figures have the precision of FR-039.
+- Selecting a note shows its pitch, measure, beat, string and position, then each playing's cents, onset and status, as a scale or status symbol (FR-038) with the exact values in tooltips (the note fraction of FR-036, and milliseconds only when that preference is on) at the precision of FR-039.
   The same values are announced to screen readers in words when the note is selected.
 
 ### Reports
@@ -426,7 +447,7 @@ Every control can be reached with Tab and Shift+Tab, and every dialog has a defa
 - **Analysis**: The result of processing one take against one score, with progress, outcome and the versions that made it.
 - **Report**: An immutable view of one analysis (take report) or of several (overall report), with the named reference, the score's status, groups, findings and counts.
 - **Self-rating**: The player's own assessment of a take, given before seeing its report.
-- **App settings**: Ear training on or off; milliseconds beside note fractions on or off.
+- **App settings**: Ear training on or off; milliseconds beside note fractions on or off; cents scale range narrow, normal or wide; onset scale range narrow or normal.
 
 ## Success Criteria
 

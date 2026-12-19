@@ -27,7 +27,7 @@ Launch the app with the fixture score in `crates/hindsight-core/tests/fixtures` 
 
 ## 3. Take page (FR-034, FR-035, SC-013, SC-015)
 
-1. Open an analysed take. The notation fills the page; the side panel is on the left with three tiles, the first reading "A4 ≈ … Hz", then the small print, **About this analysis**, and "Select a note to see its exact figures".
+1. Open an analysed take. The notation fills the page; the side panel is on the left with three tiles, the first reading "A4 ≈ … Hz", then the small print, **About this analysis**, and "Select a note to see how it was played".
 2. Select a note by click and by arrow keys: its figures appear below the tiles; the tiles and the notation do not move.
 3. Press **F9** and use the header toggle: the panel hides, the header shows "A4 ≈ … Hz", and selecting a note shows its details in one line under the notation.
 4. Narrow the window below about 720 px: the panel starts hidden and opens over the notation. At 360 px the notation and all functions stay usable.
@@ -38,20 +38,28 @@ Launch the app with the fixture score in `crates/hindsight-core/tests/fixtures` 
 
 ## 3a. Onset as a note fraction (FR-036, SC-008)
 
-1. Select a note with a clear timing error: the details read the figure as a scale with its marker left of the target and a sixteenth-note symbol, not milliseconds, and its tooltip reads "1/16 note early", and the notation's chevron size matches the tier in the [onset contract](contracts/onset-presentation.md).
+1. Select a note with a clear timing error: the details show the onset as a scale with its marker left of the target on the 1/16 tick and no text beside it, not milliseconds, and its tooltip reads "1/16 note early", and the notation's chevron size matches the tier in the [onset contract](contracts/onset-presentation.md).
 2. A note within 1/64 note reads "on the beat" and its chevron is the smallest.
-3. Open Preferences and switch on the milliseconds: every shown note gains the byline (to the nearest 10 ms, for example "20 ms") at once, and so does the announced text. Switch it off: they go.
+3. Open Preferences and switch on the milliseconds: every shown note's onset tooltip gains the milliseconds (to the nearest 10 ms, for example "1/16 note early, 20 ms") at once, and so does the announced text, and nothing visible in the details moves or resizes. Switch it off: they go.
 4. In the Overview each group's rhythm line shows the mean as a fraction with direction and the spread as "±…", with the milliseconds as a byline only while the switch is on.
 5. With ear training on and a take unrated, neither the fraction nor the byline shows.
 
 ## 3c. Scales, symbols and restrained numbers (FR-038, FR-039)
 
-1. Select a note played flat, early and with the wrong pitch (the fixture take has one). The details show the cents as a scale with the marker left of the target and a signed whole number, the onset as a scale with the marker left of the target and a note symbol, and the status as a ring with the word "Wrong pitch". Each scale has a ring at the middle, ticks and no labels; the cents ticks are every 10 cents and the onset ticks are at 1/32, 1/16, 1/8 and 1/4. No "early", "flat" or "about" is written, and no figure has a decimal. The notation's triangles and chevrons are as before.
-2. Hover each cents and onset cell (scale and figure): the tooltip reads "17 cents flat" and "1/16 note early". Press Tab until a cell has focus: the same tooltip shows. With Orca on, the note's selection announces the words ("17 cents flat", "1/16 note early", "Wrong pitch") and no names of scales, markers or symbols.
-3. Select a note within 1/64 note and under half a cent: both scales have the marker inside the target ring, the cents read "0" without a sign, the onset has no note symbol, and the tooltips read "on the beat" and "0 cents".
-4. Select a note over 1/4 note late: the onset scale has its marker on the right end with the end-stop drawn heavier, followed by ">" and a quarter note, and a cents figure past ±50 does the same on its scale with the true number beside it; the tooltip reads "over 1/4 note late".
+1. Select a note played flat, early and with the wrong pitch (the fixture take has one). The details show the cents as a scale with the marker left of the target, the onset as a scale with the marker left of the target on a tick, and the status as a ring with the word "Wrong pitch". Each scale has a ring at the middle and ticks, and **no text beside it**; the cents ticks are every 10 cents and the onset ticks are one doubling apart, at 1/32, 1/16, 1/8 and 1/4, evenly spaced. No "early", "flat", "about" or figure is written beside a scale. The notation's triangles and chevrons are as before.
+2. Hover each cents and onset cell: the tooltip reads "17 cents flat" and "1/16 note early". Press Tab until a cell has focus: the same tooltip shows. With Orca on, the note's selection announces the words ("17 cents flat", "1/16 note early", "Wrong pitch") and no names of scales, markers or symbols.
+3. Select a note within 1/64 note and under half a cent: both scales have the marker inside the target ring, and the tooltips read "on the beat" and "0 cents".
+4. Select a note over 1/4 note late: the onset scale has its marker on the right end with the end-stop drawn heavier, and a cents figure past ±50 does the same on its scale; the tooltips read "over 1/4 note late" and the true cents.
 5. Hide the side panel (F9): the one-line version under the notation shows the same cells with both scales in small form, and at 360 px and a large text scale the line wraps onto a second row without dropping a scale. Select a note played twice: each playing has its own pair of scales. Switch the system to dark and to high contrast: the markers take the notation's hues, and the line, ticks and target stay readable on the details' background.
-6. Open the Overview and **About this analysis**: cents, tuning offset and percentages have no decimals, and the Overview's rhythm lines keep the written fractions. Run a take on a machine without the Bravura font installed: the note symbols still show (they are drawn).
+6. Open the Overview and **About this analysis**: cents, tuning offset and percentages have no decimals, and the Overview's rhythm lines keep the written fractions.
+
+## 3d. A stable details pane and the scale ranges (FR-034, FR-038)
+
+1. Open a take in which some notes were played more than once. Click and arrow quickly through notes with one playing, with two or more, with no string or position and with a missed note. Watch the side panel and, after hiding it (F9), the one-line version: no row, label, scale or status appears, disappears or moves, and the panel and the one-line version keep their height. Unused playing rows are blank, not absent. With no note selected, "Select a note to see how it was played" stands in the same pane without changing its size, and clicking the notation's empty space and a note again changes nothing else.
+2. In a take where a note was played more than the slot cap, the playings scroll inside the pane and the pane keeps its height.
+3. Open Preferences and set the **Cents scale range** to narrow, normal and wide: the cents ticks read every 5, 10 and 20 cents (check by a note at about 10 cents: marker at two ticks, one tick, half a tick), the drawn length of the scale is the same, and the panel does not resize. Set the **Onset scale range**: narrow has three ticks (1/32, 1/16, 1/8) further apart, normal has four, and it offers no wide option. A deviation past the outermost value sits at the end-stop with its true amount in the tooltip.
+4. Narrow the window slowly with a note selected, in the panel and then in the one-line version: the label and the status word break onto the next line first, and each scale keeps its full length; no scale is ever shortened or clipped, and the break comes at the same width for every note.
+5. The onset ticks are evenly spaced although the fractions double: a note 1/16 early sits twice as far from the target as one 1/32 early on the narrow range's first two ticks, and each doubling is one step.
 
 ## 3b. Full-screen score (FR-037)
 

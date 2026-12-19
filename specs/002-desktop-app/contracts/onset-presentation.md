@@ -34,7 +34,7 @@ Input is the engine's `ReportNote.onset_deviation_beats` or a `Stat` from `Group
 
 - The wording never says "about" (FR-036): every figure is an approximation.
 - Direction is the sign of `beats`: negative early, positive late. The chevron on the notation keeps the sign even for "on the beat" (it is the smallest chevron, as the tier-1 mark is today).
-- `OnsetFigure { tier, words, direction, note }`, where `note` is the grid fraction as a `NoteValue` (1/4 `Quarter`, 1/8 `Eighth`, 1/16 `Sixteenth`, 1/32 `ThirtySecond`; none for "on the beat" and "over"), which the details draw as a note symbol ([detail symbols](detail-symbols.md)). The written fraction in `words` stays for the tooltip, the announced text and the Overview. `marks.rs` takes `tier` and `direction` from it, so a mark and its details text always agree (Deviation marks, FR-036). `MS_TIER_CUTS` is removed.
+- `OnsetFigure { tier, words, direction, note }`, where `note` is the grid fraction as a `NoteValue` (1/4 `Quarter`, 1/8 `Eighth`, 1/16 `Sixteenth`, 1/32 `ThirtySecond`; none for "on the beat" and "over"), which the details use only to place the scale's marker on its tick ([detail symbols](detail-symbols.md)); no note symbol is drawn. The written fraction in `words` stays for the tooltip, the announced text and the Overview. `marks.rs` takes `tier` and `direction` from it, so a mark and its details text always agree (Deviation marks, FR-036). `MS_TIER_CUTS` is removed.
 - The engine rounds a note's figure to 0.001 beats (0.00025 whole note), far below the finest cut-off (1/64 = 0.0156 whole note).
 
 ## A group (Overview)
@@ -46,7 +46,7 @@ Input is the engine's `ReportNote.onset_deviation_beats` or a `Stat` from `Group
 
 ## Millisecond byline
 
-`byline(ms: f64) -> String` returns `format::ms_text` ("20 ms": the nearest 10 ms, FR-039). The caller adds it under the fraction only while the session's `show_milliseconds` setting is on (default off); the setting applies at once to the notation's selected note, the details, the announced text and the Overview. For a group the byline is the engine's `rhythm_ms` mean and spread.
+`byline(ms: f64) -> String` returns `format::ms_text` ("20 ms": the nearest 10 ms, FR-039). The caller adds it only while the session's `show_milliseconds` setting is on (default off): under the fraction in the Overview, and as ", {ms}" after the words in the details' tooltip and the announced text (there is no byline in the details); the setting applies at once to the notation's selected note, the details, the announced text and the Overview. For a group the byline is the engine's `rhythm_ms` mean and spread.
 
 ## What it does not do
 

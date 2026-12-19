@@ -203,6 +203,8 @@ The place survives a re-cut by an **anchor**: the first measure of the page last
 
 ## R17. What "over 1/4 note" and "on the beat" look like
 
+> Superseded in part by [R19 to R21](#r19-a-details-pane-that-does-not-move): nothing is written beside a scale any more, so the note symbol and the ">" are gone; the marker and the tooltip carry these cases.
+
 **Decision**: the onset's visible cell is its scale and the note symbol of the rounded value. Under 1/64 note it is the scale alone, with the marker on the target ("on the beat"). Over 1/4 note it is the scale with the marker at its end and the end-stop marked, a ">" and the quarter note, with the words "over 1/4 note early" as the tooltip. The cents scale has its marker on the target for a figure that rounds to zero.
 
 **Rationale**: the spec gives the note symbol for four values and a word for the other two; the target and a "greater than" sign are the least new vocabulary that keeps the six cases apart. The "over" wording only leaves the visible text, as the direction words do.
@@ -210,6 +212,8 @@ The place survives a re-cut by an **anchor**: the first measure of the page last
 **Alternatives considered**: a second note symbol for "half note" (a value the grid does not have); an ellipsis (reads as "more", but not as "more than a quarter").
 
 ## R18. A scale with a target marker in place of the direction symbols
+
+> Superseded in part by [R19 to R21](#r19-a-details-pane-that-does-not-move): the onset scale is logarithmic (R20), the span is a setting (R20), and the figure beside each scale is gone (R21). The shape, the snapping of the marker, the two sizes and the contrast checks stand.
 
 **Decision**: in the selected note's details only, the cents and the onset are each drawn as a `ScaleGauge` (new `ui/scale_gauge.rs`, painted with GTK's snapshot like `SymbolIcon`) that replaces the symbols ▲ ▼ ◀ ▶ and the neutral dot (clarifications of 2026-12-19, FR-038). A new type `Scale { kind, position, beyond }` in `present::symbols` holds what is drawn ([contract](contracts/detail-symbols.md)), so the gauge only paints.
 - **Shape**: a horizontal line with a tick at each step, an end-stop at each end, a hollow ring (the target marker) fixed at the middle and a filled disc (the note's value) on the line. Flat and early lie left, sharp and late right. A value on the target puts the disc inside the ring.
@@ -233,3 +237,41 @@ The place survives a re-cut by an **anchor**: the first measure of the page last
 - *Labelled ticks.* Excluded by the clarification; the figure beside the scale gives the amount.
 - *A GTK `LevelBar` or `Scale` widget.* Neither draws a fixed target ring and a marker, and the stock widgets bring their own focus and accessible value, which would announce a number that the words already give.
 - *A logarithmic onset scale* to spread the ticks. Would not match the way the figures are rounded and reads less plainly.
+
+## R19. A details pane that does not move
+
+**Decision**: the details host is built once for a take and then only filled, never rebuilt.
+- **Slots.** A take's *slot count* is the most playings (played notes plus missed ones) any one note has in that take, at least 1 and at most `PLAYING_SLOTS_MAX` (named constant, 3 to start). Each slot is a fixed block of rows (a heading, cents, onset and status). Past the cap the slot area scrolls inside a fixed height, so a note with five playings never grows the pane. `GlancePanel::details_host` owns a `SlotStack` with the slots; `take_page` calls `fill(rows)` on selection.
+- **Filling.** Selecting a note writes values into the slots it needs and sets the rest to opacity 0, not hidden, so they keep their size, and marks them `accessible hidden` and not targetable, so they are not read and cannot take focus. A value the engine did not give shows the dash in its own place.
+- **Nothing selected.** "Select a note to see how it was played" is drawn in the host on top of blank slots (an overlay), not instead of them, so the host's height is the same selected or not. With one slot the pane is as short as today.
+- **One-line version** (panel hidden): built the same way, from the same slot count, with each labelled figure in a fixed cell (a `gtk::SizeGroup` holds the three status words, "Correct", "Wrong pitch" and "Missed", to one width, and the gauges are fixed in width already). It reserves its height for the slot count, wrapping where it wrapped before, so selecting a note moves nothing in the window. At 360 px the line is two rows for every note of the take, not only some.
+- **Where the count comes from.** `present::symbols` (or `take_page`) counts playings per note over the report once, when the report is shown; an Analyse Again report builds a new host.
+- **Ear training.** A blank slot carries no figure or words, so the gate has nothing new to cover; before the rating the host holds no slot at all.
+
+- **Resizing.** The scale's width is a minimum, not a preference: the gauge requests its width in `em` as its minimum and does not shrink, and its row is a wrapping layout (a `gtk::FlowBox` with the label and the cell as its two children, which GTK 4 and the `v1_6` libadwaita already offer, so no new dependency) in which the label and the status word are the items that move to the next line when the width runs short. The side panel (an `OverlaySplitView`) keeps its minimum width at least that of one scale and its label's longest word, so at the narrowest layout the label is above the scale and the scale is whole. The break depends on the width only, not on the note: every slot's rows are built the same, and the status word's `SizeGroup` width is part of the line's width, so all notes break at the same place.
+
+**Rationale**: the shift comes from the number of rows changing per note and from the empty-state text appearing and going away. Sizing once per take moves the cost (some blank room) to the rare case, keeps every playing listed (FR-016) and makes the pane's size a function of the take, not of the selected note. Fading unused slots, instead of hiding them, is the cheapest way to keep their allocation in GTK.
+
+**Alternatives considered**: showing one playing at a time with the pass switcher (loses the side-by-side comparison of repeats); a fixed three slots always (wastes space in the common take with no repeats); a popover for the details (an extra step for something to read at a glance).
+
+## R20. The logarithmic onset scale and the range options
+
+**Decision**:
+- **Onset scale.** Logarithmic: the target is 1/64 note or less ("on the beat"), then one tick per doubling, 1/32, 1/16, 1/8 and 1/4, one equal step apart. With `n` ticks per side (the range's grid length), the marker of the grid step with index `i` (1/32 is 0) is at `(i + 1) / n`; "on the beat" is 0; a rounded value past the outermost sits at 1 with the end-stop (`beyond`). The marker still snaps to the tick of the rounded step, so it agrees with the tooltip, the chevron's tier and the screen-reader text. The cents scale stays linear and sits at the whole-cent value.
+- **Ranges.** Two settings on the session, like `show_milliseconds`: `cents_range` (`Narrow` ±25, `Normal` ±50, `Wide` ±100 cents; five ticks per side at a fifth of the span) and `onset_range` (`Narrow` ±1/8, ticks 1/32 1/16 1/8; `Normal` ±1/4, ticks 1/32 1/16 1/8 1/4; no wide). The drawn length is the same for all options (the gauge's width in `em`), so only the tick spacing and the outermost value change. Defaults: normal. A change refreshes every shown scale at once, like the milliseconds switch. The values are named constants in `present::symbols`, adjustable from the usability test (SC-008).
+- **Nothing else follows the range.** The rounding (FR-036, FR-039), the mark tiers and the tooltips do not depend on it; a value past the outermost of the option in use sits at the end-stop, and its tooltip still gives the true amount.
+
+**Rationale**: onset sizes grow by doublings (1/32 to 1/4 is three doublings, 1/64 to 1/4 four), so equal steps put each fraction where the player judges it, and the small deviations that matter most are not crowded against the target as in the linear scale of R18. Making the outermost value the preset, and not the drawn length, lets a player who plays near the target zoom in (narrow) without the pane changing size. Two settings, not one preset, because the onset scale has no wide option and the ranges are chosen by different habits.
+
+**Alternatives considered**: one combined preset (cannot give the onset scale two options and the cents scale three); a range that scales the drawn length (changes the pane's size, which R19 forbids); a continuous (unsnapped) onset marker (it would disagree with the tooltip's rounded fraction, and in a pane that is clicked through quickly the position is read as a tick).
+
+## R21. Where the exact amounts are, with no text beside the scales
+
+**Decision**: the visible cell for cents and onset is the scale alone. The exact amount is the cell's tooltip (hover and keyboard focus) and its accessible description, and the announced text stays words. The status keeps its symbol and word. The milliseconds switch adds the milliseconds to the onset's words (for example "1/16 note early, 20 ms") instead of a byline, so a switch change rewrites tooltips and the announced text and nothing visible moves. The Overview keeps its byline under the fraction. `Cell` loses the note symbol, the ">" and the cents text; `DetailRow.byline` is removed; `SymbolIcon` draws only the status symbols.
+
+**Rationale**: text whose width changes with every note ("+17", "1/16", "-3") is the other source of shifting. The scale gives the amount at a glance and the tooltip gives it exactly.
+
+**Consequences**: a touch-only player has no exact figure on the details (R16 already accepts the tooltip's limits and names it for the usability test, SC-008); the unreviewed screen-reader route is unchanged. `onset::OnsetFigure.note` stays, now used only for the marker's step and for the chevron's tier.
+
+**Alternatives considered**: a fixed-width figure slot beside each scale (keeps the layout still but is more text on a pane meant to be read by shape), and one fixed line of exact figures above the playings (a second place to read the same value).
+

@@ -9,7 +9,9 @@ The engine's entities (score, take, analysis, report, rating) are unchanged; see
 | `loaded` | `RefCell<Option<Loaded>>` | The loaded score and **the engine that lives and dies with it** | `None` while no score is loaded; replaced only by `commit_staged`; the engine inside is shut down when the slot is replaced, cleared or the session ends |
 | `staged` | `RefCell<Option<Loaded>>` | A successfully imported score in its own new engine, waiting for the player's confirmation | At most one; its engine is shut down by `discard_staged` or by a later import |
 | `ear_training` | `Cell<bool>` | The player's ear-training setting | Owned by the session, written to the loaded engine on change, given to every new engine |
-| `show_milliseconds` | `Cell<bool>` | Whether the milliseconds show as a byline under each onset fraction (FR-036) | Default off; owned by the session like `ear_training`; a change refreshes every shown note and the screen-reader text at once |
+| `show_milliseconds` | `Cell<bool>` | Whether the milliseconds are added to each onset's tooltip and announced text, and shown as a byline in the Overview (FR-036) | Default off; owned by the session like `ear_training`; a change refreshes every shown note and the screen-reader text at once |
+| `cents_range` | `Cell<CentsRange>` | The outermost value of the cents scale: `Narrow` ±25, `Normal` ±50, `Wide` ±100 (FR-038) | Default `Normal`; a change redraws every scale at once; presentation only |
+| `onset_range` | `Cell<OnsetRange>` | The outermost value of the onset scale: `Narrow` ±1/8, `Normal` ±1/4 (FR-038) | Default `Normal`; no wide option; a change redraws every scale at once |
 | `generation` | `Cell<u64>` | Counts swaps and clears of the loaded slot | Incremented by `commit_staged`; async tasks compare it and drop stale results |
 
 `Loaded` holds the `Engine` and the `ScoreSummary` its import produced. `Session::engine() -> Result<Engine>` and `Session::loaded() -> Option<ScoreSummary>` read the slot. The engine of a loaded score has exactly one score, so `engine.scores()` has one entry.
@@ -81,11 +83,14 @@ Presentation values only; nothing is stored, and the session and the engine are 
 | Value | Fields | Rules |
 |---|---|---|
 | `Symbol` | `Correct`, `WrongPitch`, `Missed` | the status symbols; `role()` gives the palette role (the marks' roles). The direction symbols are gone (FR-038) |
-| `ScaleKind` | `Cents`, `Onset` | fixes the span (±50 cents, ±1/4 note) and the ticks, as named constants |
-| `Scale` | `kind`, `position`, `beyond` | `position` in -1 to +1 (0 is the target; negative is flat or early), at the shown figure; `beyond` when the true value lies past an end; `role()` gives the value marker's palette role (`Sharp`, `Flat`, `Early`, `Late`, `Ink` on the target) |
-| `NoteValue` | `Quarter`, `Eighth`, `Sixteenth`, `ThirtySecond` | from the onset grid; none for "on the beat"; `Quarter` with `over` for "over 1/4" |
-| `Cell` | `scale`, `symbol`, `note`, `over`, `text`, `words` | `words` is the tooltip, the accessible description and the announced text; a figure the engine did not give has no scale or symbol and the dash |
-| `DetailRow` | `label`, `cell`, `byline` | `cell` replaces the former `value` string; a row without a cell heads the rows below it |
+| `ScaleKind` | `Cents`, `Onset` | cents are linear, onset is logarithmic |
+| `CentsRange` | `Narrow`, `Normal`, `Wide` | span 25, 50, 100 cents; five ticks per side, one per fifth of the span; named constants |
+| `OnsetRange` | `Narrow`, `Normal` | outermost 1/8 or 1/4 note; ticks per side `steps` = 3 or 4 (1/32, 1/16, 1/8, then 1/4); named constants |
+| `Scale` | `kind`, `position`, `beyond`, `steps` | `position` in -1 to +1 (0 is the target; negative is flat or early), at the shown figure; for onset `(grid index + 1) / steps`; `beyond` when the true value lies past an end; `steps` is the tick count per side, so the gauge draws any range; `role()` gives the value marker's palette role |
+| `NoteValue` | `Quarter`, `Eighth`, `Sixteenth`, `ThirtySecond` | from the onset grid, in `present::onset` only (the marker's step and the chevron's tier); no longer drawn in the details |
+| `Cell` | `scale`, `symbol`, `text`, `words` | `text` is the status word or the dash of a missing figure, empty for a scale; `words` is the tooltip, the accessible description and the announced text; a figure the engine did not give has no scale or symbol |
+| `DetailRow` | `label`, `cell` | a row without a cell heads the rows below it; the former `byline` is gone (milliseconds are in `words`) |
+| `SlotStack` (`ui`) | `slots: usize` (1 to `PLAYING_SLOTS_MAX`), `rows per slot` | Built once per take from the largest playing count of any note; selecting a note only fills values and fades unused slots; a slot's size never changes (FR-038) |
 
-Rounding steps are constants in `present::format` (`CENTS_STEP`, `MS_STEP`, `PERCENT_STEP`); a scale's marker and a status symbol follow the rounded value, never the raw one.
+Rounding steps are constants in `present::format` (`CENTS_STEP`, `MS_STEP`, `PERCENT_STEP`); a scale's marker and a status symbol follow the rounded value, never the raw one. The ranges are constants in `present::symbols` and change neither the rounding nor the tiers.
 
