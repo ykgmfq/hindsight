@@ -12,7 +12,9 @@ It runs as one process on the player's own machine.
 
 Everything the product decides (what is analysed, which reference is used, what counts as a finding) belongs to the engine.
 The app presents it.
-The app does not record: the player records with a tool of their choice and gives the app the finished audio or video file.
+The app can also record: the player records their playing in the app, saves the recording as an Opus file (`.opus`) they choose the place of, and the app adds that file as a take like any other (FR-040).
+Takes, ratings and reports stay session-only; the saved audio file is the only thing that outlives the session.
+The player may still record with a tool of their choice and give the app a finished audio or video file.
 
 The app is a native executable built from source for the GNOME desktop on Linux.
 
@@ -32,6 +34,12 @@ The app is a native executable built from source for the GNOME desktop on Linux.
   The first tile is the pitch the engine inferred for the take (FR-035).
   There is no per-note table: the notation is the one place where single notes are read.
   Its header has **Analyse Again**, and the panel has an **About this analysis** button for the versions, the comparison and the earlier reports.
+- **Recording bar**: started from the Score view of a loaded score with **Record** in the header, and shown as a bar along the bottom edge of the Score view, under the notation.
+  The bar holds the word "Recording", the elapsed time, **Stop** and **Discard**, and nothing else (FR-003, FR-040).
+  The score stays visible above it, and the player reads and scrolls it by hand.
+  The bar does not move the notation when it appears or disappears.
+  In a narrow window the bar gives way to a recording page that takes the whole window in place of the score and shows only the elapsed time and the same controls.
+  While recording, every other function of the app is unavailable (FR-040).
 - **Full-screen score**: a mode of the Score view alone, in which the loaded score's notation fills the screen one page at a time, with no scrolling (FR-037).
   The Take page has no full-screen mode.
   Nothing but the notation and a status line at the bottom edge is shown, and no other function of the app is available in it.
@@ -41,8 +49,20 @@ The app is a native executable built from source for the GNOME desktop on Linux.
   - *Replace Score?* appears when opening a score would drop takes, ratings or reports (FR-033).
   - *Change Review Status* is reached from the review row of the Score page.
   - *Quit?* appears when quitting would lose work (FR-027).
+  - *Discard this recording?* appears when the player discards a recording or cancels its save chooser (FR-040).
   - *Preferences* holds the ear-training switch, the switch for showing milliseconds beside note fractions (FR-036) and the range of each scale: cents narrow, normal or wide, onset narrow or normal (FR-038).
 - File choosers are the system's, filtered to MusicXML (`.musicxml`, `.xml`, `.mxl`) for scores, and to audio and video for takes, with several files selectable.
+
+## Clarifications
+
+### Session 2026-12-19
+
+- Q: When the player can "record and save" a take in the app, what should "save" mean? → A: Record in the app, save the recording as an audio file to a place the player chooses, and add that finished file as a take through the existing file path; takes, ratings and reports stay session-only (FR-027 unchanged).
+- Q: While a recording is running, what should the app show on screen? → A: The normal Score view stays, with the recording controls in a bar along the bottom edge under the notation; in a narrow window the bar gives way to a minimal recording page with only the elapsed time and the controls, in place of the score. (A left side panel was considered and rejected as against the GNOME Human Interface Guidelines: a sidebar is for navigation or related content, not for the controls of a mode.) The rest of the app is disabled while recording.
+- Q: If the player presses Stop and then cancels the save chooser, or tries to quit while a recording is running, should the app ask before throwing the audio away? → A: Yes. Cancelling the save chooser asks "Discard this recording?" with Keep (default) and a destructive Discard; quitting or closing while recording or before saving shows the Quit? dialog saying the recording will be lost, with Cancel (default) and a destructive Quit.
+- Q: Which microphone should a recording use: the system's default input, or one the player picks inside the app? → A: The system's default input only, with no picker in the app; if there is none, or it disappears mid-recording, the app says so in plain words and keeps what was captured, if anything, for the save step.
+- Q: What should happen when a recording reaches the length or size the engine accepts (by default 30 minutes or 4 GiB)? → A: It stops by itself at the limit, says why in plain words and offers the save step as usual; the bar states the limit when the recording starts and shows no countdown.
+- Decision (player's instruction, after the plan): the recording is saved as Opus in an `.opus` file, encoded through FFmpeg, not as WAV, and at 48 kHz; the analysis keeps its own lower rate. (AAC in `.m4a` was chosen for a while and dropped again.)
 
 ## User Scenarios & Testing
 
@@ -79,7 +99,7 @@ Each shows its provenance and status, and no take can be added to the inconsiste
 The player chooses an audio or video file with a recording of their playing, and the app hands the whole file to the engine and starts analysis.
 The player may choose several files at once.
 
-Taking only finished files keeps the silence rule by construction: the app never listens while the player plays.
+A take enters analysis only as a finished file, so nothing is analysed while the player plays; recording the file in the app is covered by FR-040.
 
 **Independent Test**: Add an audio file and a video file as takes of a fixture score.
 Each becomes a take, is analysed, and shows which audio track was used.
@@ -163,11 +183,67 @@ Comparing one's own judgement with the measured result trains the ear; the const
 
 ---
 
+### User Story 6 - Record a take and save it (Priority: P1)
+
+The player presses **Record** on the score they are about to play, plays, presses **Stop**, and saves the recording as an Opus file.
+The saved file is then added as a take, so the player goes from playing to a report without another tool.
+
+The saved file is the player's own recording, which they can keep, share or add again; nothing else of the session outlives it.
+
+**Independent Test**: With a stand-in input playing a known tone, press Record, Stop and save a file; the file exists, is read-only for the app afterwards and becomes a take of the loaded score, which is analysed like a chosen file.
+
+**Acceptance Scenarios**:
+
+1. **Given** a loaded, consistent score, **When** the player presses **Record**, **Then** the Recording bar shows "Recording", the elapsed time, the limit and **Stop** and **Discard**, shows no level, waveform or pitch, and every other function of the app is unavailable.
+2. **Given** a recording, **When** the player presses **Stop**, **Then** the system's save chooser opens with a name made from the score's title and the time and an `.opus` filter, and after the player chooses a place the file is written there once.
+3. **Given** the file was saved, **Then** it is added as a take of the loaded score exactly as a chosen file is, the Takes view shows it, and the app only reads it from then on (FR-014).
+4. **Given** a narrow window, **When** a recording runs, **Then** a recording page replaces the score and shows only the elapsed time and the same controls.
+5. **Given** no score is loaded or the score is inconsistent, **Then** **Record** is unavailable and the app says why (FR-007).
+6. **Given** a recording, **When** the player uses the keyboard only, **Then** Record, Stop and Discard are reachable by Tab and by their shortcuts, and screen readers hear that recording started and stopped.
+
+---
+
+### User Story 7 - Never lose a recording by accident (Priority: P1)
+
+A recording is a performance the player cannot repeat, so the app asks before it throws one away and never loses one while it is being saved.
+
+**Independent Test**: Stop a recording, cancel the save chooser, and verify that Keep returns to the chooser and loses nothing; quit while recording and verify the warning names the recording.
+
+**Acceptance Scenarios**:
+
+1. **Given** a stopped recording, **When** the player cancels the save chooser, **Then** "Discard this recording?" asks with **Keep** (the default) and a destructive **Discard**, and Keep returns to the chooser.
+2. **Given** a recording, **When** the player presses **Discard**, **Then** the same question is asked.
+3. **Given** a recording that is running, stopped but not saved, or being saved, **When** the player quits or closes the window, **Then** Quit? says the recording will be lost, with Cancel as the default, and Cancel leaves it as it was.
+4. **Given** a long recording being saved, **Then** the window stays responsive and says it is saving, and Discard and a second save are unavailable until it ends.
+5. **Given** a recording that is not yet saved, **Then** opening another score is unavailable.
+
+---
+
+### User Story 8 - Recording copes with problems (Priority: P2)
+
+Inputs go missing, files fill disks and recordings run long; the player learns what happened in plain words and keeps what can be kept.
+
+**Independent Test**: With stand-in backends that fail at start, fail mid-recording and run past the limit, verify each outcome below, and that an FFmpeg that cannot write Opus stops Record before any input is opened.
+
+**Acceptance Scenarios**:
+
+1. **Given** no audio server or no input, **When** the player presses **Record**, **Then** the app says which is missing in plain words and starts nothing.
+2. **Given** the system's FFmpeg cannot write Opus, **When** the player presses **Record**, **Then** the app says so before any input is opened.
+3. **Given** the input disappears during a recording, **Then** the recording stops, the app says so with the IO module's reason, and whatever was captured is offered for saving.
+4. **Given** a recording reaches the engine's duration limit, **Then** it stops by itself, says why and offers the save chooser, with no countdown shown before.
+5. **Given** the file cannot be written (disk full, place gone), **Then** the app says why, keeps the recording and opens the save chooser again after the player has read it.
+6. **Given** the installed app is sandboxed without the audio permission, **Then** Record reports that PipeWire is not running.
+
+---
+
 ### Edge Cases
 
 - The player quits or closes the window while takes, ratings or reports exist: the app warns that they will be lost (FR-027) and lets the player cancel.
   Scores alone do not warn, because they are the player's own files and can be opened again.
+- The input disappears during a recording, or none is available when the player presses **Record**: the app says so in plain words (FR-040) and keeps working.
+- The player quits or closes the window while a recording is running or not yet saved: the warning says the recording will be lost (FR-027), and cancelling leaves the recording running or waiting to be saved.
 - The player quits while analysis is running: the warning also says that analysis will stop.
+- A recording reaches the engine's limits: it stops by itself and is offered for saving in full as far as the limit (FR-040).
 - A take is long: the app refuses files over the engine's limits (default 4 GiB or 30 minutes) with the engine's specific reason, and says what the limits are.
 - The player adds a recording of a different piece from the one selected: the take is kept and shown as low confidence (User Story 3).
 - Takes are numerous (a few dozen per score): the take list stays usable and the overall report opens at once.
@@ -184,10 +260,12 @@ Comparing one's own judgement with the measured result trains the ear; the const
 
 **Silence rule (constitution Principle I)**
 
-- **FR-001**: The app MUST NOT capture audio and MUST NOT request access to any audio or video input device.
-  A take enters the app only as a complete audio or video file.
+- **FR-001**: The app MUST capture audio only while the player has started a recording (FR-040), and MUST NOT open or request any audio or video input device at any other time.
+  A take enters analysis only as a complete audio or video file, either chosen by the player or saved from a finished recording.
 - **FR-002**: The app MUST NOT obtain, request or hold performance-derived information about a take before the take is complete.
+  While recording, the app keeps no analysis of the captured audio.
 - **FR-003**: The app MUST NOT show or sound any live information about a performance, and MUST NOT play, follow or highlight the score in time with anything.
+  This holds while recording: no level meter, tuner, waveform or pitch display is shown.
   The score is static notation that the player scrolls by hand.
 
 **Scores**
@@ -210,10 +288,26 @@ Comparing one's own judgement with the measured result trains the ear; the const
 **Takes**
 
 - **FR-010**: The player MUST be able to choose one or more audio or video files with the system's file chooser and add each as a take of the loaded score.
+- **FR-040**: The player MUST be able to record their playing in the app, and to save the finished recording as an Opus file (`.opus`), encoded with FFmpeg, at a place they choose with the system's file chooser.
+  The file is mono Opus at 48 kHz and a bitrate fixed by the app, so it keeps more of the sound than the analysis needs; the engine decodes it to its own lower rate like any file (001-headless-backend), and the app MUST tell the player before recording starts if the system's FFmpeg cannot write Opus, so no performance is played into a recording that cannot be saved.
+  Saving takes time for a long recording, so it runs without blocking the window, shows that it is saving, and offers nothing that would lose the recording until it ends.
+  The take is analysed from the saved Opus file like any file; Opus is lossy, and lossy files are already accepted (001-headless-backend).
+  Once saved, the file is added as a take of the loaded score exactly as a chosen file is (FR-010 to FR-015), and takes, ratings and reports stay session-only (FR-027).
+  A recording is discarded only when the player confirms it: **Discard**, or cancelling the save chooser, asks "Discard this recording?" with **Keep** (the default, which returns to the save chooser) and a destructive **Discard**.
+  A recording that is not saved is discarded, and a recording cannot be started on a score that is inconsistent (FR-007).
+  Recording is controlled from the recording bar, or the recording page in a narrow window (Screens and navigation): **Record** starts it, **Stop** ends it and offers the save chooser, and **Discard** drops it after the confirmation above.
+  While recording, the recording bar or page is the only thing that responds: opening a score, adding takes, opening a take, switching views, full-screen score, Preferences and Analyse Again are unavailable, and closing or quitting follows FR-027, which counts a recording that is running or not yet saved.
+  A recording uses the system's default audio input, and the app offers no input picker.
+  If there is no input, the app says so in plain words and does not start; if the input disappears or is blocked during a recording, the recording stops, the app says so with the IO module's specific reason (FR-026), and whatever was captured is offered for saving as usual.
+  A recording stops by itself when it reaches the engine's size or duration limit (default 4 GiB or 30 minutes), says why in plain words and offers the save step as usual; the recording bar states the limit when the recording starts and shows no countdown.
+  Where the app is sandboxed, it reaches the audio input only through the permission the system grants.
+  Starting a recording opens no take and no analysis, and the recording bar and page show only the elapsed time (FR-003).
+
 - **FR-011**: For a video file, or a file with several audio tracks, the app MUST show which audio track was used and why.
 - **FR-012**: The app MUST show each take's state in plain words: copying the recording, waiting for the recording, recording not usable, queued, analysing (with the stage: decoding audio, tracking pitch, finding note starts, aligning to the score, building the report), analysis failed, analysis finished and awaiting a rating, analysed, low confidence, or not analysable.
 - **FR-013**: When a file is rejected (undecodable, no audio track, over the size or duration limit, or changed while being copied), the app MUST show the engine's specific reason, keep the take incomplete, and let the player try again with the same or another file.
 - **FR-014**: The app MUST only read the player's score, sidecar and recording files, and MUST NOT modify, rename, move or delete them.
+  The one file the app writes is a recording the player saves (FR-040), written once at the place they chose; after that it is read only.
 
 **Reports**
 
@@ -333,6 +427,7 @@ Comparing one's own judgement with the measured result trains the ear; the const
 - **FR-025**: The app MUST run as one process that embeds the engine, on the player's machine.
 - **FR-026**: The app MUST run on the GNOME desktop on Linux, and show the engine's specific error message in plain words whenever an operation fails.
 - **FR-027**: The app MUST hold scores, takes, analyses, reports and ratings only for the life of the session, as the engine does, and MUST warn the player before quitting whenever any take, rating or report would be lost, saying what will be lost (for example "3 takes, 2 ratings and 4 reports will be lost. 1 analysis is still running and will stop.").
+  A recording that is running, or finished but not yet saved, counts as lost work too, and the warning says that the recording will be lost.
   The warning offers Cancel (the default) and a destructive Quit.
 
 **Desktop integration**
@@ -404,6 +499,9 @@ Any reason the app does not know is shown as the engine's own message.
 | Ctrl+, | Preferences |
 | Ctrl+? | Keyboard Shortcuts |
 | Ctrl+W / Ctrl+Q | Close window / Quit (with the Quit? dialog when needed) |
+| Ctrl+Shift+R | Record (Score view of a loaded score) |
+| Ctrl+Shift+S | Stop recording and save (while recording) |
+| Ctrl+Shift+D | Discard the recording, after the question (while recording or stopped) |
 | F10 | Main menu |
 | F9 | Show or hide the take page's side panel |
 | Alt+1 … Alt+3 | Switch view on the score page |
@@ -431,7 +529,7 @@ Every control can be reached with Tab and Shift+Tab, and every dialog has a defa
 
 ## Success Criteria
 
-- **SC-001**: In 100% of test sessions, the app opens no audio or video input device, and no performance-derived figure, mark or sound is available for a take before its file is complete.
+- **SC-001**: In 100% of test sessions, the app opens an audio input device only while a recording the player started is running, and no performance-derived figure, mark or sound is available for a take before its file is complete.
 - **SC-002**: A player who has a MusicXML file and a recording can go from launching the app to reading a first take report in under 3 minutes, plus the time needed to analyse.
 - **SC-003**: After a take of up to 5 minutes is added, its report is shown within the take's own length on a typical laptop (a recent consumer machine without a dedicated GPU), with a target of under 30 seconds.
 - **SC-004**: While analysis runs, every interaction (scrolling a score, opening a take, switching scores) responds in under 100 ms.
@@ -459,15 +557,15 @@ Every control can be reached with Tab and Shift+Tab, and every dialog has a defa
   Where the app needs something the engine lacks, that is a separate engine change.
   FR-036 rests on one such change, delivered in [001-headless-backend](../001-headless-backend/spec.md) (FR-029): per-note and per-group onset figures in beats at the local tempo, next to the millisecond ones.
   Findings keep the engine's own wording, so a finding about timing may still be phrased in milliseconds until the engine changes it.
-- The player records with a tool of their choice and hands over one finished audio or video file per take, as the engine requires.
-  Recording inside the app is a later feature and must then keep the silence rule of constitution Principle I.
+- Each take reaches the engine as one finished audio or video file, as the engine requires.
+  The player may record with a tool of their choice or in the app, and recording in the app keeps the silence rule of constitution Principle I (FR-003).
 - Nothing is kept after the app quits: the session is the unit of use, as for the engine.
   Durable storage, deletion and carrying a sidecar's review status across sessions belong to a later feature, together with the engine change they need.
   The player's own score and recording files are never touched, so the player can open them again next session.
 - The player may read the score from the screen while playing.
   The notation does not move by itself, since automatic page turns would follow the player's position.
 - The interface is English only; all text is prepared for translation.
-- Recording in the app, listening back to a take, editing scores, converting PDFs, showing a live tuner and zooming the notation are out of scope.
+- Listening back to a take, editing scores, converting PDFs, showing a live tuner and zooming the notation are out of scope.
   Zoom is a later feature; until then the system's text scale is the way to enlarge the notation.
 - The app is delivered as a native executable built from source.
   Packaging and distribution are in [006-delivery](../006-delivery/spec.md); working sandboxed (FR-031) is checked there against the shipped manifest.
@@ -485,9 +583,8 @@ Every control can be reached with Tab and Shift+Tab, and every dialog has a defa
 
 ## Constitution Check (Principle I)
 
-The app has no capture, so it cannot give live feedback: it uses no input device (FR-001), obtains nothing derived from a take before the file is complete (FR-002), and shows only static notation (FR-003).
+The app captures audio only while the player records (FR-001) and gives no live feedback: it obtains nothing derived from a take before the file is complete (FR-002), and shows only static notation, with no meter or display while recording (FR-003).
 Reports are reachable only for a complete, analysed take (FR-021), and with ear training on only after rating (FR-023).
-The check is repeated in the later feature that adds recording.
 
 ## Related decisions
 
