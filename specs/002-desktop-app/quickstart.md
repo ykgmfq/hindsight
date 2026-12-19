@@ -38,19 +38,19 @@ Launch the app with the fixture score in `crates/hindsight-core/tests/fixtures` 
 
 ## 3a. Onset as a note fraction (FR-036, SC-008)
 
-1. Select a note with a clear timing error: the details read the figure as a note symbol with a direction symbol (for example "◀" and a sixteenth note), not milliseconds, and its tooltip reads "1/16 note early", and the chevron's size matches the tier in the [onset contract](contracts/onset-presentation.md).
+1. Select a note with a clear timing error: the details read the figure as a scale with its marker left of the target and a sixteenth-note symbol, not milliseconds, and its tooltip reads "1/16 note early", and the notation's chevron size matches the tier in the [onset contract](contracts/onset-presentation.md).
 2. A note within 1/64 note reads "on the beat" and its chevron is the smallest.
 3. Open Preferences and switch on the milliseconds: every shown note gains the byline (to the nearest 10 ms, for example "20 ms") at once, and so does the announced text. Switch it off: they go.
 4. In the Overview each group's rhythm line shows the mean as a fraction with direction and the spread as "±…", with the milliseconds as a byline only while the switch is on.
 5. With ear training on and a take unrated, neither the fraction nor the byline shows.
 
-## 3c. Symbols and restrained numbers (FR-038, FR-039)
+## 3c. Scales, symbols and restrained numbers (FR-038, FR-039)
 
-1. Select a note played flat, early and with the wrong pitch (the fixture take has one). The details show the cents as "▼" with a signed whole number, the onset as "◀" with a note symbol, and the status as a ring with the word "Wrong pitch"; no "early", "flat" or "about" is written, and no figure has a decimal.
-2. Hover each cents and onset cell: the tooltip reads "17 cents flat" and "1/16 note early". Press Tab until a cell has focus: the same tooltip shows. With Orca on, the note's selection announces the words ("17 cents flat", "1/16 note early", "Wrong pitch") and no symbol names.
-3. Select a note within 1/64 note and under half a cent: both cells show only the neutral dot, the cents read "0" without a sign, and the tooltips read "on the beat" and "0 cents".
-4. Select a note over 1/4 note late: the cell shows "▶", ">" and a quarter note; the tooltip reads "over 1/4 note late".
-5. Hide the side panel (F9): the one-line version under the notation shows the same cells. Switch the system to dark and to high contrast: the symbols take the notation's hues and stay readable on the details' background.
+1. Select a note played flat, early and with the wrong pitch (the fixture take has one). The details show the cents as a scale with the marker left of the target and a signed whole number, the onset as a scale with the marker left of the target and a note symbol, and the status as a ring with the word "Wrong pitch". Each scale has a ring at the middle, ticks and no labels; the cents ticks are every 10 cents and the onset ticks are at 1/32, 1/16, 1/8 and 1/4. No "early", "flat" or "about" is written, and no figure has a decimal. The notation's triangles and chevrons are as before.
+2. Hover each cents and onset cell (scale and figure): the tooltip reads "17 cents flat" and "1/16 note early". Press Tab until a cell has focus: the same tooltip shows. With Orca on, the note's selection announces the words ("17 cents flat", "1/16 note early", "Wrong pitch") and no names of scales, markers or symbols.
+3. Select a note within 1/64 note and under half a cent: both scales have the marker inside the target ring, the cents read "0" without a sign, the onset has no note symbol, and the tooltips read "on the beat" and "0 cents".
+4. Select a note over 1/4 note late: the onset scale has its marker on the right end with the end-stop drawn heavier, followed by ">" and a quarter note, and a cents figure past ±50 does the same on its scale with the true number beside it; the tooltip reads "over 1/4 note late".
+5. Hide the side panel (F9): the one-line version under the notation shows the same cells with both scales in small form, and at 360 px and a large text scale the line wraps onto a second row without dropping a scale. Select a note played twice: each playing has its own pair of scales. Switch the system to dark and to high contrast: the markers take the notation's hues, and the line, ticks and target stay readable on the details' background.
 6. Open the Overview and **About this analysis**: cents, tuning offset and percentages have no decimals, and the Overview's rhythm lines keep the written fractions. Run a take on a machine without the Bravura font installed: the note symbols still show (they are drawn).
 
 ## 3b. Full-screen score (FR-037)

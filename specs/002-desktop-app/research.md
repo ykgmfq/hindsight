@@ -160,14 +160,14 @@ The place survives a re-cut by an **anchor**: the first measure of the page last
 
 ## R14. Drawing the symbols instead of writing them as text
 
-**Decision**: the details show their symbols through a small widget, `SymbolIcon` in `ui/symbol_icon.rs`, that paints them with GTK's snapshot (a cairo path), not as characters in a label. The shapes are the notation's own: a triangle up or down, a chevron left or right, a dot, a check mark, a solid ring and a dashed ring. The note symbols (quarter, eighth, sixteenth and thirty-second) are a Bravura notehead plus a stem and, from the eighth on, a flag, taken from the outlines `hindsight_notation::Glyph` already exposes (`NoteheadBlack`, `Flag8thUp` to `Flag32ndUp`) and placed with `stem_up_se`. Colours come from `present::palette` by the same roles as the marks (`Sharp`, `Flat`, `Early`, `Late`, `Ink`), so a symbol and its mark on the notation have one hue in light, dark and high-contrast styles. The widget has a fixed size in `em`, so it follows the text scale, and it is `accessible-role: presentation`: the words are carried by the row (R16).
+**Decision**: the details show their symbols through a small widget, `SymbolIcon` in `ui/symbol_icon.rs`, that paints them with GTK's snapshot (a cairo path), not as characters in a label. The shapes are the status marks of the notation (a check mark, a solid ring and a dashed ring) and the note symbols; the direction is no longer a shape here, the scale of [R18](#r18-a-scale-with-a-target-marker-in-place-of-the-direction-symbols) carries it. The note symbols (quarter, eighth, sixteenth and thirty-second) are a Bravura notehead plus a stem and, from the eighth on, a flag, taken from the outlines `hindsight_notation::Glyph` already exposes (`NoteheadBlack`, `Flag8thUp` to `Flag32ndUp`) and placed with `stem_up_se`. Colours come from `present::palette` by the same roles as the marks (`Ink`, `Attention` for the status symbols; `Sharp`, `Flat`, `Early`, `Late` for a scale's value marker), so a symbol or marker and its mark on the notation have one hue in light, dark and high-contrast styles. The widget has a fixed size in `em`, so it follows the text scale, and it is `accessible-role: presentation`: the words are carried by the row (R16).
 
 **Rationale**:
 - FR-038 forbids relying on a system font for the note symbols, and the Unicode musical symbols for a sixteenth and a thirty-second note (U+1D161, U+1D162) are missing from the fonts of many systems and would show as empty boxes. Drawing them from outlines the app already ships needs no font and no new dependency.
-- Drawing every symbol the same way gives one weight and one baseline, where ▲ ◀ ● ✓ ○ ◌ written as text come from different fallback fonts and sit at different heights.
+- Drawing every symbol the same way gives one weight and one baseline, where ✓ ○ ◌ written as text come from different fallback fonts and sit at different heights.
 - The notation crate stays untouched: the outlines are public API, and the mapping of a value to a symbol lives in the app (`present::symbols`).
 
-**Contrast check**: the palette's 3:1 target is against the notation's canvas (white, or `#242424` in dark). The details sit on boxed-list rows, whose card colour is different (`#3d3d3d` in dark). `tests/present/palette.rs` therefore checks the six hues against the card colour of each style too, and the palette is nudged for any hue that falls short. This is a risk to confirm, not an assumption.
+**Contrast check**: the palette's 3:1 target is against the notation's canvas (white, or `#242424` in dark). The details sit on boxed-list rows, whose card colour is different (`#3d3d3d` in dark). `tests/present/palette.rs` therefore checks these hues, and the scale's line, ticks and target (`Ink`), against the card colour of each style too, and the palette is nudged for any hue that falls short. This is a risk to confirm, not an assumption.
 
 **Alternatives considered**:
 - *Unicode characters in the labels* (the form of the spec's examples). Rejected for the font reason above and for uneven rendering.
@@ -176,7 +176,7 @@ The place survives a re-cut by an **anchor**: the first measure of the page last
 
 ## R15. How coarse the numbers are
 
-**Decision**: `present::format` rounds to the steps of FR-039: whole cents (`cents`, `cents_unsigned`, `cents_text`), milliseconds to the nearest 10 (`ms`, `ms_unsigned`, `ms_text`), whole percent (`percent`, `percent_signed`); `qpm` and the concert pitch in Hz are whole already. The steps are named constants at the top of the module (`CENTS_STEP = 1`, `MS_STEP = 10`, `PERCENT_STEP = 1`). Zero is shown as "0" without a sign, and the sign and the direction symbol follow the rounded value, so "-0.4 cents" is neither "-0" nor a flat triangle but "0" with the neutral dot. The tenths helpers (`tenths_text`, `cents_tenths`, `ms_whole`) are replaced by `cents_step` and `ms_step`, which return the rounded value in whole steps, and their tests are rewritten against the new steps.
+**Decision**: `present::format` rounds to the steps of FR-039: whole cents (`cents`, `cents_unsigned`, `cents_text`), milliseconds to the nearest 10 (`ms`, `ms_unsigned`, `ms_text`), whole percent (`percent`, `percent_signed`); `qpm` and the concert pitch in Hz are whole already. The steps are named constants at the top of the module (`CENTS_STEP = 1`, `MS_STEP = 10`, `PERCENT_STEP = 1`). Zero is shown as "0" without a sign, and the sign and the direction symbol follow the rounded value, so "-0.4 cents" is neither "-0" nor a marker left of the target but "0" with the marker on the target. The tenths helpers (`tenths_text`, `cents_tenths`, `ms_whole`) are replaced by `cents_step` and `ms_step`, which return the rounded value in whole steps, and their tests are rewritten against the new steps.
 
 **Rationale**: the tracker's cent figures are not stable below a few cents and a player cannot hear a tenth of a cent. Onset detection works on frames of about 10 ms (a hop of 512 samples at 44.1 kHz is 11.6 ms), so single milliseconds are false precision, and 10 ms also keeps the opt-in byline short. One module owns the steps, so the details, the Overview, the About dialog's comparison line and the Score page's percent agree and the usability test can change them in one place.
 
@@ -191,11 +191,11 @@ The place survives a re-cut by an **anchor**: the first measure of the page last
 
 ## R16. Words in a tooltip, and the keyboard
 
-**Decision**: each details row is built from a `Cell { symbol, note, text, words }` (contract [detail-symbols](contracts/detail-symbols.md)). The visible cell is the symbol, the note symbol where there is one, and `text` (the signed whole cents; empty for an onset; the status word). `words` ("17 cents flat", "1/16 note early", "on the beat", "Wrong pitch") is the cell's tooltip and its accessible description. The row's accessible text, and the announcement when a note is selected, are still built from `words` alone (`details_text`), so nothing depends on the tooltip. Each cell is focusable (`focusable: true`) so that Tab reaches it and GTK shows the tooltip on keyboard focus; the cells are in the order of the rows, after the list's own focus handling for the details host.
+**Decision**: each details row is built from a `Cell { symbol, note, text, words }` (contract [detail-symbols](contracts/detail-symbols.md)). The visible cell is the scale, the status symbol or the note symbol where there is one, and `text` (the signed whole cents; empty for an onset; the status word). `words` ("17 cents flat", "1/16 note early", "on the beat", "Wrong pitch") is the cell's tooltip and its accessible description. The row's accessible text, and the announcement when a note is selected, are still built from `words` alone (`details_text`), so nothing depends on the tooltip. Each cell is focusable (`focusable: true`) so that Tab reaches it and GTK shows the tooltip on keyboard focus; the cells are in the order of the rows, after the list's own focus handling for the details host.
 
 **Rationale**: the spec puts the words in the tooltip "on hover and on keyboard focus" (FR-038). GTK 4 shows a widget's tooltip on keyboard focus only when the widget can take focus and the tooltip is shown by the keyboard-driven tooltip path, which differs between GTK versions, so this is confirmed in the manual check below, with the accessible description as the guaranteed route.
 
-**Touch**: a tooltip needs hover or focus, so a touch-only player does not see the words. The status keeps its word (so the least readable value is written out), the direction symbols are unambiguous shapes, and screen readers get words; accepted, and noted for the usability test (SC-008).
+**Touch**: a tooltip needs hover or focus, so a touch-only player does not see the words. The status keeps its word (so the least readable value is written out), the direction is the marker's side of the target, and screen readers get words; accepted, and noted for the usability test (SC-008).
 
 **Manual check** (`tests/manual/hig-review.md`): hover shows the tooltip; Tab to a cell shows it; Orca reads the words and not the symbols.
 
@@ -203,9 +203,33 @@ The place survives a re-cut by an **anchor**: the first measure of the page last
 
 ## R17. What "over 1/4 note" and "on the beat" look like
 
-**Decision**: the onset's visible cell is the direction symbol and the note symbol of the rounded value. Under 1/64 note it is the neutral dot alone ("on the beat"). Over 1/4 note it is the direction symbol, a ">" and the quarter note, with the words "over 1/4 note early" as the tooltip. The cents cell has the same neutral dot for a figure that rounds to zero.
+**Decision**: the onset's visible cell is its scale and the note symbol of the rounded value. Under 1/64 note it is the scale alone, with the marker on the target ("on the beat"). Over 1/4 note it is the scale with the marker at its end and the end-stop marked, a ">" and the quarter note, with the words "over 1/4 note early" as the tooltip. The cents scale has its marker on the target for a figure that rounds to zero.
 
-**Rationale**: the spec gives the note symbol for four values and a word for the other two; a dot and a "greater than" sign are the least new vocabulary that keeps the six cases apart. The "over" wording only leaves the visible text, as the direction words do.
+**Rationale**: the spec gives the note symbol for four values and a word for the other two; the target and a "greater than" sign are the least new vocabulary that keeps the six cases apart. The "over" wording only leaves the visible text, as the direction words do.
 
 **Alternatives considered**: a second note symbol for "half note" (a value the grid does not have); an ellipsis (reads as "more", but not as "more than a quarter").
 
+## R18. A scale with a target marker in place of the direction symbols
+
+**Decision**: in the selected note's details only, the cents and the onset are each drawn as a `ScaleGauge` (new `ui/scale_gauge.rs`, painted with GTK's snapshot like `SymbolIcon`) that replaces the symbols ▲ ▼ ◀ ▶ and the neutral dot (clarifications of 2026-12-19, FR-038). A new type `Scale { kind, position, beyond }` in `present::symbols` holds what is drawn ([contract](contracts/detail-symbols.md)), so the gauge only paints.
+- **Shape**: a horizontal line with a tick at each step, an end-stop at each end, a hollow ring (the target marker) fixed at the middle and a filled disc (the note's value) on the line. Flat and early lie left, sharp and late right. A value on the target puts the disc inside the ring.
+- **Range and ticks**: cents ±50 with a tick every 10 cents; onset ±1/4 note with ticks at 1/32, 1/16, 1/8 and 1/4 on each side; no labels (the figure beside the scale gives the amount). The span and the ticks are named constants.
+- **Beyond an end**: the disc sits on the end and the end-stop is drawn heavier; the figure keeps the true amount.
+- **Where the marker sits**: at the shown figure, not the raw value. Cents are at the whole-cent value, onset at the rounded grid value, which puts the disc on a tick. The marker, the written note symbol and the mark's tier on the notation then always agree, and a figure that rounds to zero sits on the target (R15). The scale is linear in note fraction, so the onset ticks are unevenly spaced (12.5 %, 25 %, 50 % and 100 % of the half-width): the near ticks are close together, which is honest about how small they are.
+- **Two sizes**: `Regular` in the side panel and `Small` in the one-line version under the notation, whose cells wrap onto a second row in a narrow window (360 px, SC-012). Each is a fixed width in `em`, so it follows the text scale.
+- **Several playings**: each playing's rows carry their own pair of scales.
+- **Unchanged**: the notation's triangle and chevron marks and their tiers (`marks.rs`), the Overview, the take states and the review status, the status symbols, and the words in the tooltip and the announced text.
+
+**Rationale**:
+- A single glance should show how far and which way. The old symbols gave only the direction and a fixed-size shape; a marker on a line gives the amount as well, and the target in the middle shows what "right" is.
+- A shape needs no label and no system font, and drawing it with the snapshot reuses the approach of R14 with no new dependency.
+- Direction rests on position, not on hue (FR-030). The ring and the disc differ in shape, so "on target" does not rely on colour either.
+- Snapping the marker to the shown figure keeps one value on screen, in text, tooltip and marker. Placing it at the raw value would show a position that the figure does not state.
+
+**Contrast and size risks** (confirm, as R14 does): the line, ticks and target (`Ink`) and the disc hues must reach 3:1 on the card colour (`tests/present/palette.rs`); a 1-cent step is about one pixel at the `Regular` width, so the cents scale cannot show single cents apart and the figure beside it does. The one-line version's `Small` width is the tightest case and is checked at 360 px and at a large text scale in the manual check. The usability test (SC-008) decides the widths, the span and the marker's look.
+
+**Alternatives considered**:
+- *Scales on the notation too, in place of each triangle and chevron.* Excluded by the clarification: a scale on every note would crowd the notation.
+- *Labelled ticks.* Excluded by the clarification; the figure beside the scale gives the amount.
+- *A GTK `LevelBar` or `Scale` widget.* Neither draws a fixed target ring and a marker, and the stock widgets bring their own focus and accessible value, which would announce a number that the words already give.
+- *A logarithmic onset scale* to spread the ticks. Would not match the way the figures are rounded and reads less plainly.

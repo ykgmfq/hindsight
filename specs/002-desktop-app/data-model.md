@@ -80,10 +80,12 @@ Presentation values only; nothing is stored, and the session and the engine are 
 
 | Value | Fields | Rules |
 |---|---|---|
-| `Symbol` | `Sharp`, `Flat`, `Early`, `Late`, `Neutral`, `Correct`, `WrongPitch`, `Missed` | `role()` gives the palette role (the marks' roles) |
-| `NoteValue` | `Quarter`, `Eighth`, `Sixteenth`, `ThirtySecond` | from the onset grid; none for "on the beat" and "over 1/4" |
-| `Cell` | `symbol`, `note`, `over`, `text`, `words` | `words` is the tooltip, the accessible description and the announced text; a figure the engine did not give has no symbol and the dash |
+| `Symbol` | `Correct`, `WrongPitch`, `Missed` | the status symbols; `role()` gives the palette role (the marks' roles). The direction symbols are gone (FR-038) |
+| `ScaleKind` | `Cents`, `Onset` | fixes the span (±50 cents, ±1/4 note) and the ticks, as named constants |
+| `Scale` | `kind`, `position`, `beyond` | `position` in -1 to +1 (0 is the target; negative is flat or early), at the shown figure; `beyond` when the true value lies past an end; `role()` gives the value marker's palette role (`Sharp`, `Flat`, `Early`, `Late`, `Ink` on the target) |
+| `NoteValue` | `Quarter`, `Eighth`, `Sixteenth`, `ThirtySecond` | from the onset grid; none for "on the beat"; `Quarter` with `over` for "over 1/4" |
+| `Cell` | `scale`, `symbol`, `note`, `over`, `text`, `words` | `words` is the tooltip, the accessible description and the announced text; a figure the engine did not give has no scale or symbol and the dash |
 | `DetailRow` | `label`, `cell`, `byline` | `cell` replaces the former `value` string; a row without a cell heads the rows below it |
 
-Rounding steps are constants in `present::format` (`CENTS_STEP`, `MS_STEP`, `PERCENT_STEP`); a symbol follows the rounded value, never the raw one.
+Rounding steps are constants in `present::format` (`CENTS_STEP`, `MS_STEP`, `PERCENT_STEP`); a scale's marker and a status symbol follow the rounded value, never the raw one.
 

@@ -1,9 +1,9 @@
 ---
 
-description: "Task list for the 2026-12-18 revision of the desktop app, the 2026-12-19 full-screen score and the symbols in the note details"
+description: "Task list for the 2026-12-18 revision of the desktop app, the 2026-12-19 full-screen score and the scales and symbols in the note details"
 ---
 
-# Tasks: Desktop app, one loaded score, a glanceable take page, a full-screen score and symbols in the note details
+# Tasks: Desktop app, one loaded score, a glanceable take page, a full-screen score and scales and symbols in the note details
 
 **Input**: [spec.md](spec.md), [plan.md](plan.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/glance-presentation.md](contracts/glance-presentation.md), [contracts/onset-presentation.md](contracts/onset-presentation.md), [contracts/fullscreen-score.md](contracts/fullscreen-score.md), [contracts/detail-symbols.md](contracts/detail-symbols.md), [quickstart.md](quickstart.md)
 
@@ -219,6 +219,36 @@ description: "Task list for the 2026-12-18 revision of the desktop app, the 2026
 
 ---
 
+## Phase 12: Scales in the note details (FR-038; serves US3)
+
+**Goal**: in the selected note's details (side panel and one-line version), the cents and the onset are each drawn as a simple scale with ticks, a target marker in the middle and the note's value as a second marker, in place of the direction symbols ▲ ▼ ◀ ▶ and the neutral dot (plan item 7, [research](research.md) R18, [contract](contracts/detail-symbols.md)). The status symbols, the note symbols, the words in the tooltip and the announced text, the notation's marks and the Overview do not change. No engine, session or notation-crate change.
+
+**Independent Test**: [quickstart.md](quickstart.md) section 3c.
+
+**Note**: these tasks rework what Phase 11 built, so they run after it. `app/` stands for `crates/hindsight-app/`. The scale fields are those of [data-model.md](data-model.md) "Details cells" (`Scale.kind`, `Scale.position`, `Scale.beyond`, `Cell.scale`, `Symbol`).
+
+### Tests
+
+- [ ] T086 [P] [US3] In `app/tests/present/symbols.rs`, update the cases to the revised [contracts/detail-symbols.md](contracts/detail-symbols.md): drop the direction symbols and the neutral dot (`Symbol` has only `Correct`, `WrongPitch`, `Missed`); for `cents_cell` check `Cell.scale` (`Scale.kind` `Cents`, `Scale.position` at the whole-cent value over ±50, 0 for ±0.4, ±0.5 rounding away from zero, ±50 at ±1 without `Scale.beyond`, ±51 at ±1 with it); for `onset_cell` check the six rows (on the beat at 0 with no note symbol, the four grid values at ±0.125, ±0.25, ±0.5, ±1, over 1/4 at ±1 with `Scale.beyond` and `Cell.over`); the `Scale::ticks` tables of both kinds; `Scale::role` (`Sharp`, `Flat`, `Early`, `Late`, `Ink` on the target); no scale on a status cell or on a missing figure (the dash)
+- [ ] T087 [P] [US3] In `app/tests/ui/report.rs` and `app/tests/ui/gate.rs`, update the details checks for the scales: select a flat, early, wrong-pitch playing and assert each cents and onset cell has a gauge whose marker is left of the target, plus its tooltip and accessible description; a note on the beat shows the marker on the target; `details_text` and the announced text hold the words and no symbol characters; the one-line version (panel hidden) shows both gauges in the small size and wraps onto a second row at 360 px without dropping one; a note played twice has two pairs of gauges; the milliseconds byline appears only with the preference on; with ear training on and no rating, no gauge, tooltip or announcement exists (FR-023). The palette check of T073 already covers the marker hues and `Ink` on the card colour, so it needs no new case
+
+### Implementation
+
+- [ ] T088 [US3] In `app/src/present/symbols.rs`, per [contracts/detail-symbols.md](contracts/detail-symbols.md) and [data-model.md](data-model.md) (`Symbol`, `ScaleKind`, `Scale.kind`, `Scale.position`, `Scale.beyond`, `Cell.scale`): remove `Sharp`, `Flat`, `Early`, `Late` and `Neutral` from `Symbol`; add `ScaleKind`, `Scale` with `ticks(kind)` and `role()` and the named span and tick constants (cents ±50 every 10, onset ±1/4 note at the note-fraction steps), and `Cell.scale`; make `cents_cell` and `onset_cell` fill the scale from the rounded figure (`format::cents_step`, the grid value of `onset::note_fraction`) and clamp it to ±1 with `Scale.beyond` set; the texts, the words and the note symbols are unchanged
+- [ ] T089 [US3] Create `app/src/ui/scale_gauge.rs` (declare it in `app/src/ui/mod.rs`) per [research.md](research.md) R18 and the contract's widget section: `ScaleGauge::new(&Scale, GaugeSize)` with `GaugeSize::{Regular, Small}` painting, with GTK's snapshot in the palette colours of the current style, the line, the ticks, an end-stop at each end (heavier on the end a `Scale.beyond` value sits on), the hollow target ring at the middle and the filled value disc at `Scale.position`; fixed widths in `em` as named constants, `accessible-role` presentation, repainting on `StyleManager` changes
+- [ ] T090 [US3] In `app/src/ui/symbol_icon.rs`, remove the direction shapes (triangle, chevron, dot) from the painted `Shape`s, keeping the check mark, the two rings and the note symbols, and change `figure_cell` to `figure_cell(&Cell, GaugeSize) -> gtk::Widget`: the `ScaleGauge` from T089 first when `Cell.scale` is set, then the status symbol, ">" for `Cell.over`, the note symbol and `Cell.text`, with the tooltip and accessible description still `Cell.words` and the cell `focusable`
+- [ ] T091 [US3] In `app/src/ui/take_page.rs`, build the details list rows with `figure_cell(…, Regular)` and the one-line version under the notation (`update_chrome`) with `figure_cell(…, Small)` in a wrapping container (`gtk::FlowBox`; no new dependency) so the line wraps onto a second row where the window is too narrow (FR-038, SC-012); each playing's rows keep their own cells, so each playing has its own pair of scales. `details_text`, the announcement and the milliseconds byline are unchanged. Remove the now unused direction-symbol code and its imports
+- [ ] T092 Run `app/tests/present`, `app/tests/marks.rs` and the `ui` target (T086, T087, T073) and fix failures; the marks' tiers must not change, since they use the unrounded values
+
+**Checkpoint**: the details show a scale with a target marker in place of the direction symbols, in both layouts, and the quickstart's section 3c steps 1 to 5 pass in the real app.
+
+### Close-out
+
+- [ ] T093 [P] Regenerate `po/hindsight-app.pot` with `tools/update-pot.sh` (the direction-symbol strings go, if any changed), and extend `app/tests/manual/hig-review.md` with the checks the headless compositor cannot show: the scales and their target ring readable in dark and high-contrast styles and at a large text scale, the small size at 360 px, the end-stop on a value past an end, and Orca reading the words and not the scales
+- [ ] T094 Run `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` in the devcontainer, then walk through [quickstart.md](quickstart.md) section 3c in the real app, including a run without the Bravura font installed. This is also the run that T085 asks for
+
+---
+
 ## Phase 10: Polish & cross-cutting
 
 - [X] T035 [P] Write `docs/adr/0027-take-page-is-one-view-with-a-side-panel.md` (decision of research R2 and R5; "Supersedes 0022")
@@ -246,6 +276,7 @@ description: "Task list for the 2026-12-18 revision of the desktop app, the 2026
 - **Phase 8 (onset)** needs T028 (details and announcement), T032 (Overview) and T034 (gate); T043 to T045 and T046 may start at once. T047 to T050 need T046; T049 and T050 need T048.
 - **Phase 9 (full-screen score)** has no dependency on the open Polish tasks and needs only the finished window and canvas. T054 to T056 and T057 may start at once; T058 needs T057; T059 needs T058; T060 may run beside T059; T061 needs T059 and T060; T062 needs T061; T063 may run beside T061.
 - **Phase 11 (symbols and precision)** needs Phases 8 and 9 done (it changes `onset.rs`, `take_page.rs` and the details they built). T069 to T074 and T075 may start at once; T076 needs T075; T077 needs T075 (it rounds cents); T078 needs T077 (`NoteValue`); T079 may run beside T077; T080 needs T077 and T079; T081 needs T077, T078 and T080; T082 needs T075; T083 follows T069 to T082; T084 and T085 follow T083.
+- **Phase 12 (scales)** needs Phase 11 done (it reworks `symbols.rs`, `symbol_icon.rs` and the details cells of `take_page.rs`). T086 and T087 may start at once; T088 needs T086; T089 needs T088 (the `Scale` type); T090 needs T088 and T089; T091 needs T090 and T087; T092 follows T091; T093 may run beside T092; T094 follows T092 and T093.
 - **Polish** follows the stories it documents; T035 to T039 may start once US3 is done; T052 and T053 follow Phase 8; T065 to T068 follow Phase 9.
 
 ### Within a story
@@ -259,6 +290,7 @@ Tests first and failing, then presentation (`present/`), then session, then widg
 - US3: T022, T023 and T024 start early; T025 runs beside T024 once the types exist.
 - Phase 8: T043, T044 and T045 (tests, different files) beside T046; then T047, T048 and T050 touch different files and may run together once T046 exists.
 - Phase 9: T054, T055 and T056 (tests, different files) beside T057; T060 beside T059; T063 beside T061.
+- Phase 12: T086 and T087 (tests, different files) together; T093 beside T092.
 - Phase 11: T069 to T074 (tests, different files) beside T075 and T079; then T076 and T082 (different files) beside T077; T084 runs once T083 passes, beside the first part of T085.
 - Polish: T035, T036, T038, T039, T052, T065 and T066.
 
@@ -272,7 +304,7 @@ Example, US3 in parallel:
 
 1. **MVP = Phases 1 to 3 (US1)**: one loaded score and the replace flow; the rest of the app works as before.
 2. Add **US2** (guard against stale tasks) and **US3** (the take page): both are P1 and together deliver the revision's visible value. Validate with the quickstart after each.
-3. **US4** and **US5** are small follow-ups; **Phase 8** adds the onset fractions on top of them; **Phase 9** adds the full-screen score (FR-037) on top of the Score view; **Phase 11** adds symbols in the note details and the rounding of every number (FR-038, FR-039); **Polish** closes with the ADRs, the catalogue and the manual checks.
+3. **US4** and **US5** are small follow-ups; **Phase 8** adds the onset fractions on top of them; **Phase 9** adds the full-screen score (FR-037) on top of the Score view; **Phase 11** adds symbols in the note details and the rounding of every number (FR-038, FR-039); **Phase 12** replaces the direction symbols by scales with a target marker (FR-038); **Polish** closes with the ADRs, the catalogue and the manual checks.
 4. When delivered, run `/speckit-wrapup-finish` so the living spec absorbs the revision and the plan, research and task files are removed.
 
 ## Notes

@@ -35,12 +35,15 @@ The app is a native executable built from source for the GNOME desktop on Linux.
 - Q: Which page or place in the score should be shown when the player enters or leaves the full-screen score? → A: Entering opens the page holding the first system visible in the window; leaving returns the Score view to the first system of the page last shown.
 - Q: On a wide screen, should the full-screen score show one page at a time or two pages side by side? → A: Always one page at a time; the systems wrap to the full screen width and the page holds as many systems as fit the screen height.
 - Q: In which places should direction symbols and status symbols appear in the note details? → A: Only in the selected note's details (the side panel and the one-line version under the notation); the Overview, take states, outcomes and review status stay as they are.
-- Q: What should the direction symbols in the details look like? → A: The notation's shapes and hues at one fixed size (▲ sharp, ▼ flat, ◀ early, ▶ late, a neutral dot for "on the beat"), before the value; and the onset's note fraction is written as the note symbol of that value instead of "1/16".
+- Q: What should the direction symbols in the details look like? → A: The notation's shapes and hues at one fixed size (▲ sharp, ▼ flat, ◀ early, ▶ late, a neutral dot for "on the beat"), before the value; and the onset's note fraction is written as the note symbol of that value instead of "1/16". (The direction symbols are superseded by the scale of the last Session 2026-12-19 answers below; the note symbol stays.)
 - Q: What symbols should the three match statuses get in the details? → A: The notation's marks: ✓ Correct, a solid ring ○ Wrong pitch, a dashed ring ◌ Missed, before the word.
 - Q: Should the status words also leave the visible details? → A: No; the status keeps its word beside its symbol (the two rings look alike), and the word is the tooltip too.
 - Q: How precise should numbers be across the app? → A: Only as fine as a cellist can use and the analysis can support: whole cents, milliseconds to the nearest 10, whole qpm, whole percent, whole Hz; a figure that rounds to zero shows no sign or direction (FR-039).
 - Q: Should the direction words (early, late, sharp, flat, on the beat) stay in the visible details? → A: No; the symbol carries the direction, and the plain words are the value's tooltip on hover and keyboard focus.
 - Q: Should the onset wording keep the "about" qualifier ("about 1/16 note early")? → A: No; every figure is an approximation, so it reads "1/16 note early" everywhere, in the details, the screen-reader text and the Overview.
+- Q: Where should a scale with a target marker replace the direction symbols (▲ ▼ ◀ ▶ and the neutral dot)? → A: In the selected note's details only (the side panel and the one-line version); the notation keeps its triangle and chevron marks.
+- Q: What range and markings should the two scales have? → A: Cents ±50 with a tick every 10 cents; onset ±1/4 note with ticks at 1/32, 1/16, 1/8 and 1/4 on each side; ticks only, no labels; a value beyond the end sits at the end with an end-stop mark.
+- Q: When the panel is hidden, should the one-line details under the notation show both scales or only the figures? → A: Both scales in small form with their figures and the status symbol; the line wraps onto a second row when the window is too narrow.
 
 ## Screens and navigation
 
@@ -246,7 +249,7 @@ Comparing one's own judgement with the measured result trains the ear; the const
 - **FR-015**: The app MUST start analysis when a take is complete, show only stage and progress while it runs, and stay usable meanwhile.
 - **FR-016**: The take report MUST show per-note intonation and onset deviation, recorded jumps, and wrong, extra and missed notes on the notation, and an at-a-glance panel (FR-034).
   There is no separate per-note table or list.
-  On the notation, each analysed note MUST carry a mark whose shape and colour give the direction (sharp or flat, early or late) and whose size gives the amount; selecting a note by mouse or keyboard MUST show its exact deviation in cents and its onset deviation as a fraction of a note (FR-036), with direction and status symbols (FR-038), and the same values MUST be available to screen readers.
+  On the notation, each analysed note MUST carry a mark whose shape and colour give the direction (sharp or flat, early or late) and whose size gives the amount; selecting a note by mouse or keyboard MUST show its exact deviation in cents and its onset deviation as a fraction of a note (FR-036), with a scale for each and a status symbol (FR-038), and the same values MUST be available to screen readers.
   Where a note was played more than once, the marks MUST show the latest pass or attempt unless the player switches, and the selected note's details MUST list every playing.
   The notation MUST be navigable by keyboard from note to note, and each selected note's details MUST be announced to screen readers, so the exact values are reachable without the pointer and without a table.
 - **FR-017**: Every report MUST show the name and version of the intonation reference, the sample counts behind each figure, and the score's review status, with a visible notice when the score was unreviewed.
@@ -281,18 +284,23 @@ Comparing one's own judgement with the measured result trains the ear; the const
   Where the engine gives no fraction for a note, the app shows no onset figure for it.
   In the Overview, a group's mean reads like a note's figure (rounded the same way, with direction, "on the beat" under 1/64 note), and its spread is a size without direction (for example "±1/16 note", "±1/64 note" for anything under 1/64 note, "over ±1/4 note" above 1/4 note), from the engine's `rhythm_beats` statistics.
 
-- **FR-038**: In the selected note's details (the side panel and the one-line version under the notation, and nowhere else), the cents and onset values MUST each carry a symbol for their direction, and the match status (correct, wrong pitch, missed) MUST carry a symbol, so the details can be read at a glance without reading the words.
-  The direction words ("early", "late", "sharp", "flat", "on the beat") are not written in the visible details: the symbol carries the direction.
+- **FR-038**: In the selected note's details (the side panel and the one-line version under the notation, and nowhere else), the cents and the onset MUST each be shown on a simple scale with markings and a target marker in the middle, and the match status (correct, wrong pitch, missed) MUST carry a symbol, so the details can be read at a glance without reading the words.
+  The direction words ("early", "late", "sharp", "flat", "on the beat") are not written in the visible details: the scale carries the direction.
   The plain words are the tooltip of the value, shown on hover and on keyboard focus, for example "1/16 note early" on the onset and "17 cents flat" on the cents.
   The text announced to screen readers stays words only, so nothing depends on the tooltip (FR-030).
   The Overview, the take states, the outcomes and the review status are not changed by this requirement.
-  The direction symbols are the notation's marks (Deviation marks) at one fixed size, in the same hues, placed before the value: ▲ sharp and ▼ flat before the cents, ◀ early and ▶ late before the onset.
-  A neutral dot stands for an onset that reads "on the beat" and for a value with no direction.
-  The cents keep their sign, and the amount stays in the number or fraction; the symbol's size does not vary.
-  A value the engine did not give shows a dash and no symbol.
+  The scale takes the place of the direction symbols (▲ ▼ ◀ ▶ and the neutral dot); the notation's triangle and chevron marks (Deviation marks) are unchanged.
+  Each scale is a horizontal line with ticks and a target marker fixed in the middle: flat and early lie to its left, sharp and late to its right, and the note's value is a second marker placed on the line.
+  The cents scale spans ±50 cents with a tick every 10 cents; the onset scale spans ±1/4 note with ticks at 1/32, 1/16, 1/8 and 1/4 on each side, the steps of FR-036.
+  The scales carry no labels: the figure beside each scale (FR-039, FR-036) gives the amount.
+  A value beyond an end of its scale sits at that end, with an end-stop mark, and its figure still shows the true amount.
+  The one-line version under the notation shows both scales in small form, each with its figure, and the status symbol; the line wraps onto a second row where the window is too narrow, so no scale is dropped.
+  Where a note was played more than once, each playing has its own pair of scales.
+  The cents keep their sign, and the amount stays in the number or fraction.
+  A value the engine did not give shows a dash and no scale.
   The match status keeps its word after its symbol: ✓ Correct, ○ Wrong pitch (the notation's circled notehead) and ◌ Missed (its dashed ring), so the three differ in shape and not only in hue.
   Unlike the direction words, the status word stays visible, because the two rings are close in shape at small sizes.
-  In the details, the onset's note fraction (FR-036) is written as the note symbol of that value (quarter, eighth, sixteenth or thirty-second note) in place of "1/4", "1/8", "1/16" or "1/32", for example "◀ 𝅘𝅥𝅯", whose tooltip reads "1/16 note early".
+  In the details, the onset's note fraction (FR-036) is written as the note symbol of that value (quarter, eighth, sixteenth or thirty-second note) in place of "1/4", "1/8", "1/16" or "1/32", for example the sixteenth-note symbol, whose tooltip reads "1/16 note early".
   The note symbols MUST NOT depend on a system font having them: the app draws them itself or ships the font that holds them.
   The screen-reader text, the Overview and the millisecond byline keep the written fraction and the milliseconds.
 
@@ -301,7 +309,7 @@ Comparing one's own judgement with the measured result trains the ear; the const
   Milliseconds are shown to the nearest 10 ms, since onset detection works in frames of about that length.
   Tempo is in whole quarter notes per minute, tempo drift and other shares are in whole percent, and the concert pitch is in whole Hz (FR-035).
   Counts and sample sizes (n) are whole numbers already.
-  The shown value is the rounded value: a figure that rounds to zero is shown as "0" without a sign or a direction symbol (a neutral dot), and the same rounded text is used on screen, in tooltips and in the screen-reader text.
+  The shown value is the rounded value: a figure that rounds to zero is shown as "0" without a sign and with its marker at the target of the scale (FR-038), and the same rounded text is used on screen, in tooltips and in the screen-reader text.
   The steps are named presentation constants, adjustable from the usability test (SC-008), and they change neither what the engine reports nor the tier cut-offs of the marks, which use the unrounded values.
   The engine's findings keep the engine's own wording and figures (Assumptions).
 
@@ -360,7 +368,7 @@ Comparing one's own judgement with the measured result trains the ear; the const
 - Mark colours follow the system's light, dark and high-contrast styles, with a contrast of at least 3:1 against the notation's background.
 - A low-confidence or not-analysable take shows no marks, and the take page shows a banner with the reason (FR-018).
 - When any note was played more than once, the take page shows a switcher between passes and attempts (default: latest).
-- Selecting a note shows its pitch, measure, beat, string and position, then each playing's cents, onset as a note fraction (FR-036) and status, each with its symbol (FR-038), with milliseconds as a byline only when that preference is on; figures have the precision of FR-039.
+- Selecting a note shows its pitch, measure, beat, string and position, then each playing's cents, onset as a note fraction (FR-036) and status, each with its scale or status symbol (FR-038), with milliseconds as a byline only when that preference is on; figures have the precision of FR-039.
   The same values are announced to screen readers in words when the note is selected.
 
 ### Reports
