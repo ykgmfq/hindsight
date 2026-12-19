@@ -21,6 +21,7 @@ use hindsight_notation::{
 };
 
 use crate::i18n::tr;
+use hindsight_app::present::pages::{Pages, SystemSpan, page_of_measure, paginate};
 use hindsight_app::present::palette::{self, Style};
 
 /// Smallest font size a `Text` item is shrunk to before it is drawn overflowing.
@@ -46,6 +47,15 @@ impl Default for ScoreCanvas {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// A page turn of a paged canvas.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Turn {
+    Next,
+    Previous,
+    First,
+    Last,
 }
 
 impl ScoreCanvas {
@@ -131,6 +141,106 @@ impl ScoreCanvas {
             .flatten()
     }
 
+    /// Switches the paged mode of the full-screen score: the canvas shows one page of whole
+    /// systems, selects nothing, handles no key or click, cannot take the focus and gets no marks.
+    pub fn set_paged(&self, paged: bool) {
+        self.imp().set_paged(paged);
+    }
+
+    /// Whether the canvas is paged.
+    pub fn is_paged(&self) -> bool {
+        self.imp().state.borrow().paged
+    }
+
+    /// Turns the page; true when the page changed. Stops at both ends.
+    pub fn turn(&self, turn: Turn) -> bool {
+        self.imp().turn(turn)
+    }
+
+    /// Shows the page that holds `measure`, and keeps the place by it across later layouts.
+    pub fn set_anchor_measure(&self, measure: usize) {
+        self.imp().set_anchor_measure(measure);
+    }
+
+    /// The first measure of the page last shown, or the one set by
+    /// [`set_anchor_measure`](ScoreCanvas::set_anchor_measure).
+    pub fn anchor_measure(&self) -> usize {
+        self.imp().state.borrow().anchor
+    }
+
+    /// How many pages the current layout has; 0 without systems or when not paged.
+    pub fn page_count(&self) -> usize {
+        self.imp().state.borrow().pages.len()
+    }
+
+    /// The zero-based page shown.
+    pub fn current_page(&self) -> usize {
+        self.imp().state.borrow().page
+    }
+
+    /// How far the canvas itself is scrolled down.
+    pub fn vertical_offset(&self) -> f64 {
+        self.imp().scroll_offset().1
+    }
+
+    /// The first measure of the first system whose bottom is below the vertical scroll offset;
+    /// 0 without a layout.
+    pub fn first_visible_measure(&self) -> usize {
+        self.measure_below(self.vertical_offset())
+    }
+
+    /// The first measure of the first system whose bottom is below `offset`, a distance from the
+    /// top of the layout; 0 without a layout. Owners that scroll the canvas from outside use it.
+    pub fn measure_below(&self, offset: f64) -> usize {
+        let st = self.imp().state.borrow();
+        st.layout
+            .as_ref()
+            .and_then(|l| {
+                l.systems
+                    .iter()
+                    .find(|s| f64::from(s.bounds.y + s.bounds.height) > offset)
+                    .or(l.systems.last())
+            })
+            .map_or(0, |s| s.measures.start)
+    }
+
+    /// The top of the system whose measures contain `measure` (the last system when it is beyond
+    /// the end), in layout coordinates.
+    pub fn system_top(&self, measure: usize) -> Option<f64> {
+        let st = self.imp().state.borrow();
+        let systems = &st.layout.as_ref()?.systems;
+        let i = systems
+            .iter()
+            .rposition(|s| s.measures.start <= measure)
+            .unwrap_or(0);
+        systems.get(i).map(|s| f64::from(s.bounds.y))
+    }
+
+    /// Scrolls to the top of the system that holds `measure`, within the scroll range.
+    pub fn scroll_to_measure(&self, measure: usize) {
+        if let Some(top) = self.system_top(measure)
+            && let Some(adjustment) = self.imp().vadjustment_ref()
+        {
+            scroll_within(&adjustment, top);
+        }
+    }
+
+    /// `f` runs with the zero-based page and the page count when either changes.
+    pub fn connect_page_changed<F: Fn(&Self, usize, usize) + 'static>(
+        &self,
+        f: F,
+    ) -> glib::SignalHandlerId {
+        self.connect_closure(
+            "page-changed",
+            false,
+            glib::closure_local!(move |canvas: &ScoreCanvas, page: u32, count: u32| f(
+                canvas,
+                page as usize,
+                count as usize
+            )),
+        )
+    }
+
     /// `f` runs with the note id when the player selects a note.
     pub fn connect_note_selected<F: Fn(&Self, &str) + 'static>(
         &self,
@@ -160,6 +270,13 @@ impl ScoreCanvas {
             glib::closure_local!(move |canvas: &ScoreCanvas| f(canvas)),
         )
     }
+}
+
+/// Moves `adjustment` to `value`, kept inside the range a view can show: the end of the range
+/// is where the page ends, not where the content does.
+pub fn scroll_within(adjustment: &gtk::Adjustment, value: f64) {
+    let end = (adjustment.upper() - adjustment.page_size()).max(adjustment.lower());
+    adjustment.set_value(value.clamp(adjustment.lower(), end));
 }
 
 /// The GDK form of a palette colour.
@@ -204,6 +321,13 @@ mod imp {
         pub reserve_mark_room: bool,
         pub width: i32,
         pub height: i32,
+        /// The full-screen mode: one page of whole systems, inert.
+        pub paged: bool,
+        /// The first measure of the page last shown.
+        pub anchor: usize,
+        pub spans: Vec<SystemSpan>,
+        pub pages: Pages,
+        pub page: usize,
     }
 
     /// The canvas state, with counters the tests read.
@@ -224,6 +348,8 @@ mod imp {
         pub nodes_built: Cell<u32>,
         pub snapshots: Cell<u32>,
         pub painted: RefCell<Vec<usize>>,
+        /// The page and count of the last `page-changed`.
+        reported: Cell<Option<(u32, u32)>>,
         adjustment_handlers: RefCell<Vec<(gtk::Adjustment, glib::SignalHandlerId)>>,
         style_handlers: RefCell<Vec<(glib::Object, glib::SignalHandlerId)>>,
     }
@@ -240,6 +366,7 @@ mod imp {
                 nodes_built: Cell::default(),
                 snapshots: Cell::default(),
                 painted: RefCell::default(),
+                reported: Cell::new(None),
                 adjustment_handlers: RefCell::default(),
                 style_handlers: RefCell::default(),
             }
@@ -270,6 +397,9 @@ mod imp {
                         .build(),
                     Signal::builder("selection-cleared").build(),
                     Signal::builder("details-requested").build(),
+                    Signal::builder("page-changed")
+                        .param_types([u32::static_type(), u32::static_type()])
+                        .build(),
                 ]
             })
         }
@@ -324,6 +454,10 @@ mod imp {
     impl WidgetImpl for ScoreCanvas {
         fn measure(&self, orientation: gtk::Orientation, _for_size: i32) -> (i32, i32, i32, i32) {
             let st = self.state.borrow();
+            if st.paged {
+                // A page fills what it is given.
+                return (0, 0, -1, -1);
+            }
             let natural = st.layout.as_ref().map_or(0.0, |l| match orientation {
                 gtk::Orientation::Horizontal => l.width,
                 _ => l.height,
@@ -462,6 +596,7 @@ mod imp {
                 st.notation = notation;
                 st.dirty = true;
             }
+            self.reported.set(None);
             self.update_layout();
             self.configure_adjustments();
             self.obj().queue_resize();
@@ -485,6 +620,9 @@ mod imp {
         pub fn set_marks(&self, marks: Vec<Mark>) {
             {
                 let mut st = self.state.borrow_mut();
+                if st.paged {
+                    return;
+                }
                 st.mark_list = marks;
                 Self::place_marks(&mut st);
             }
@@ -500,8 +638,15 @@ mod imp {
             };
         }
 
-        /// Lays out again when the notation, the width, the text scale or the mark room changed.
+        /// Lays out again when the notation, the width, the text scale or the mark room changed,
+        /// and cuts the pages again.
         fn update_layout(&self) {
+            self.relayout();
+            self.update_pages();
+        }
+
+        /// Lays out again when the notation, the width, the text scale or the mark room changed.
+        fn relayout(&self) {
             let obj = self.obj();
             let mut st = self.state.borrow_mut();
             if st.width <= 0 {
@@ -552,6 +697,110 @@ mod imp {
             obj.queue_draw();
         }
 
+        /// The vertical scroll adjustment.
+        pub fn vadjustment_ref(&self) -> Option<gtk::Adjustment> {
+            self.vadjustment.borrow().clone()
+        }
+
+        /// See [`ScoreCanvas::set_paged`](super::ScoreCanvas::set_paged).
+        pub fn set_paged(&self, paged: bool) {
+            {
+                let mut st = self.state.borrow_mut();
+                if st.paged == paged {
+                    return;
+                }
+                st.paged = paged;
+                if paged {
+                    st.selected = None;
+                    st.selected_id = None;
+                    st.mark_list.clear();
+                    st.marks = None;
+                    st.render_cache = vec![None; st.render_cache.len()];
+                }
+            }
+            self.obj().set_focusable(!paged);
+            self.update_pages();
+            self.obj().queue_resize();
+            self.obj().queue_draw();
+        }
+
+        /// Cuts the layout into pages for the height given and shows the page of the anchor.
+        fn update_pages(&self) {
+            {
+                let mut st = self.state.borrow_mut();
+                if !st.paged {
+                    st.spans.clear();
+                    st.pages = Pages::default();
+                    st.page = 0;
+                    drop(st);
+                    self.reported.set(None);
+                    return;
+                }
+                st.spans = st.layout.as_ref().map_or_else(Vec::new, |l| {
+                    l.systems
+                        .iter()
+                        .map(|s| SystemSpan {
+                            first_measure: s.measures.start,
+                            top: s.bounds.y,
+                            bottom: s.bounds.y + s.bounds.height,
+                        })
+                        .collect()
+                });
+                st.pages = paginate(&st.spans, st.height as f32);
+                st.page = page_of_measure(&st.pages, &st.spans, st.anchor);
+            }
+            self.obj().queue_draw();
+            self.report_page();
+        }
+
+        /// Emits `page-changed` when the page or the count differs from the last report.
+        fn report_page(&self) {
+            let now = {
+                let st = self.state.borrow();
+                if st.height <= 0 {
+                    // Not allocated yet: the pages are not the ones that will be shown.
+                    return;
+                }
+                (st.page as u32, st.pages.len() as u32)
+            };
+            if self.reported.replace(Some(now)) != Some(now) {
+                self.obj()
+                    .emit_by_name::<()>("page-changed", &[&now.0, &now.1]);
+            }
+        }
+
+        /// See [`ScoreCanvas::set_anchor_measure`](super::ScoreCanvas::set_anchor_measure).
+        pub fn set_anchor_measure(&self, measure: usize) {
+            self.state.borrow_mut().anchor = measure;
+            self.update_pages();
+        }
+
+        /// See [`ScoreCanvas::turn`](super::ScoreCanvas::turn).
+        pub fn turn(&self, turn: Turn) -> bool {
+            {
+                let mut st = self.state.borrow_mut();
+                let count = st.pages.len();
+                if !st.paged || count == 0 {
+                    return false;
+                }
+                let target = match turn {
+                    Turn::Next => (st.page + 1).min(count - 1),
+                    Turn::Previous => st.page.saturating_sub(1),
+                    Turn::First => 0,
+                    Turn::Last => count - 1,
+                };
+                if target == st.page {
+                    return false;
+                }
+                st.page = target;
+                let first_system = st.pages.ranges[target].start;
+                st.anchor = st.spans[first_system].first_measure;
+            }
+            self.obj().queue_draw();
+            self.report_page();
+            true
+        }
+
         /// Sizes both scroll ranges to the layout and the allocation.
         fn configure_adjustments(&self) {
             let st = self.state.borrow();
@@ -573,7 +822,7 @@ mod imp {
         }
 
         /// The horizontal and vertical scroll values.
-        fn scroll_offset(&self) -> (f64, f64) {
+        pub fn scroll_offset(&self) -> (f64, f64) {
             let value = |a: &RefCell<Option<gtk::Adjustment>>| {
                 a.borrow().as_ref().map_or(0.0, |a| a.value())
             };
@@ -610,7 +859,19 @@ mod imp {
                 }
             }
 
-            let (hx, vy) = self.scroll_offset();
+            // A paged canvas draws the systems of its page, the first at the top.
+            let page = {
+                let st = self.state.borrow();
+                st.paged.then(|| {
+                    let range = st.pages.ranges.get(st.page).cloned().unwrap_or(0..0);
+                    let top = st.spans.get(range.start).map_or(0.0, |s| s.top);
+                    (range, f64::from(top))
+                })
+            };
+            let (hx, vy) = match &page {
+                Some((_, top)) => (0.0, *top),
+                None => self.scroll_offset(),
+            };
             let (w, h) = {
                 let st = self.state.borrow();
                 (st.width as f32, st.height as f32)
@@ -634,7 +895,11 @@ mod imp {
                     width: b.width,
                     height: b.height + 2.0 * pad,
                 };
-                if !padded.intersects(&view) {
+                let wanted = match &page {
+                    Some((range, _)) => range.contains(&i),
+                    None => padded.intersects(&view),
+                };
+                if !wanted {
                     continue;
                 }
                 painted.push(i);
@@ -814,6 +1079,9 @@ mod imp {
         pub fn select_id(&self, id: Option<String>) {
             {
                 let mut st = self.state.borrow_mut();
+                if st.paged {
+                    return;
+                }
                 st.selected = id
                     .as_deref()
                     .and_then(|id| st.layout.as_ref()?.note(id))
@@ -896,6 +1164,9 @@ mod imp {
 
         /// Focuses the canvas and selects the note under the click.
         fn clicked(&self, x: f64, y: f64) {
+            if self.state.borrow().paged {
+                return;
+            }
             let obj = self.obj();
             obj.grab_focus();
             let (hx, vy) = self.scroll_offset();
@@ -916,6 +1187,9 @@ mod imp {
 
         /// Handles the navigation keys, leaving shortcuts with a command modifier to the window.
         fn key_pressed(&self, key: gdk::Key, state: gdk::ModifierType) -> glib::Propagation {
+            if self.state.borrow().paged {
+                return glib::Propagation::Proceed;
+            }
             let command = gdk::ModifierType::CONTROL_MASK
                 | gdk::ModifierType::ALT_MASK
                 | gdk::ModifierType::SUPER_MASK

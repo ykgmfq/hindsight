@@ -15,7 +15,7 @@ use libadwaita::prelude::*;
 use crate::i18n::{ntr, tr};
 use crate::ui::dialogs;
 use crate::ui::overview::Overview;
-use crate::ui::score_canvas::{CANVAS_INSET, ScoreCanvas};
+use crate::ui::score_canvas::{CANVAS_INSET, ScoreCanvas, scroll_within};
 use crate::ui::score_words::{provenance_words, review_status_words};
 use crate::ui::window::open_button;
 use hindsight_app::present::errors::{ErrorContext, reason_sentence};
@@ -40,6 +40,7 @@ pub mod names {
     pub const HEADER_BADGE: &str = "score-status-badge";
     pub const ADD_TAKES: &str = "add-takes";
     pub const OPEN_BUTTON: &str = "score-open-score";
+    pub const FULL_SCREEN_BUTTON: &str = "score-full-screen";
     pub const CONSISTENCY_BANNER: &str = "consistency-banner";
     pub const ISSUE_LIST: &str = "consistency-issues";
     pub const ORIGIN_ROW: &str = "origin-row";
@@ -358,6 +359,9 @@ struct Inner {
     badge: gtk::Label,
     add_takes: gtk::Button,
     open_button: gtk::Button,
+    full_screen: gtk::Button,
+    score_scroller: gtk::ScrolledWindow,
+    score_column: gtk::Box,
     stack: adw::ViewStack,
     switcher: adw::ViewSwitcher,
     switcher_bar: adw::ViewSwitcherBar,
@@ -430,6 +434,14 @@ impl ScorePage {
         let open_button = open_button(names::OPEN_BUTTON);
         open_button.set_icon_name("document-open-symbolic");
         open_button.update_property(&[gtk::accessible::Property::Label(&tr("Open Score…"))]);
+        let full_screen = gtk::Button::builder()
+            .name(names::FULL_SCREEN_BUTTON)
+            .icon_name("view-fullscreen-symbolic")
+            .tooltip_text(tr("Full Screen (F11)"))
+            .action_name("win.fullscreen-score")
+            .visible(false)
+            .build();
+        full_screen.update_property(&[gtk::accessible::Property::Label(&tr("Full Screen"))]);
         let facts_toggle = gtk::ToggleButton::builder()
             .name(names::FACTS_TOGGLE)
             .icon_name("sidebar-show-symbolic")
@@ -446,6 +458,11 @@ impl ScorePage {
         header.pack_start(&title_box);
         header.pack_end(menu_button);
         header.pack_end(&add_takes);
+        // In its own box, so the narrow layout can drop it whatever the view says: the header
+        // has no room for it at the minimum width, and F11 still works.
+        let full_screen_slot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        full_screen_slot.append(&full_screen);
+        header.pack_end(&full_screen_slot);
 
         let consistency = adw::Banner::builder()
             .name(names::CONSISTENCY_BANNER)
@@ -524,6 +541,8 @@ impl ScorePage {
             .vexpand(true)
             .child(&score_viewport)
             .build();
+        let score_scroller_handle = score_scroller.clone();
+        let score_column_handle = score_column.clone();
         let split = adw::OverlaySplitView::builder()
             .name(names::SPLIT)
             .sidebar_position(gtk::PackType::Start)
@@ -552,6 +571,15 @@ impl ScorePage {
             let sync = sync_toggle.clone();
             split.connect_collapsed_notify(move |_| sync());
             stack.connect_visible_child_name_notify(move |_| sync_toggle());
+        }
+        // Only the Score view can go full screen.
+        {
+            let button = full_screen.clone();
+            let sync = move |stack: &adw::ViewStack| {
+                button.set_visible(stack.visible_child_name().as_deref() == Some(views::SCORE));
+            };
+            sync(&stack);
+            stack.connect_visible_child_name_notify(sync);
         }
 
         let takes_list = gtk::ListBox::builder()
@@ -615,6 +643,7 @@ impl ScorePage {
         );
         breakpoint.add_setter(&switcher_bar, "reveal", Some(&true.to_value()));
         breakpoint.add_setter(&switcher, "visible", Some(&false.to_value()));
+        breakpoint.add_setter(&full_screen_slot, "visible", Some(&false.to_value()));
         bin.add_breakpoint(breakpoint);
         let overlay = adw::Breakpoint::new(
             adw::BreakpointCondition::parse(FACTS_OVERLAY_BELOW)
@@ -637,6 +666,9 @@ impl ScorePage {
             badge: header_badge,
             add_takes,
             open_button,
+            full_screen,
+            score_scroller: score_scroller_handle,
+            score_column: score_column_handle,
             stack,
             switcher,
             switcher_bar,
@@ -719,6 +751,50 @@ impl ScorePage {
     /// The view switcher bar at the bottom, for narrow windows.
     pub fn switcher_bar(&self) -> &adw::ViewSwitcherBar {
         &self.inner.switcher_bar
+    }
+
+    /// The **Full Screen** button of the header.
+    pub fn full_screen_button(&self) -> &gtk::Button {
+        &self.inner.full_screen
+    }
+
+    /// The scrolled window that moves the Score view's notation.
+    pub fn score_scroller(&self) -> &gtk::ScrolledWindow {
+        &self.inner.score_scroller
+    }
+
+    /// Where the canvas starts in the scrolled content, vertically.
+    fn canvas_top(&self) -> f64 {
+        let inner = &self.inner;
+        inner
+            .canvas
+            .compute_point(&inner.score_column, &gtk::graphene::Point::new(0.0, 0.0))
+            .map_or(0.0, |p| f64::from(p.y()))
+    }
+
+    /// The first measure of the first system whose bottom is below the top edge of what the
+    /// Score view shows, 0 without a layout. The card may scroll inside the page, the page may
+    /// scroll past the card, or both.
+    pub fn first_visible_measure(&self) -> usize {
+        let inner = &self.inner;
+        let past_card = (inner.score_scroller.vadjustment().value() - self.canvas_top()).max(0.0);
+        inner
+            .canvas
+            .measure_below(inner.canvas.vertical_offset() + past_card)
+    }
+
+    /// Scrolls the Score view so the system that holds `measure` is at the top, within what the
+    /// card and the page can scroll.
+    pub fn scroll_to_measure(&self, measure: usize) {
+        let inner = &self.inner;
+        let Some(top) = inner.canvas.system_top(measure) else {
+            return;
+        };
+        inner.canvas.scroll_to_measure(measure);
+        scroll_within(
+            &inner.score_scroller.vadjustment(),
+            self.canvas_top() + top - inner.canvas.vertical_offset(),
+        );
     }
 
     /// The name of the visible page of the view stack.

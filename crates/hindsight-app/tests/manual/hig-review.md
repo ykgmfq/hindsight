@@ -126,3 +126,17 @@ Passes: ___ of 10.
 ### Tuning
 If fewer than 9 pass, change the tier cut-offs (`ON_THE_BEAT`, `GRID`, `OVER`) in `crates/hindsight-app/src/present/onset.rs`, or the mark shapes, and repeat with new players.
 Record the final cut-offs in the spec (`specs/002-desktop-app/spec.md`, Deviation marks).
+
+## 4. Full-screen score on a real desktop (FR-037)
+
+The headless test compositor cannot show these.
+Run on GNOME with the fixture score `suite_prelude.musicxml` (several pages at the window size), and walk through steps 2 to 8 of section 3b of `specs/002-desktop-app/quickstart.md`.
+
+- [ ] F11 and the **Full Screen** header button fill the screen with one page and a one-line status (title, review status, "Page n of m"); nothing else is on screen, and the page does not move by itself over a minute.
+- [ ] The page keys, the click zones and a touch tap all turn the page, and the first and last pages stop quietly.
+- [ ] The compositor's own full-screen key ends the mode, and leaving by Escape or F11 restores the window as it was.
+- [ ] While the mode is on, `gnome-session-inhibit --list` names Hindsight with the reason "Reading the score", and after leaving the entry is gone.
+- [ ] A foot pedal or page turner that sends Page Down, Page Up or arrow keys turns the pages.
+- [ ] With Orca on, entering and each turn announce "Page n of m", and nothing else on the page is read.
+- [ ] In the Flatpak build the same idle hold appears (it goes through the Inhibit portal, so the manifest needs no new permission; record the result for [006-delivery](../../../../specs/006-delivery/spec.md)).
+- [ ] At 360 px wide the header has no Full Screen button and F11 still works.

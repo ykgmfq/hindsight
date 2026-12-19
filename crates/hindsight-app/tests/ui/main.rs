@@ -16,6 +16,7 @@ mod support;
 mod adaptive;
 mod canvas;
 mod compositor;
+mod fullscreen;
 mod gate;
 mod import;
 mod keyboard;
@@ -56,6 +57,7 @@ fn all_tests() -> Vec<Test> {
     let mut tests = Vec::new();
     tests.extend(adaptive::tests());
     tests.extend(canvas::tests());
+    tests.extend(fullscreen::tests());
     tests.extend(import::tests());
     tests.extend(keyboard::tests());
     tests.extend(takes::tests());

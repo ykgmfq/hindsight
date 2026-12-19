@@ -387,6 +387,7 @@ pub fn shortcuts_window(parent: &impl IsA<gtk::Window>) -> gtk::ShortcutsWindow 
             (tr("Close Window"), "<Control>w"),
             (tr("Quit"), "<Control>q"),
             (tr("Main Menu"), "F10"),
+            (tr("Enter or leave the full-screen score"), "F11"),
             (tr("Show the first view of a score"), "<Alt>1"),
             (tr("Show the second view of a score"), "<Alt>2"),
             (tr("Show the third view of a score"), "<Alt>3"),
@@ -411,12 +412,23 @@ pub fn shortcuts_window(parent: &impl IsA<gtk::Window>) -> gtk::ShortcutsWindow 
             (tr("Clear the selection"), "Escape"),
         ],
     );
+    let pages = shortcut_group(
+        &tr("Full-Screen Score"),
+        &[
+            (tr("Next page"), "Right Page_Down space"),
+            (tr("Previous page"), "Left Page_Up"),
+            (tr("First page"), "Home"),
+            (tr("Last page"), "End"),
+            (tr("Leave the full-screen score"), "Escape"),
+        ],
+    );
     let section = gtk::ShortcutsSection::builder()
         .section_name("shortcuts")
         .title(tr("Shortcuts"))
         .build();
     section.add_group(&general);
     section.add_group(&canvas);
+    section.add_group(&pages);
     let window = gtk::ShortcutsWindow::builder()
         .transient_for(parent)
         .modal(true)

@@ -9,5 +9,6 @@ pub mod import;
 pub mod loss;
 pub mod marks;
 pub mod onset;
+pub mod pages;
 pub mod palette;
 pub mod take_status;

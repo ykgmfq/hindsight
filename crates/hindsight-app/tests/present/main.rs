@@ -7,5 +7,6 @@ mod glance;
 mod import;
 mod loss;
 mod onset;
+mod pages;
 mod palette;
 mod take_status;

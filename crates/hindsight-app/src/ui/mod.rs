@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 pub mod dialogs;
+pub mod fullscreen_score;
 pub mod glance_panel;
 pub mod overview;
 pub mod preferences;
