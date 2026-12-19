@@ -666,7 +666,7 @@ impl SlotStack {
         let size_group = gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal);
         let card = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
-            .css_classes(["card"])
+            .css_classes([STACK_CLASS])
             .accessible_role(gtk::AccessibleRole::Group)
             .focusable(true)
             .build();
@@ -674,11 +674,7 @@ impl SlotStack {
             .name(names::DETAILS_PLACEHOLDER)
             .label(tr("Select a note to see how it was played"))
             .wrap(true)
-            .justify(gtk::Justification::Center)
-            .margin_start(18)
-            .margin_end(18)
-            .margin_top(24)
-            .margin_bottom(24)
+            .xalign(0.0)
             .css_classes(["dim-label"])
             .build();
         card.append(&placeholder);
@@ -694,10 +690,8 @@ impl SlotStack {
             let column = gtk::Box::builder()
                 .orientation(gtk::Orientation::Vertical)
                 .spacing(6)
-                .margin_start(12)
-                .margin_end(12)
-                .margin_top(10)
-                .margin_bottom(10)
+                .margin_top(8)
+                .margin_bottom(8)
                 .visible(false)
                 .build();
             let slot = Slot::new(GaugeSize::Regular, labels, &size_group);
@@ -783,6 +777,9 @@ pub struct Playing {
     pub heading: String,
     pub cells: [Option<FigureCell>; 3],
 }
+
+/// The CSS class of the panel's details, so tests can find them.
+pub const STACK_CLASS: &str = "details-stack";
 
 /// The CSS class of a row's wrapping box, so tests and styles can find the rows.
 pub const ROW_CLASS: &str = "figure-row";

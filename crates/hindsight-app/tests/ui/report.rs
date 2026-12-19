@@ -30,7 +30,8 @@ use libadwaita::prelude::*;
 use crate::i18n::tr;
 use crate::support::{self, TempDir, TestSession};
 use crate::ui::glance_panel::{
-    GlancePanel, Playing, ROW_CLASS, SlotStack, comparison_line, version_line, wrap_box,
+    GlancePanel, Playing, ROW_CLASS, STACK_CLASS, SlotStack, comparison_line, version_line,
+    wrap_box,
 };
 use crate::ui::scale_gauge::{GaugeSize, ScaleGauge, gauge_extent};
 use crate::ui::score_canvas::ScoreCanvas;
@@ -1941,7 +1942,7 @@ fn milliseconds_change_no_size() {
 }
 
 /// The room left of a column's content on the right edge of the card in the panel.
-const COLUMN_MARGIN: i32 = 12;
+const COLUMN_MARGIN: i32 = 0;
 
 /// The gauges that are drawn below `root`: each is at least as long as its minimum, the small
 /// ones exactly that long, and in the panel each fills the row's width up to the card's inner edge.
@@ -1967,10 +1968,10 @@ fn assert_gauges_full(root: &gtk::Widget, expected: usize, step: &str) {
             continue;
         }
         let mut card = gauge.parent();
-        while let Some(c) = card.clone().filter(|c| !c.has_css_class("card")) {
+        while let Some(c) = card.clone().filter(|c| !c.has_css_class(STACK_CLASS)) {
             card = c.parent();
         }
-        let card = card.expect("the gauge is in the card");
+        let card = card.expect("the gauge is in the details");
         let b = bounds_in(gauge.upcast_ref(), &card).expect("placed");
         let gap = card.width() - (b[0] + b[2]);
         assert!(
