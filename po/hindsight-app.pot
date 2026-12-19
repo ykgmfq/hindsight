@@ -1074,6 +1074,11 @@ msgstr ""
 msgid "Show or Hide the Side Panel"
 msgstr ""
 
+#: crates/hindsight-app/src/ui/score_page.rs:435
+#: crates/hindsight-app/src/ui/score_page.rs:438
+msgid "Show or Hide the Score Details"
+msgstr ""
+
 #: crates/hindsight-app/src/ui/take_page.rs:434
 msgid "Note details"
 msgstr ""

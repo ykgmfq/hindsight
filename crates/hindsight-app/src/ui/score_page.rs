@@ -27,6 +27,9 @@ use hindsight_app::session::{Session, takes_refusal};
 /// Narrower than this the view switcher moves from the header to the bottom bar.
 const SWITCHER_BAR_BELOW: &str = "max-width: 480sp";
 
+/// Narrower than this the score facts overlay the notation instead of sitting beside it.
+const FACTS_OVERLAY_BELOW: &str = "max-width: 720sp";
+
 /// Widget names, so tests can find widgets by name.
 pub mod names {
     pub const PAGE: &str = "score-page";
@@ -44,6 +47,8 @@ pub mod names {
     pub const STRUCTURE_ROW: &str = "written-structure-row";
     pub const ORDER_ROW: &str = "playing-order-row";
     pub const CANVAS: &str = "score-canvas";
+    pub const SPLIT: &str = "score-split";
+    pub const FACTS_TOGGLE: &str = "score-facts-toggle";
     pub const TAKE_LIST: &str = "take-list";
 }
 
@@ -425,9 +430,19 @@ impl ScorePage {
         let open_button = open_button(names::OPEN_BUTTON);
         open_button.set_icon_name("document-open-symbolic");
         open_button.update_property(&[gtk::accessible::Property::Label(&tr("Open Score…"))]);
+        let facts_toggle = gtk::ToggleButton::builder()
+            .name(names::FACTS_TOGGLE)
+            .icon_name("sidebar-show-symbolic")
+            .tooltip_text(tr("Show or Hide the Score Details"))
+            .visible(false)
+            .build();
+        facts_toggle.update_property(&[gtk::accessible::Property::Label(&tr(
+            "Show or Hide the Score Details",
+        ))]);
         let header = adw::HeaderBar::new();
         header.set_title_widget(Some(&switcher));
         header.pack_start(&open_button);
+        header.pack_start(&facts_toggle);
         header.pack_start(&title_box);
         header.pack_end(menu_button);
         header.pack_end(&add_takes);
@@ -480,13 +495,23 @@ impl ScorePage {
             .css_classes(["card"])
             .build();
 
+        // The facts sit in a sidebar, so the notation gets the width and the height.
+        let facts_column = gtk::Box::new(gtk::Orientation::Vertical, 12);
+        facts_column.set_margin_top(12);
+        facts_column.set_margin_bottom(12);
+        facts_column.set_margin_start(12);
+        facts_column.set_margin_end(12);
+        facts_column.append(&issues_box);
+        facts_column.append(&facts);
+        let facts_sidebar = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .child(&facts_column)
+            .build();
         let score_column = gtk::Box::new(gtk::Orientation::Vertical, 12);
         score_column.set_margin_top(12);
         score_column.set_margin_bottom(12);
         score_column.set_margin_start(12);
         score_column.set_margin_end(12);
-        score_column.append(&issues_box);
-        score_column.append(&facts);
         score_column.append(&canvas_scroller);
         // The viewport allocates the natural height, so the canvas card shows the whole layout and
         // the page, not the card, scrolls.
@@ -499,8 +524,35 @@ impl ScorePage {
             .vexpand(true)
             .child(&score_viewport)
             .build();
-        let score_tab = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        score_tab.append(&score_scroller);
+        let split = adw::OverlaySplitView::builder()
+            .name(names::SPLIT)
+            .sidebar_position(gtk::PackType::Start)
+            .min_sidebar_width(280.0)
+            .max_sidebar_width(380.0)
+            .sidebar(&facts_sidebar)
+            .content(&score_scroller)
+            .build();
+        let score_tab = split.clone();
+        split
+            .bind_property("show-sidebar", &facts_toggle, "active")
+            .bidirectional()
+            .sync_create()
+            .build();
+        // The toggle only matters while the facts overlay the notation on the Score view.
+        let sync_toggle = {
+            let (split, stack, toggle) = (split.clone(), stack.clone(), facts_toggle.clone());
+            move || {
+                toggle.set_visible(
+                    split.is_collapsed()
+                        && stack.visible_child_name().as_deref() == Some(views::SCORE),
+                );
+            }
+        };
+        {
+            let sync = sync_toggle.clone();
+            split.connect_collapsed_notify(move |_| sync());
+            stack.connect_visible_child_name_notify(move |_| sync_toggle());
+        }
 
         let takes_list = gtk::ListBox::builder()
             .name(names::TAKE_LIST)
@@ -564,6 +616,13 @@ impl ScorePage {
         breakpoint.add_setter(&switcher_bar, "reveal", Some(&true.to_value()));
         breakpoint.add_setter(&switcher, "visible", Some(&false.to_value()));
         bin.add_breakpoint(breakpoint);
+        let overlay = adw::Breakpoint::new(
+            adw::BreakpointCondition::parse(FACTS_OVERLAY_BELOW)
+                .expect("valid breakpoint condition"),
+        );
+        overlay.add_setter(&split, "collapsed", Some(&true.to_value()));
+        overlay.add_setter(&split, "show-sidebar", Some(&false.to_value()));
+        bin.add_breakpoint(overlay);
 
         let page = adw::NavigationPage::builder()
             .name(names::PAGE)
