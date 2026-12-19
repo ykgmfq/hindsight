@@ -1,8 +1,8 @@
-# Implementation Plan: Desktop app, one loaded score, a glanceable take page and a full-screen score
+# Implementation Plan: Desktop app, one loaded score, a glanceable take page, a full-screen score and symbols in the note details
 
 **Branch**: `002-desktop-app` | **Date**: 2026-12-19 | **Spec**: [spec.md](spec.md)
 
-**Input**: The 2026-12-18 revision of the living spec (one loaded score FR-033, no Notes view, a take page of notation plus a collapsible side panel FR-034, the inferred concert pitch FR-035, onset deviation as a note fraction FR-036), all delivered, and the 2026-12-19 clarifications: a full-screen mode of the Score view, read page by page (FR-037). Items 1 to 4 below are delivered; item 5 is the new work.
+**Input**: The 2026-12-18 revision of the living spec (one loaded score FR-033, no Notes view, a take page of notation plus a collapsible side panel FR-034, the inferred concert pitch FR-035, onset deviation as a note fraction FR-036), all delivered, and the 2026-12-19 clarifications: a full-screen mode of the Score view, read page by page (FR-037). Items 1 to 4 below are delivered; item 5 is built (see tasks); item 6 is the new work: the 2026-12-19 clarifications on symbols in the note details (FR-038) and on the precision of every shown number (FR-039).
 
 ## Summary
 
@@ -19,6 +19,10 @@ The delivered app (GTK 4 and libadwaita over the in-process engine) changes in f
    - A new `ui/fullscreen_score.rs` holds that canvas, the status line and the page-turn input. The window gets a third root-stack page for it, a `win.fullscreen-score` action (F11, header button), and switches every other action off while the mode is on.
    - While the mode is on the screen is kept from blanking, since the player reads while playing ([R12](research.md)).
 
+6. **Symbols in the note details, and restrained numbers.** The selected note's details (side panel and one-line version) become readable at a glance, and every number shown is rounded to a useful step ([R14 to R17](research.md), [contract](contracts/detail-symbols.md)).
+   - A new pure module `present::symbols` maps each value of a note's details to a symbol (▲ ▼ ◀ ▶, a neutral dot, ✓ ○ ◌), a note value (quarter to thirty-second) and the plain words that become its tooltip and screen-reader text. `present::onset` gives the note value and drops "about"; `present::format` rounds to whole cents, 10 ms, whole qpm and whole percent.
+   - A new `ui/symbol_icon.rs` draws the symbols itself, in the notation's palette hues, with the Bravura outlines the notation crate already holds for the note symbols, so no system font is needed ([R14](research.md)). The details rows and the one-line version are built from it; the direction words leave the visible text and become the tooltip.
+   - Nothing changes in the engine, the notation crate or the Overview, take states and review status.
 ## Technical Context
 
 **Language/Version**: Rust 1.100.1 (pinned in `rust-toolchain.toml`), edition from the workspace
@@ -27,7 +31,7 @@ The delivered app (GTK 4 and libadwaita over the in-process engine) changes in f
 
 **Storage**: None. The session is the unit of use (FR-027); the engine holds everything in memory.
 
-**Testing**: `cargo test` for `tests/present` (pure wording, new `glance.rs`), `tests/marks.rs`, `tests/gate.rs`; the `ui` test target (custom harness, private headless compositor, ADR 0024) for windows, dialogs and layout; manual checks in `tests/manual` (Orca, HIG, a real full-screen run on GNOME, the idle inhibit). New: `tests/present/pages.rs` (pagination, anchors) and `tests/ui/fullscreen.rs` (enter and leave, page turns, status line, disabled actions, place kept both ways).
+**Testing**: `cargo test` for `tests/present` (pure wording, new `glance.rs` and `symbols.rs`, updated `format.rs` and `onset.rs`), `tests/marks.rs`, `tests/gate.rs`; the `ui` test target (custom harness, private headless compositor, ADR 0024) for windows, dialogs and layout; manual checks in `tests/manual` (Orca, HIG, a real full-screen run on GNOME, the idle inhibit). New: `tests/present/pages.rs` (pagination, anchors) and `tests/ui/fullscreen.rs` (enter and leave, page turns, status line, disabled actions, place kept both ways), `tests/present/symbols.rs` (value to symbol, note value, words) and, in `tests/ui/report.rs`, the details cells (symbol, tooltip, announced text, one-line version, milliseconds byline). `tests/present/palette.rs` gains a contrast check of the symbol hues on the panel's card background ([R14](research.md)).
 
 **Target Platform**: GNOME 47 or later on Linux, x86_64 and aarch64, native executable, sandbox-clean.
 
@@ -35,9 +39,9 @@ The delivered app (GTK 4 and libadwaita over the in-process engine) changes in f
 
 **Performance Goals**: SC-004 (interactions under 100 ms while analysing) and SC-003 stay as they are. Opening a score creates one engine (a thread and a temp directory) and must feel immediate.
 
-**Constraints**: Silence rule untouched; the ear-training gate must cover every new figure, including the header's concert pitch and the onset fractions and their millisecond byline. No engine or CLI change by this feature (it uses the 2.1.0 fields, `onset_deviation_beats` and `rhythm_beats`). All new text goes through `tr`/`ntr`. The full-screen pages must never move by themselves (FR-003): a page changes only on a key, click or tap, a resize or a text-scale change (which re-cut the pages and keep the place, [R9](research.md)). They draw the written notation only: no marks, no selection, no report data.
+**Constraints**: Silence rule untouched; the ear-training gate must cover every new figure, including the header's concert pitch and the onset fractions and their millisecond byline. No engine or CLI change by this feature (it uses the 2.1.0 fields, `onset_deviation_beats` and `rhythm_beats`). All new text goes through `tr`/`ntr`. The full-screen pages must never move by themselves (FR-003): a page changes only on a key, click or tap, a resize or a text-scale change (which re-cut the pages and keep the place, [R9](research.md)). They draw the written notation only: no marks, no selection, no report data. The symbols and tooltips of the details are built from the rows the ear-training gate already covers, so they show nothing the rows do not, and the announced text stays words and never depends on the tooltip (FR-030, FR-038).
 
-**Scale/Scope**: One user, one score, pieces up to about 3,000 unfolded notes, a few dozen takes. About a dozen source files changed for items 1 to 4, one removed (`notes_table.rs`), one more ceased to be a widget (`score_list.rs`). Item 5 adds three files (`present/pages.rs`, `ui/fullscreen_score.rs`, tests) and touches `score_canvas.rs`, `score_page.rs` and `window.rs`. Pagination runs over at most a few hundred systems, once per layout.
+**Scale/Scope**: One user, one score, pieces up to about 3,000 unfolded notes, a few dozen takes. About a dozen source files changed for items 1 to 4, one removed (`notes_table.rs`), one more ceased to be a widget (`score_list.rs`). Item 5 adds three files (`present/pages.rs`, `ui/fullscreen_score.rs`, tests) and touches `score_canvas.rs`, `score_page.rs` and `window.rs`. Pagination runs over at most a few hundred systems, once per layout. Item 6 adds two files (`present/symbols.rs`, `ui/symbol_icon.rs`) plus tests, and touches `present/format.rs`, `present/compare.rs` (its "shown" figures follow the new steps), `present/onset.rs`, `ui/take_page.rs` (details rows and the one-line version), `ui/overview.rs` and `ui/glance_panel.rs` (rounded figures), and `ui/score_page.rs` (percent).
 
 ## Constitution Check
 
@@ -54,7 +58,7 @@ The delivered app (GTK 4 and libadwaita over the in-process engine) changes in f
 | Compiled codebase, single process, in-process calls | Pass | One process, at most one live engine for the loaded score, plus a staged one for the length of an import. |
 | Dev workflow | Pass | Principle I check recorded above; analysis and reference logic are not touched, so no new fixture takes are needed. |
 
-Post-design re-check: the data model ([data-model.md](data-model.md)) adds only presentation values, a loaded-score slot that owns the engine, a staged slot, and the window's full-screen state (UI only, nothing in the session or the engine). No gate changes.
+Post-design re-check: the data model ([data-model.md](data-model.md)) adds only presentation values, a loaded-score slot that owns the engine, a staged slot, and the window's full-screen state (UI only, nothing in the session or the engine). The symbols of item 6 add presentation values and one widget (`SymbolIcon`) and read only rows the gate already covers. No gate changes.
 
 ## Project Structure
 
@@ -70,7 +74,8 @@ specs/002-desktop-app/
 ├── contracts/
 │   ├── glance-presentation.md
 │   ├── onset-presentation.md
-│   └── fullscreen-score.md
+│   ├── fullscreen-score.md
+│   └── detail-symbols.md
 └── tasks.md             # /speckit-tasks
 ```
 
@@ -84,8 +89,9 @@ crates/hindsight-app/
 │   │   ├── glance.rs         # NEW: tiles, concert pitch, left-out line (pure)
 │   │   ├── onset.rs          # NEW: beats to note fraction, tiers, group mean and spread (pure)
 │   │   ├── pages.rs          # NEW (full screen): systems to pages, place by first measure (pure)
+│   │   ├── symbols.rs        # NEW (details): value to symbol, note value, tooltip words (pure)
 │   │   ├── marks.rs          # onset tiers follow onset.rs; MS_TIER_CUTS removed
-│   │   ├── format.rs         # millisecond helpers stay for the byline
+│   │   ├── format.rs         # whole cents, 10 ms, whole qpm and percent (FR-039); tenths helpers go
 │   │   ├── import.rs         # Duplicate outcome becomes AlreadyLoaded
 │   │   ├── loss.rs           # loss text reused for the Replace Score? dialog
 │   │   └── mod.rs
@@ -94,6 +100,7 @@ crates/hindsight-app/
 │       ├── score_page.rs     # gains Open Score… and the main menu in its header; Full Screen button (Score view only)
 │       ├── score_canvas.rs   # paged mode: one page, inert; first visible measure, scroll to measure
 │       ├── fullscreen_score.rs # NEW: paged canvas, status line, page-turn keys and click zones
+│       ├── symbol_icon.rs    # NEW (details): draws the symbols and note values; the value cell widget
 │       ├── score_list.rs     # REMOVED; the word helpers move to ui/score_words.rs
 │       ├── take_page.rs      # view stack, summary sections removed; side panel added
 │       ├── notes_table.rs    # REMOVED
@@ -105,6 +112,7 @@ crates/hindsight-app/
 │   ├── present/glance.rs     # NEW
 │   ├── present/onset.rs      # NEW
 │   ├── present/pages.rs      # NEW (full screen)
+│   ├── present/symbols.rs    # NEW (details); format.rs, onset.rs, palette.rs updated
 │   ├── ui/fullscreen.rs      # NEW (full screen)
 │   ├── ui/                   # score-list and Notes-table tests removed or rewritten
 │   └── manual/hig-review.md  # Orca note details check
@@ -119,3 +127,4 @@ docs/adr/0028-…               # NEW: an engine lives exactly as long as its sc
 
 No constitution violations. The one non-obvious design cost, a staged engine per import, is justified in [research R1](research.md).
 The second design cost is a paged mode inside `ScoreCanvas`, which is already about 1,100 lines: the alternative, a separate page widget, would copy the render-node cache and the item painting. The mode is a handful of fields and one branch in `paint`, `measure` and the input handlers, and it is justified in [research R10](research.md).
+The third is a small widget that draws symbols, instead of writing them as text: the note symbols (sixteenth and thirty-second) are missing from most fonts, and the same drawing then gives every symbol the notation's own shape ([research R14](research.md)).

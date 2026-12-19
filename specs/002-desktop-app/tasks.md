@@ -1,11 +1,11 @@
 ---
 
-description: "Task list for the 2026-12-18 revision of the desktop app and the 2026-12-19 full-screen score"
+description: "Task list for the 2026-12-18 revision of the desktop app, the 2026-12-19 full-screen score and the symbols in the note details"
 ---
 
-# Tasks: Desktop app, one loaded score, a glanceable take page and a full-screen score
+# Tasks: Desktop app, one loaded score, a glanceable take page, a full-screen score and symbols in the note details
 
-**Input**: [spec.md](spec.md), [plan.md](plan.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/glance-presentation.md](contracts/glance-presentation.md), [contracts/onset-presentation.md](contracts/onset-presentation.md), [contracts/fullscreen-score.md](contracts/fullscreen-score.md), [quickstart.md](quickstart.md)
+**Input**: [spec.md](spec.md), [plan.md](plan.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/glance-presentation.md](contracts/glance-presentation.md), [contracts/onset-presentation.md](contracts/onset-presentation.md), [contracts/fullscreen-score.md](contracts/fullscreen-score.md), [contracts/detail-symbols.md](contracts/detail-symbols.md), [quickstart.md](quickstart.md)
 
 **Tests**: included. The project's existing suites reference the removed widgets, so they must be rewritten anyway, and the plan names new tests (`tests/present/glance.rs`, the replace flow, the panel).
 
@@ -181,6 +181,44 @@ description: "Task list for the 2026-12-18 revision of the desktop app and the 2
 
 ---
 
+## Phase 11: Symbols in the note details and restrained numbers (FR-038, FR-039; serves US3 and US4)
+
+**Goal**: the selected note's details read at a glance (a direction symbol and a note symbol instead of "early"/"1/16", a symbol before the status word, the direction words in a tooltip), and every number the app shows is rounded to a useful step: whole cents, 10 ms, whole percent (plan item 6, [research](research.md) R14 to R17). No engine, session or notation-crate change.
+
+**Independent Test**: [quickstart.md](quickstart.md) section 3c.
+
+**Note**: these tasks were added after the others were done, so their IDs follow Phase 10's; the order below is the execution order, and Phase 11 sits before Polish only to keep the stories together. `app/` stands for `crates/hindsight-app/`. The cell fields are those of [data-model.md](data-model.md) "Details cells".
+
+### Tests
+
+- [ ] T069 [P] [US3] In `app/tests/present/format.rs`, rewrite the cases for the steps of FR-039 and [research.md](research.md) R15: `cents` and `cents_text` in whole cents with the sign kept, ±0.4 reads "0" with no sign, ±0.5 rounds away from zero; `ms`, `ms_text` and `ms_unsigned` to the nearest 10 ms (4 reads "0", 5 reads "10", -15 reads "-20"); `percent` and `percent_signed` whole; `qpm` unchanged; non-finite values still read as the dash; the `cents_step` and `ms_step` helpers equal the shown text. The tenths and whole-millisecond helper cases go
+- [ ] T070 [P] [US3] In `app/tests/present/onset.rs`, drop "about" from every expected wording (for example "1/16 note late") and add the `note` field of the [onset contract](contracts/onset-presentation.md): `ThirtySecond`, `Sixteenth`, `Eighth`, `Quarter` for the four grid rows, none for "on the beat" and for "over 1/4 note"; the byline reads in 10 ms steps
+- [ ] T071 [P] [US3] Create `app/tests/present/symbols.rs` (register it in `app/tests/present/main.rs`): one case per row of [contracts/detail-symbols.md](contracts/detail-symbols.md) for `cents_cell`, `onset_cell`, `status_cell` and `missed_cell` (`Cell.symbol`, `Cell.note`, `Cell.over`, `Cell.text`, `Cell.words`, both signs, the neutral dot for a rounded zero, the six onset cases, the dash for a missing figure), and `Symbol::role` for every symbol
+- [ ] T072 [P] [US3] In `app/tests/present/compare.rs`, make the cases follow the shown figures: two notes whose cents differ by under half a cent, or whose milliseconds fall in one 10 ms step, count as equal; a difference that crosses a step counts as changed; a different result digest still gives `Changed` even when no shown figure differs, and equal digests still give `Same` ([research](research.md) R15)
+- [ ] T073 [P] [US3] In `app/tests/present/palette.rs`, add the check of [research.md](research.md) R14: each of `Sharp`, `Flat`, `Early`, `Late`, `Attention` and `Ink` reaches 3:1 against `card(style)` in every style (the function of T079). Expect it to fail for some dark or high-contrast hue until T079 adjusts the palette
+- [ ] T074 [P] [US3] In `app/tests/ui/report.rs` and `app/tests/ui/gate.rs`, update the details checks for [contracts/detail-symbols.md](contracts/detail-symbols.md): select a flat, early, wrong-pitch playing and assert each cell's symbol, visible text, tooltip and accessible description; `details_text` and the announced text hold the words (for example "17 cents flat", "1/16 note early", "Wrong pitch") and no symbol characters or "about"; the one-line version under the notation (panel hidden) shows the same cells; the milliseconds byline appears only with the preference on and in 10 ms steps; with ear training on and no rating, no cell, tooltip or announcement exists (FR-023)
+
+### Implementation
+
+- [ ] T075 [US3] In `app/src/present/format.rs`, apply [research.md](research.md) R15: the named constants `CENTS_STEP`, `MS_STEP`, `PERCENT_STEP`; whole cents, 10 ms and whole percent in `cents`, `cents_unsigned`, `cents_text`, `ms`, `ms_unsigned`, `ms_text`, `percent` and `percent_signed`; zero never carries a sign; replace `cents_tenths`, `ms_whole` and `tenths_text` by `cents_step` and `ms_step` returning the rounded value in whole steps
+- [ ] T076 [US3] In `app/src/present/compare.rs`, make `shown` use `cents_step` and `ms_step` so "N of M notes differ" counts the notes whose shown figures differ (T072); the digest rule is unchanged
+- [ ] T077 [US3] Create `app/src/present/symbols.rs` (declare it in `app/src/present/mod.rs`): `Symbol` with `role()`, `NoteValue` and `Cell` as in data-model.md (`Symbol`, `NoteValue`, `Cell.symbol`, `Cell.note`, `Cell.over`, `Cell.text`, `Cell.words`), and `cents_cell`, `onset_cell`, `status_cell`, `missed_cell` per the contract; the symbol follows the rounded cents, `Cell.words` for an onset is `OnsetFigure.words`, and every string goes through `tr`
+- [ ] T078 [US3] In `app/src/present/onset.rs`, remove "about" from the wording (`tr("{fraction} note early")` and `late`), add `OnsetFigure.note: Option<NoteValue>` from the grid index (none for "on the beat" and "over"), keep `direction` and `tier` for the marks, and update the doc comments
+- [ ] T079 [US3] In `app/src/present/palette.rs`, add `card(style) -> Rgba`, the boxed-list row colour of each style (Adwaita `card_bg_color`: white in light and high contrast, `#3d3d3d` in dark), and nudge any hue that fails T073, keeping the canvas check (3:1) and the distinctness tests passing; note the changed hues in the doc comment
+- [ ] T080 [US3] Create `app/src/ui/symbol_icon.rs` (declare it in `app/src/ui/mod.rs`) per [research.md](research.md) R14 and the contract's widget section: `SymbolIcon` painting each `Symbol` (triangle, chevron, dot, check, ring, dashed ring) and each `NoteValue` (Bravura `NoteheadBlack`, stem, `Flag8thUp` to `Flag32ndUp` from `hindsight_notation::Glyph`, placed with `stem_up_se`) with a cairo path in the palette colour of the current style, sized in `em`, `accessible-role` presentation, repainting on `StyleManager` changes; and `figure_cell(&Cell) -> gtk::Widget` (icons, ">" for `Cell.over`, `Cell.text`, tooltip and accessible description set to `Cell.words`, `focusable`)
+- [ ] T081 [US3] In `app/src/ui/take_page.rs`, change `DetailRow` to carry a `Cell` (data-model.md `DetailRow.cell`, replacing `value`), build the cents, onset and status rows with the cells of T077 in `note_detail_rows` (the missed row with `missed_cell`), make `details_text` read `label` and `Cell.words` only, build the details list rows and the one-line version under the notation (`update_chrome`: `details_line` becomes a `gtk::Box` of the same cells) with `figure_cell`, and keep the milliseconds byline under the onset cell only with the preference on
+- [ ] T082 [US4] Update the remaining call sites and their tests for the steps of T075: `app/src/ui/overview.rs` (cents mean and spread, millisecond byline), `app/src/ui/glance_panel.rs` (tuning offset, the comparison sentence "Result changed: tuning offset {a} → {b} cents…"), `app/src/ui/score_page.rs` (progress percent), and the tests under `app/tests/ui/` that expect a decimal cents figure (`overview.rs`, `report.rs`, `takes.rs`, `walkthrough.rs`)
+- [ ] T083 Run `app/tests/present`, `app/tests/marks.rs` and the `ui` target (T069 to T074), and fix failures; the marks' tiers must not change, since they use the unrounded values
+
+**Checkpoint**: the details show symbols and note symbols with the direction words in the tooltip, no figure carries a decimal, and the quickstart's section 3c steps 1 to 5 pass in the real app.
+
+### Close-out
+
+- [ ] T084 [P] Regenerate `po/hindsight-app.pot` with `tools/update-pot.sh` for the changed and new strings (the "about" wording goes), and extend `app/tests/manual/hig-review.md` with the checks the headless compositor cannot show: the tooltip on hover and on Tab focus ([research](research.md) R16), Orca reading words and not symbol names, the symbols in dark and high-contrast styles, and the touch-only limitation noted for the usability test (SC-008)
+- [ ] T085 Run `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` in the devcontainer, then walk through [quickstart.md](quickstart.md) section 3c in the real app, including a run without the Bravura font installed
+
+---
+
 ## Phase 10: Polish & cross-cutting
 
 - [X] T035 [P] Write `docs/adr/0027-take-page-is-one-view-with-a-side-panel.md` (decision of research R2 and R5; "Supersedes 0022")
@@ -207,6 +245,7 @@ description: "Task list for the 2026-12-18 revision of the desktop app and the 2
 - **US2** needs T013 (it edits the same session code). **US3** needs T017 (the page lives in the new window) except its pure parts T022 and T024. **US4** needs T017. **US5** needs T004, T005 and T028.
 - **Phase 8 (onset)** needs T028 (details and announcement), T032 (Overview) and T034 (gate); T043 to T045 and T046 may start at once. T047 to T050 need T046; T049 and T050 need T048.
 - **Phase 9 (full-screen score)** has no dependency on the open Polish tasks and needs only the finished window and canvas. T054 to T056 and T057 may start at once; T058 needs T057; T059 needs T058; T060 may run beside T059; T061 needs T059 and T060; T062 needs T061; T063 may run beside T061.
+- **Phase 11 (symbols and precision)** needs Phases 8 and 9 done (it changes `onset.rs`, `take_page.rs` and the details they built). T069 to T074 and T075 may start at once; T076 needs T075; T077 needs T075 (it rounds cents); T078 needs T077 (`NoteValue`); T079 may run beside T077; T080 needs T077 and T079; T081 needs T077, T078 and T080; T082 needs T075; T083 follows T069 to T082; T084 and T085 follow T083.
 - **Polish** follows the stories it documents; T035 to T039 may start once US3 is done; T052 and T053 follow Phase 8; T065 to T068 follow Phase 9.
 
 ### Within a story
@@ -220,6 +259,7 @@ Tests first and failing, then presentation (`present/`), then session, then widg
 - US3: T022, T023 and T024 start early; T025 runs beside T024 once the types exist.
 - Phase 8: T043, T044 and T045 (tests, different files) beside T046; then T047, T048 and T050 touch different files and may run together once T046 exists.
 - Phase 9: T054, T055 and T056 (tests, different files) beside T057; T060 beside T059; T063 beside T061.
+- Phase 11: T069 to T074 (tests, different files) beside T075 and T079; then T076 and T082 (different files) beside T077; T084 runs once T083 passes, beside the first part of T085.
 - Polish: T035, T036, T038, T039, T052, T065 and T066.
 
 ```text
@@ -232,10 +272,10 @@ Example, US3 in parallel:
 
 1. **MVP = Phases 1 to 3 (US1)**: one loaded score and the replace flow; the rest of the app works as before.
 2. Add **US2** (guard against stale tasks) and **US3** (the take page): both are P1 and together deliver the revision's visible value. Validate with the quickstart after each.
-3. **US4** and **US5** are small follow-ups; **Phase 8** adds the onset fractions on top of them; **Phase 9** adds the full-screen score (FR-037) on top of the Score view; **Polish** closes with the ADRs, the catalogue and the manual checks.
+3. **US4** and **US5** are small follow-ups; **Phase 8** adds the onset fractions on top of them; **Phase 9** adds the full-screen score (FR-037) on top of the Score view; **Phase 11** adds symbols in the note details and the rounding of every number (FR-038, FR-039); **Polish** closes with the ADRs, the catalogue and the manual checks.
 4. When delivered, run `/speckit-wrapup-finish` so the living spec absorbs the revision and the plan, research and task files are removed.
 
 ## Notes
 
 - `[P]` tasks touch different files; tasks in `session.rs`, `window.rs` and `take_page.rs` are sequential.
-- Commit after each phase checkpoint. No engine or CLI code changes in this feature (Phases 8 and 9 read fields and notation the app already has); if one appears necessary, stop and revisit [research R1](research.md).
+- Commit after each phase checkpoint. No engine or CLI code changes in this feature (Phases 8, 9 and 11 read fields and notation the app already has); if one appears necessary, stop and revisit [research R1](research.md).

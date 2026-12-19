@@ -81,7 +81,7 @@ All unknowns from the plan's Technical Context are settled here. Nothing is left
 
 ## R8. Onset deviation as a note fraction
 
-**Decision**: the app does not compute timing in beats. The engine gives it: `ReportNote.onset_deviation_beats` per note and `GroupStat.rhythm_beats` per group (quarter notes at the note's local tempo, early negative, late positive; engine API 2.1.0, analysis 1.2.0, FR-029 of 001, ADR 0027 of the engine). The new `present::onset` divides by 4 for whole notes, rounds to the 1/32, 1/16, 1/8, 1/4 grid by arithmetic midpoints, reads "on the beat" under 1/64 and "over 1/4 note" above 1/4 ([contract](contracts/onset-presentation.md)). Mark tiers use the same function, so a mark and its text agree. A Preferences switch (`show_milliseconds`, owned by the session beside `ear_training`, off by default) adds the engine's milliseconds as a byline.
+**Decision**: the app does not compute timing in beats. The engine gives it: `ReportNote.onset_deviation_beats` per note and `GroupStat.rhythm_beats` per group (quarter notes at the note's local tempo, early negative, late positive; engine API 2.1.0, analysis 1.2.0, FR-029 of 001, ADR 0027 of the engine). The new `present::onset` divides by 4 for whole notes, rounds to the 1/32, 1/16, 1/8, 1/4 grid by arithmetic midpoints, reads "on the beat" under 1/64 and "over 1/4 note" above 1/4 (written without "about", FR-036; in the details the fraction is shown as a note symbol, R14 and R17) ([contract](contracts/onset-presentation.md)). Mark tiers use the same function, so a mark and its text agree. A Preferences switch (`show_milliseconds`, owned by the session beside `ear_training`, off by default) adds the engine's milliseconds as a byline.
 
 **Rationale**:
 - The engine's figure uses the tempo of the fitted curve at that note, so a fast passage and a slow one with the same millisecond error give different fractions, which is what the player reads in the score. Converting in the app with one global tempo would be wrong in a run with drift.
@@ -157,3 +157,55 @@ The place survives a re-cut by an **anchor**: the first measure of the page last
 **Decision**: on each page turn and on entering, the page announces "Page n of m" through `Accessible::announce`, and the status line labels are ordinary labels. The paged canvas keeps the accessible role and label of the Score view's canvas ("Score notation"). The mode does not add a text form of the notes: the Score view already has none, and the full-screen score is for reading the staff by eye.
 
 **Rationale**: it follows the existing announce path (R5), gives a non-visual user the position and the way out, and adds no surface to test beyond the announced string.
+
+## R14. Drawing the symbols instead of writing them as text
+
+**Decision**: the details show their symbols through a small widget, `SymbolIcon` in `ui/symbol_icon.rs`, that paints them with GTK's snapshot (a cairo path), not as characters in a label. The shapes are the notation's own: a triangle up or down, a chevron left or right, a dot, a check mark, a solid ring and a dashed ring. The note symbols (quarter, eighth, sixteenth and thirty-second) are a Bravura notehead plus a stem and, from the eighth on, a flag, taken from the outlines `hindsight_notation::Glyph` already exposes (`NoteheadBlack`, `Flag8thUp` to `Flag32ndUp`) and placed with `stem_up_se`. Colours come from `present::palette` by the same roles as the marks (`Sharp`, `Flat`, `Early`, `Late`, `Ink`), so a symbol and its mark on the notation have one hue in light, dark and high-contrast styles. The widget has a fixed size in `em`, so it follows the text scale, and it is `accessible-role: presentation`: the words are carried by the row (R16).
+
+**Rationale**:
+- FR-038 forbids relying on a system font for the note symbols, and the Unicode musical symbols for a sixteenth and a thirty-second note (U+1D161, U+1D162) are missing from the fonts of many systems and would show as empty boxes. Drawing them from outlines the app already ships needs no font and no new dependency.
+- Drawing every symbol the same way gives one weight and one baseline, where ▲ ◀ ● ✓ ○ ◌ written as text come from different fallback fonts and sit at different heights.
+- The notation crate stays untouched: the outlines are public API, and the mapping of a value to a symbol lives in the app (`present::symbols`).
+
+**Contrast check**: the palette's 3:1 target is against the notation's canvas (white, or `#242424` in dark). The details sit on boxed-list rows, whose card colour is different (`#3d3d3d` in dark). `tests/present/palette.rs` therefore checks the six hues against the card colour of each style too, and the palette is nudged for any hue that falls short. This is a risk to confirm, not an assumption.
+
+**Alternatives considered**:
+- *Unicode characters in the labels* (the form of the spec's examples). Rejected for the font reason above and for uneven rendering.
+- *Ship a symbol font.* A second font to license and load for ten shapes; the outlines already exist.
+- *Pre-rendered images.* Cannot follow the style's hues or the text scale.
+
+## R15. How coarse the numbers are
+
+**Decision**: `present::format` rounds to the steps of FR-039: whole cents (`cents`, `cents_unsigned`, `cents_text`), milliseconds to the nearest 10 (`ms`, `ms_unsigned`, `ms_text`), whole percent (`percent`, `percent_signed`); `qpm` and the concert pitch in Hz are whole already. The steps are named constants at the top of the module (`CENTS_STEP = 1`, `MS_STEP = 10`, `PERCENT_STEP = 1`). Zero is shown as "0" without a sign, and the sign and the direction symbol follow the rounded value, so "-0.4 cents" is neither "-0" nor a flat triangle but "0" with the neutral dot. The tenths helpers (`tenths_text`, `cents_tenths`, `ms_whole`) are replaced by `cents_step` and `ms_step`, which return the rounded value in whole steps, and their tests are rewritten against the new steps.
+
+**Rationale**: the tracker's cent figures are not stable below a few cents and a player cannot hear a tenth of a cent. Onset detection works on frames of about 10 ms (a hop of 512 samples at 44.1 kHz is 11.6 ms), so single milliseconds are false precision, and 10 ms also keeps the opt-in byline short. One module owns the steps, so the details, the Overview, the About dialog's comparison line and the Score page's percent agree and the usability test can change them in one place.
+
+**Where it applies**: the note details (`take_page.rs`), the Overview's cents mean and spread and its millisecond byline (`overview.rs`), the About dialog's tuning offset and its comparison sentence (`glance_panel.rs`), and the Score page's progress percent (`score_page.rs`).
+
+**Consequences**:
+- The tier cut-offs of the marks use the engine's unrounded values (`marks.rs`, `onset.rs`), so a coarser display never moves a mark between tiers.
+- `present::compare` counts a note as differing when its **shown** figures differ (its `shown` helper says so: "as the details panel shows them"), so it switches from tenths and whole milliseconds to `cents_step` and `ms_step`. Otherwise "3 of 40 notes differ" could name notes whose figures look equal. "Same result" still rests on the result digest, so a real engine difference is never called the same; with equal shown figures the sentence reads "Result changed … 0 of 40 notes differ", as it can today. The comparison sentence quotes the tuning offset in whole cents.
+- Findings keep the engine's wording and figures (Assumptions), so a finding may still quote a decimal.
+
+**Alternatives considered**: five cents (what a listener can tell apart) is too coarse for a figure the player compares across takes; half a cent keeps a decimal for little gain; a step per figure in Preferences is a setting nobody asked for (YAGNI).
+
+## R16. Words in a tooltip, and the keyboard
+
+**Decision**: each details row is built from a `Cell { symbol, note, text, words }` (contract [detail-symbols](contracts/detail-symbols.md)). The visible cell is the symbol, the note symbol where there is one, and `text` (the signed whole cents; empty for an onset; the status word). `words` ("17 cents flat", "1/16 note early", "on the beat", "Wrong pitch") is the cell's tooltip and its accessible description. The row's accessible text, and the announcement when a note is selected, are still built from `words` alone (`details_text`), so nothing depends on the tooltip. Each cell is focusable (`focusable: true`) so that Tab reaches it and GTK shows the tooltip on keyboard focus; the cells are in the order of the rows, after the list's own focus handling for the details host.
+
+**Rationale**: the spec puts the words in the tooltip "on hover and on keyboard focus" (FR-038). GTK 4 shows a widget's tooltip on keyboard focus only when the widget can take focus and the tooltip is shown by the keyboard-driven tooltip path, which differs between GTK versions, so this is confirmed in the manual check below, with the accessible description as the guaranteed route.
+
+**Touch**: a tooltip needs hover or focus, so a touch-only player does not see the words. The status keeps its word (so the least readable value is written out), the direction symbols are unambiguous shapes, and screen readers get words; accepted, and noted for the usability test (SC-008).
+
+**Manual check** (`tests/manual/hig-review.md`): hover shows the tooltip; Tab to a cell shows it; Orca reads the words and not the symbols.
+
+**Alternatives considered**: a popover on click (an extra step for something that should be at a glance); showing the words on selection of a row (rows are not selectable).
+
+## R17. What "over 1/4 note" and "on the beat" look like
+
+**Decision**: the onset's visible cell is the direction symbol and the note symbol of the rounded value. Under 1/64 note it is the neutral dot alone ("on the beat"). Over 1/4 note it is the direction symbol, a ">" and the quarter note, with the words "over 1/4 note early" as the tooltip. The cents cell has the same neutral dot for a figure that rounds to zero.
+
+**Rationale**: the spec gives the note symbol for four values and a word for the other two; a dot and a "greater than" sign are the least new vocabulary that keeps the six cases apart. The "over" wording only leaves the visible text, as the direction words do.
+
+**Alternatives considered**: a second note symbol for "half note" (a value the grid does not have); an ellipsis (reads as "more", but not as "more than a quarter").
+

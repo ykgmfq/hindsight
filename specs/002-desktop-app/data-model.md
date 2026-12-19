@@ -73,3 +73,17 @@ Rules are in the [full-screen contract](contracts/fullscreen-score.md).
 ## Removed
 
 `SummarySection` and its `Plain` kind, `report_sections`, the take page's `ViewStack`, `NotesTable` (`notes_table.rs`) and `ScoreList` as a widget. `SectionKind::Comparison` and `SectionKind::History` live on in the About dialog.
+
+## Details cells (`present::symbols`)
+
+Presentation values only; nothing is stored, and the session and the engine are unchanged.
+
+| Value | Fields | Rules |
+|---|---|---|
+| `Symbol` | `Sharp`, `Flat`, `Early`, `Late`, `Neutral`, `Correct`, `WrongPitch`, `Missed` | `role()` gives the palette role (the marks' roles) |
+| `NoteValue` | `Quarter`, `Eighth`, `Sixteenth`, `ThirtySecond` | from the onset grid; none for "on the beat" and "over 1/4" |
+| `Cell` | `symbol`, `note`, `over`, `text`, `words` | `words` is the tooltip, the accessible description and the announced text; a figure the engine did not give has no symbol and the dash |
+| `DetailRow` | `label`, `cell`, `byline` | `cell` replaces the former `value` string; a row without a cell heads the rows below it |
+
+Rounding steps are constants in `present::format` (`CENTS_STEP`, `MS_STEP`, `PERCENT_STEP`); a symbol follows the rounded value, never the raw one.
+
