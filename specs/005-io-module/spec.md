@@ -1,6 +1,6 @@
 # IO Module
 
-**Status**: Living spec (delivered 2026-12-14)
+**Status**: Living spec (delivered 2026-12-19)
 **Origin**: 005-io-module
 
 This is the contract for how audio gets into Hindsight.
@@ -19,14 +19,6 @@ The IO module (`hindsight-io`, the only part that depends on a multimedia librar
 It also defines the interface that operating-system capture implementations fill in, with one backend per platform.
 The only backend is PipeWire on Linux, and it is built into every Linux build.
 No client uses capture yet.
-
-## Clarifications
-
-### Session 2026-12-19
-
-- Q: Should the PipeWire backend always be built on Linux, or only when a build option turns it on? → A: Always built on Linux; `native_backend()` returns it there, and capture is unavailable only on platforms without a backend.
-- Q: How should the PipeWire backend be tested? → A: Without a server, tests cover conversion and error handling with a fake; in addition, one test captures a known tone from a virtual input on a real PipeWire server and skips with a clear message when none is reachable.
-- Q: When a Linux machine has no reachable PipeWire server, or no input device, what should a request for capture report? → A: `Unavailable` with a plain message, at request time, before any recording starts and with no input stream opened.
 
 The player-visible product is unchanged: the player adds the same files and gets the same reports.
 What the split buys is that the analysis can be built, tested and reasoned about without any multimedia library, and that recording inside the app can be added without touching the analysis.
@@ -74,12 +66,16 @@ The only real backend is PipeWire on Linux, and nothing in the application uses 
 
 **Independent test**: register a test-only stand-in capture backend that delivers a known tone, and use it as the audio source for a take, with no change to the engine and no audio device.
 Then ask for the real capture source on a build that has no backend and confirm it reports that capture is unavailable.
+On Linux, capture a known tone from a virtual input of a private PipeWire server and check that it reaches the engine as a take.
 
 **Acceptance scenarios**:
 
 1. **Given** a stand-in capture backend, **When** it is used as an audio source, **Then** its stream reaches the engine through the same path as a file's stream.
 2. **Given** a platform with no capture backend, **When** a client asks for the capture source, **Then** it is told plainly that capture is not available, and no audio device is opened.
 3. **Given** the application as delivered, **When** it runs, **Then** it never opens an audio input device.
+4. **Given** Linux with a reachable PipeWire server that has an input, **When** a client asks for the native capture source, **Then** it receives an idle source and no input stream has been opened; and **When** a capture is begun and ended, **Then** the stream reaches the engine in the seam format.
+5. **Given** Linux where PipeWire is not running, or has no input, **When** a client asks for the native capture source, **Then** it is told which of the two is missing, before any recording starts.
+6. **Given** a capture on the PipeWire backend, **When** the input disappears or is blocked, **Then** the capture fails with a specific reason and never yields an analysable take.
 
 ## Edge cases
 
@@ -91,7 +87,7 @@ Then ask for the real capture source on a build that has no backend and confirm 
 - The audio format changes in the middle of a source: the IO module converts every part to the seam format, or, if it cannot, fails with a specific reason rather than yielding mixed content.
 - A very long recording is handled as a stream, within the size and duration limits, without a second full copy in memory beyond what analysis already needs.
 - A stored copy was deleted or altered since it was added: re-analysis fails with a specific reason and earlier results are kept.
-- A capture device disappears or is blocked by the system (future capture): the source reports a specific failure, and a failed capture never yields an analysable take.
+- A capture device disappears or is blocked by the system: the source reports a specific failure, and a failed capture never yields an analysable take.
 - Capture is requested on a platform with no backend: capture is reported as unavailable, and file-based sources keep working.
 - Capture is requested on Linux, but PipeWire is not running or has no input: capture is reported as unavailable with a message naming which, before any recording starts, and file-based sources keep working.
 
@@ -141,11 +137,12 @@ Then ask for the real capture source on a build that has no backend and confirm 
   It implements the capture interface of FR-015 and nothing else: no client uses it yet.
 - **FR-026**: The PipeWire backend MUST be verifiable in two ways.
   Its conversion and error handling MUST be covered by tests that need no PipeWire server.
-  A further test MUST capture a known tone from a virtual input on a real PipeWire server, and MUST skip with a clear message when no server is reachable, so builds without PipeWire still pass.
+  A further test MUST capture a known tone from a virtual input on a real PipeWire server that the test starts privately, so that the machine's own audio input is never opened.
+  It MUST skip with a clear message when PipeWire's server programs are not installed, so machines without them still pass.
 - **FR-027**: When a client asks for the native capture source on Linux, the PipeWire backend MUST check, before any recording starts, that a PipeWire server is reachable and has an input.
   If not, the request MUST fail as `Unavailable` with a plain message that says which is missing ("PipeWire is not running" or "no audio input found").
   The check connects to the server and lists inputs, and MUST NOT open an input stream.
-  A device that disappears or is blocked during a recording stays `StreamFailed`, as for any backend.
+  The answer is advisory: a device that disappears or is blocked before or during a recording is `StreamFailed`, as for any backend.
 - **FR-018**: The capture interface MUST be exercisable by a test-only stand-in backend, so that the path from a capturing source to the engine is covered by tests without hardware.
 - **FR-019**: The capture interface and its use in the audio source API MUST keep the rule that nothing derived from a performance is available while the take is being captured.
   The stream of a source that is still capturing MUST be usable only for recording the take, and analysis MUST start only after the take has ended.
@@ -226,7 +223,7 @@ File failures keep the categories and wording they had before the split.
 | `Interrupted` | file prepare | `interrupted` | `not_analysable`, `source_failed` |
 | `UndecodableMedia` | file prepare, open, read | `undecodable_media` | `not_analysable`, `decode_error` |
 | `NoAudioTrack` | file prepare | `no_audio_track` | `not_analysable`, `source_failed` |
-| `StreamFailed` | any read | `interrupted` | `not_analysable`, `source_failed` |
+| `StreamFailed` | capture start, any read | `interrupted` | `not_analysable`, `source_failed` |
 | `StreamEndedEarly` | engine length check, sources | `internal` | `not_analysable`, `source_failed` |
 | `FormatMismatch` | stream checks | `internal` | `not_analysable`, `source_failed` |
 | `StoredCopyChanged` | file open | `internal` | `failed`, `stored_copy_changed` |
@@ -270,6 +267,14 @@ It reports decoder version `none` and keeps no stored copy.
   On Linux, asking for the native capture source first checks the server and its inputs (FR-027) and returns `Unavailable` with a plain message if either is missing.
   On a platform with no backend, it returns `Unavailable` ("audio capture is not available on this build") without opening anything.
   File sources are unaffected.
+- **PipeWire backend**:
+  - It records the system's default audio input, takes the rate and channels the input has, and converts nothing itself: the one converter does every conversion.
+  - Beginning a capture returns once the input is streaming, and fails as `StreamFailed` if it cannot start in a few seconds.
+  - Reading returns promptly, possibly with no samples yet, and returns a failure only after the samples received before it.
+  - An input that disappears during a capture is `StreamFailed` ("the audio input was disconnected", or the server's own message).
+  - It creates only an input stream: no output, monitor, meter or tap, so nothing is played or shown while the player plays (FR-019).
+  - Dropping a source that is capturing releases the input.
+  - `PIPEWIRE_REMOTE` and `XDG_RUNTIME_DIR` select the server, as for any PipeWire client; tests rely on that to use a private server.
 - A live source cannot be re-opened.
   A later capture feature ends a capture by writing its stored copy, and the take is then attached through a file source over that copy.
 - The test-only stand-in backend produces a tone in a different native format (44.1 kHz stereo).
@@ -304,8 +309,8 @@ The change to the engine's contract, made first:
 - **SC-007**: Every rejection reason that a client could get for a file before the split is still produced, with the same category and wording, in 100% of the rejection tests.
 - **SC-008**: Re-analysing a stored take gives the same result as before the split when the same decoder version is used, in 100% of fixtures.
   When the stored copy is missing or altered, 100% of attempts fail with a specific reason and change nothing.
-
-- **SC-009**: On a machine with a reachable PipeWire server, a known tone captured through the PipeWire backend arrives at the engine in the seam format with the tone's pitch within 5 Hz of 440 Hz (the tolerance of the stand-in backend test), and the same test skips, not fails, on a machine without one.
+- **SC-009**: On a machine with PipeWire's server programs installed, a 440 Hz tone captured from a virtual input of a private server through the PipeWire backend arrives at the engine in the seam format with a pitch within 5 Hz of 440 Hz, and the machine's own audio input is never opened.
+  The same test skips, not fails, on a machine without those programs.
 
 ## Assumptions and constraints
 
@@ -316,6 +321,8 @@ The change to the engine's contract, made first:
 - What a capture writes as the stored copy of its take (a file, since FR-023 allows no stored samples) is decided in the later capture feature.
   So are the platforms that get a backend first, the device-selection experience and the recording controls.
 - The silence rule (Principle I) is structural: no client captures or gives feedback yet, and FR-019 makes silence part of the capture interface.
+- The Flatpak sandbox grants no access to the audio server, so there the PipeWire check reports `Unavailable`.
+  The feature that records must add that permission and amend the delivery spec's permission set.
 
 ## Out of scope
 
@@ -334,3 +341,4 @@ The change to the engine's contract, made first:
 - [0017 A file source re-hashes its stored copy whenever a take is re-opened](../../docs/adr/0017-stored-copy-is-verified-when-a-take-is-reopened.md)
 - [0018 A capture source offers no read access until the capture has ended](../../docs/adr/0018-live-capture-offers-no-read-access-until-it-ends.md)
 - [0019 The engine guards every stream, and a failing stream leaves no partial analysis](../../docs/adr/0019-the-engine-guards-every-stream.md)
+- [0033 The PipeWire capture backend runs its own loop thread, and selection is a connect-time probe](../../docs/adr/0033-pipewire-backend-runs-its-own-loop-thread.md)
