@@ -1,4 +1,4 @@
-//! The Preferences dialog. Both settings live in the session, so no GSettings schema is
+//! The Preferences dialog. All settings live in the session, so no GSettings schema is
 //! involved and the dialog works while no score is loaded.
 
 use std::cell::Cell;
@@ -8,6 +8,8 @@ use gtk4 as gtk;
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
+use hindsight_app::present::symbols::{CentsRange, OnsetRange};
+
 use crate::i18n::tr;
 use crate::session::Session;
 
@@ -16,6 +18,32 @@ pub mod names {
     pub const DIALOG: &str = "preferences-dialog";
     pub const EAR_TRAINING: &str = "ear-training-switch";
     pub const MILLISECONDS: &str = "milliseconds-switch";
+    pub const CENTS_RANGE: &str = "cents-range-row";
+    pub const ONSET_RANGE: &str = "onset-range-row";
+}
+
+/// The cents ranges in the order the row offers them.
+const CENTS_RANGES: [CentsRange; 3] = [CentsRange::Narrow, CentsRange::Normal, CentsRange::Wide];
+
+/// The onset ranges in the order the row offers them; there is no wide one.
+const ONSET_RANGES: [OnsetRange; 2] = [OnsetRange::Narrow, OnsetRange::Normal];
+
+/// A combo row that offers `options` and starts at `selected`.
+fn combo_row(
+    name: &str,
+    title: String,
+    subtitle: String,
+    options: &[String],
+    selected: usize,
+) -> adw::ComboRow {
+    let options: Vec<&str> = options.iter().map(String::as_str).collect();
+    adw::ComboRow::builder()
+        .name(name)
+        .title(title)
+        .subtitle(subtitle)
+        .model(&gtk::StringList::new(&options))
+        .selected(selected as u32)
+        .build()
 }
 
 /// The dialog, not yet shown. The switch starts at the session's current setting.
@@ -43,7 +71,7 @@ pub fn build_with(
         .name(names::MILLISECONDS)
         .title(tr("Show milliseconds beside note fractions"))
         .subtitle(tr(
-            "Add the onset in milliseconds under each fraction of a note.",
+            "Add the milliseconds to each onset's tooltip and to the Overview.",
         ))
         .active(session.show_milliseconds())
         .build();
@@ -54,9 +82,49 @@ pub fn build_with(
         });
     }
 
+    let cents = combo_row(
+        names::CENTS_RANGE,
+        tr("Cents scale range"),
+        tr("The outermost value of the scale: 25, 50 or 100 cents either way."),
+        &[tr("Narrow"), tr("Normal"), tr("Wide")],
+        CENTS_RANGES
+            .iter()
+            .position(|r| *r == session.cents_range())
+            .unwrap_or(1),
+    );
+    {
+        let session = session.clone();
+        cents.connect_selected_notify(move |row| {
+            if let Some(range) = CENTS_RANGES.get(row.selected() as usize) {
+                session.set_cents_range(*range);
+            }
+        });
+    }
+
+    let onset = combo_row(
+        names::ONSET_RANGE,
+        tr("Onset scale range"),
+        tr("The outermost value of the scale: 1/8 or 1/4 note either way."),
+        &[tr("Narrow"), tr("Normal")],
+        ONSET_RANGES
+            .iter()
+            .position(|r| *r == session.onset_range())
+            .unwrap_or(1),
+    );
+    {
+        let session = session.clone();
+        onset.connect_selected_notify(move |row| {
+            if let Some(range) = ONSET_RANGES.get(row.selected() as usize) {
+                session.set_onset_range(*range);
+            }
+        });
+    }
+
     let group = adw::PreferencesGroup::new();
     group.add(&switch);
     group.add(&milliseconds);
+    group.add(&cents);
+    group.add(&onset);
     let page = adw::PreferencesPage::new();
     page.add(&group);
 

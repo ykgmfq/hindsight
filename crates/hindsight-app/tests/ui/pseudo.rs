@@ -557,7 +557,7 @@ fn takes_and_take_page() {
         "Analysed",
         "Your concert pitch. The marks are measured against it.",
         "About this analysis",
-        "Select a note to see its exact figures",
+        "Select a note to see how it was played",
         "Takes included",
         "By pitch",
     ]);

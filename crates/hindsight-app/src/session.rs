@@ -19,6 +19,7 @@ use crate::i18n::tr;
 use crate::present::errors::{ErrorContext, error_sentence};
 use crate::present::gate::{Visibility, gate};
 use crate::present::import::{ImportOutcome, PendingImport};
+use crate::present::symbols::{CentsRange, OnsetRange};
 
 /// How often analyses are re-read while some is queued or running.
 const POLL_INTERVAL: Duration = Duration::from_millis(200);
@@ -139,6 +140,8 @@ pub struct Session {
     staged: RefCell<Option<Loaded>>,
     ear_training: Cell<bool>,
     show_milliseconds: Cell<bool>,
+    cents_range: Cell<CentsRange>,
+    onset_range: Cell<OnsetRange>,
     generation: Cell<u64>,
     /// Oldest first.
     pub report_history: RefCell<HashMap<TakeId, Vec<ReportRecord>>>,
@@ -167,6 +170,8 @@ impl Session {
         Ok(Session {
             ear_training: Cell::new(config.ear_training_enabled),
             show_milliseconds: Cell::new(false),
+            cents_range: Cell::new(CentsRange::default()),
+            onset_range: Cell::new(OnsetRange::default()),
             config,
             loaded: RefCell::new(None),
             staged: RefCell::new(None),
@@ -240,6 +245,31 @@ impl Session {
     /// Stores the setting and tells the pages, which show every onset figure again.
     pub fn set_show_milliseconds(&self, show: bool) {
         if self.show_milliseconds.replace(show) != show {
+            self.notify();
+        }
+    }
+
+    /// How far the cents scale of a note's details reaches. Presentation only: it belongs to the
+    /// player like the milliseconds setting and no engine knows it.
+    pub fn cents_range(&self) -> CentsRange {
+        self.cents_range.get()
+    }
+
+    /// Stores the range and tells the pages, which redraw every scale.
+    pub fn set_cents_range(&self, range: CentsRange) {
+        if self.cents_range.replace(range) != range {
+            self.notify();
+        }
+    }
+
+    /// How far the onset scale of a note's details reaches.
+    pub fn onset_range(&self) -> OnsetRange {
+        self.onset_range.get()
+    }
+
+    /// Stores the range and tells the pages, which redraw every scale.
+    pub fn set_onset_range(&self, range: OnsetRange) {
+        if self.onset_range.replace(range) != range {
             self.notify();
         }
     }

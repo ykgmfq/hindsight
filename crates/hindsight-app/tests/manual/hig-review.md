@@ -147,12 +147,16 @@ The headless test compositor cannot show these.
 Run on an analysed take with a flat or sharp note, an early or late note, a wrong-pitch note and a missed note, and walk through section 3c of `specs/002-desktop-app/quickstart.md`.
 
 - [ ] Hovering a figure in the details shows its words as a tooltip ("17 cents flat", "1/16 note early", "Wrong pitch"), and so does pressing Tab until the figure has focus.
-- [ ] Orca reads the words of each figure and not the scales or the names of the symbols (no "scale", "triangle", "chevron", "dot" or "ring"), in the panel and in the line under the notation.
-- [ ] The status symbols and note symbols are legible and keep their colours in the light, dark and high-contrast styles, on the panel's rows and under the notation; the sixteenth and thirty-second note symbols show their flags.
+- [ ] Orca reads the words of each figure and not the scales or the names of the symbols (no "scale", "triangle", "chevron", "dot" or "ring"), in the panel and in the line under the notation; blank slots are not read and take no focus.
+- [ ] The status symbols are legible and keep their colours in the light, dark and high-contrast styles, on the panel's rows and under the notation. No text stands beside a scale.
 - [ ] The scales (cents and onset) show the line, the ticks, the hollow target ring in the middle and the filled value marker in the light, dark and high-contrast styles; the target ring and the ticks stay visible, and a marker on the target reads as a filled ring.
 - [ ] The scales and the symbols follow the text scale (try 150 % and 200 %), and no row is cut off; at the largest scale the target ring and the marker still tell apart.
 - [ ] At 360 px wide the line under the notation shows both small scales, wrapping onto a second row rather than dropping one or reaching past the window.
-- [ ] A value past an end (a cents figure beyond ±50, an onset over 1/4 note) puts the marker on that end with the heavier end-stop, and the figure beside it keeps the true amount.
+- [ ] A value past an end of the range in use (cents beyond the span, an onset past 1/8 note on the narrow range or past 1/4 note on the normal one) puts the marker on that end with the heavier end-stop, and the tooltip keeps the true amount.
+- [ ] Clicking quickly through notes at a real frame rate moves nothing: the side panel and the line under the notation keep their size, and every scale and status keeps its place, whether the note was played once, several times or missed, and with nothing selected.
+- [ ] Resizing the window by hand from wide to 360 px moves the label and the status word onto the next line before any scale is shortened, and the break falls at the same width for every note.
+- [ ] The three cents ranges (narrow, normal, wide) and the two onset ranges (narrow, normal) in Preferences change only the tick spacing; the scales keep their length and stay readable at a large text scale and in the dark and high-contrast styles.
+- [ ] With the milliseconds switch on, the tooltip of an onset on keyboard focus reads the fraction and the milliseconds, and nothing visible changes size.
 - [ ] A note played twice shows a pair of scales for each playing.
 - [ ] They show with no Bravura or music font installed on the system.
 - [ ] No figure carries a decimal: cents are whole, milliseconds are in steps of ten and percentages are whole, in the details, the Overview, the About dialog's comparison and the Score page's progress.

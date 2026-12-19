@@ -9,6 +9,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gtk::gdk;
+use gtk::prelude::GtkWindowExt;
 use gtk4 as gtk;
 use hindsight_app::present::compare::{ComparisonOutcome, ReportComparison};
 use hindsight_app::present::errors::{ErrorContext, reason_sentence};
@@ -17,7 +18,7 @@ use hindsight_app::present::glance::Glance;
 use hindsight_app::present::import::PendingImport;
 use hindsight_app::present::marks::{OccurrenceChoice, marks};
 use hindsight_app::present::onset;
-use hindsight_app::present::symbols::{self, NoteValue, ScaleKind, Symbol};
+use hindsight_app::present::symbols::{self, CentsRange, ScaleKind, Symbol};
 use hindsight_app::session::{ImportReply, Session};
 use hindsight_core::{
     AnalysisState, DeclaredProvenance, EngineConfig, MatchStatus, Outcome, ReviewStatus, ScoreId,
@@ -28,11 +29,16 @@ use libadwaita::prelude::*;
 
 use crate::i18n::tr;
 use crate::support::{self, TempDir, TestSession};
-use crate::ui::glance_panel::{comparison_line, version_line};
-use crate::ui::scale_gauge::{GaugeSize, ScaleGauge};
+use crate::ui::glance_panel::{
+    GlancePanel, Playing, ROW_CLASS, SlotStack, comparison_line, version_line, wrap_box,
+};
+use crate::ui::scale_gauge::{GaugeSize, ScaleGauge, gauge_extent};
 use crate::ui::score_canvas::ScoreCanvas;
 use crate::ui::symbol_icon::{Shape, SymbolIcon, figure_cell, names as symbol_names};
-use crate::ui::take_page::{self, Content, TakePage, cents_cell, onset_byline, onset_cell};
+use crate::ui::take_page::{
+    self, Content, DetailRow, DetailStyle, PLAYING_SLOTS_MAX, TakePage, cents_cell, onset_cell,
+    playing_slots,
+};
 use crate::{Test, test_app};
 
 #[path = "../support/reports.rs"]
@@ -57,6 +63,34 @@ pub fn tests() -> Vec<Test> {
         Test::new(
             "report::hidden_panel_leaves_the_pitch_and_a_details_line",
             hidden_panel,
+        ),
+        Test::new(
+            "report::playing_slots_count_the_most_playings_of_a_note",
+            slot_counts,
+        ),
+        Test::new(
+            "report::details_keep_their_place_while_clicking_through_notes",
+            details_stay_in_place,
+        ),
+        Test::new(
+            "report::details_keep_their_place_for_every_kind_of_note",
+            details_stay_in_place_for_every_kind,
+        ),
+        Test::new(
+            "report::blank_slots_are_neither_announced_nor_focusable",
+            blank_slots,
+        ),
+        Test::new(
+            "report::the_milliseconds_change_no_size",
+            milliseconds_change_no_size,
+        ),
+        Test::new(
+            "report::scales_keep_their_length_while_the_window_narrows",
+            scales_keep_their_length,
+        ),
+        Test::new(
+            "report::the_label_breaks_at_the_same_width_for_every_note",
+            label_breaks_alike,
         ),
         Test::new(
             "report::occurrence_switcher_only_with_several_occurrences",
@@ -430,47 +464,67 @@ fn details_and_announce() {
     for label in ["Pitch", "Measure", "Beat", "String", "Position"] {
         assert!(rows.iter().all(|r| r.label != tr(label)), "{rows:?}");
     }
-    assert_eq!(cell(&tr("Deviation (cents)")), cents_cell(note));
-    assert_eq!(cell(&tr("Onset")), onset_cell(note));
+    let style = DetailStyle::default();
+    assert_eq!(
+        cell(&tr("Deviation (cents)")),
+        cents_cell(note, style.cents)
+    );
+    assert_eq!(
+        cell(&tr("Onset")),
+        onset_cell(note, style.onset, style.milliseconds)
+    );
     assert_eq!(cell(&tr("Status")), symbols::status_cell(note.status));
 
-    // The fraction is the details' onset figure and the milliseconds stay out until asked for.
+    // No number stands beside a scale: the amount is the tooltip. The milliseconds stay out
+    // until asked for.
+    let cents = cents_cell(note, style.cents);
+    assert!(cents.text.is_empty() && cents.symbol.is_none());
     let beats = note.onset_deviation_beats.expect("a beats figure");
-    assert_eq!(onset_cell(note).words, onset::note_fraction(beats).words);
-    let byline = onset_byline(note).expect("milliseconds");
-    assert!(rows.iter().all(|r| r.byline.is_empty()), "{rows:?}");
+    let ms = format::ms_magnitude_text(note.onset_deviation_ms.expect("milliseconds").abs());
+    let plain = onset_cell(note, style.onset, false);
+    assert_eq!(plain.words, onset::note_fraction(beats).words);
+    assert!(plain.text.is_empty());
     let text = s.page.details_text();
-    assert!(!text.contains(&byline), "{text}");
+    assert!(!text.contains(&ms), "{text}");
     assert!(!text.contains("(ms)"), "{text}");
-    assert!(text.contains(&onset_cell(note).words), "{text}");
-    assert!(text.contains(&cents_cell(note).words), "{text}");
+    assert!(text.contains(&plain.words), "{text}");
+    assert!(text.contains(&cents.words), "{text}");
     assert!(!text.contains("about"), "{text}");
     assert_eq!(s.page.announcements().last(), Some(&text));
     // The words are the tooltip of the figure's cell.
-    assert!(has(&all_text(s.page.page()), &cents_cell(note).words));
+    let shown = all_text(s.page.page());
+    assert!(has(&shown, &cents.words));
+    assert!(has(&shown, &plain.words));
+    assert!(!has(&shown, &ms), "{shown:?}");
     // The panel is open, so the one-line details under the notation stay hidden.
     assert!(!s.page.details_line().is_visible());
 
-    // The setting adds the milliseconds under the fraction, in the rows and in the text that is
-    // announced next, and takes them away again.
+    // The setting adds the milliseconds to the onset words, in the rows, the tooltip and the text
+    // that is announced next, and takes them away again.
     s.ts.session.set_show_milliseconds(true);
     s.page.refresh();
+    let with_ms = onset_cell(note, style.onset, true);
+    assert_eq!(with_ms.words, format!("{}, {ms}", plain.words));
+    assert_eq!(with_ms.scale, plain.scale, "the scale does not change");
     let rows = s.page.detail_rows();
     let onset_row = rows.iter().find(|r| r.label == tr("Onset")).unwrap();
-    assert_eq!(onset_row.cell, Some(onset_cell(note)));
-    assert_eq!(onset_row.byline, byline);
+    assert_eq!(onset_row.cell, Some(with_ms.clone()));
     let text = s.page.details_text();
-    assert!(
-        text.contains(&format!("{}, {byline}", onset_cell(note).words)),
-        "{text}"
-    );
-    assert!(has(&all_text(s.page.page()), &byline));
+    assert!(text.contains(&with_ms.words), "{text}");
+    assert!(has(&all_text(s.page.page()), &with_ms.words));
     s.page.select_note(&id);
     assert_eq!(s.page.announcements().last(), Some(&text));
     s.ts.session.set_show_milliseconds(false);
     s.page.refresh();
-    assert!(s.page.detail_rows().iter().all(|r| r.byline.is_empty()));
-    assert!(!has(&all_text(s.page.page()), &byline));
+    assert_eq!(
+        s.page
+            .detail_rows()
+            .iter()
+            .find(|r| r.label == tr("Onset"))
+            .and_then(|r| r.cell.clone()),
+        Some(plain)
+    );
+    assert!(!has(&all_text(s.page.page()), &ms));
 
     // Escape clears the selection and the panel.
     assert!(press(s.page.canvas(), gdk::Key::Escape));
@@ -493,7 +547,12 @@ fn hidden_panel() {
     assert!(!s.page.split_view().shows_sidebar());
     assert!(!s.page.panel_toggle().is_active());
     assert_eq!(s.page.header_title().subtitle(), pitch);
-    assert!(!s.page.details_line().is_visible(), "nothing is selected");
+    // The one-line version stands in for the panel, so it is there with nothing selected, holding
+    // only blank cells.
+    assert!(s.page.details_line().is_visible());
+    assert!(s.page.detail_rows().is_empty());
+    assert!(cell_widgets(s.page.details_line().upcast_ref()).is_empty());
+    assert!(gauges(s.page.details_line().upcast_ref()).is_empty());
 
     assert!(press(s.page.canvas(), gdk::Key::Right));
     let text = s.page.details_text();
@@ -507,6 +566,7 @@ fn hidden_panel() {
     for (widget, cell) in line.iter().zip(&expected) {
         assert_eq!(widget.tooltip_text().map(String::from), tooltip_of(cell));
         assert_eq!(shapes(widget), shapes_of(cell));
+        assert!(label_texts(widget).len() <= usize::from(cell.scale.is_none()));
     }
     // Both scales are there, in the small size, each at its cell's position.
     let line_gauges = gauges(s.page.details_line().upcast_ref());
@@ -569,11 +629,7 @@ fn shapes(widget: &gtk::Widget) -> Vec<Shape> {
 
 /// The shapes a cell is drawn with.
 fn shapes_of(cell: &symbols::Cell) -> Vec<Shape> {
-    cell.symbol
-        .map(Shape::Symbol)
-        .into_iter()
-        .chain(cell.note.map(Shape::Note))
-        .collect()
+    cell.symbol.map(Shape::Symbol).into_iter().collect()
 }
 
 /// The tooltip a cell has: its words, none without a figure.
@@ -616,38 +672,48 @@ fn details_cells() {
         Some(30.0),
         Some(1.0),
     );
+    let mut no_figures = reports::note("n4", "1", 1, 1, MatchStatus::Correct, None, None);
+    no_figures.string = None;
     let report = reports::analysed(
-        vec![flat_early, wrong],
+        vec![flat_early, wrong, no_figures],
         vec![reports::missed("n3", "1", 1)],
         vec![],
         vec![],
     );
 
-    let rows = take_page::note_detail_rows(&report, "n1", false);
+    let plain = DetailStyle::default();
+    let rows = take_page::note_detail_rows(&report, "n1", plain);
     let labels: Vec<_> = rows.iter().map(|r| r.label.clone()).collect();
     assert_eq!(labels, [tr("Deviation (cents)"), tr("Onset"), tr("Status")]);
     let widgets: Vec<_> = rows
         .iter()
         .map(|r| figure_cell(r.cell.as_ref().unwrap(), GaugeSize::Regular))
         .collect();
-    // Cents: a scale with the marker left of the target and the signed whole cents; the
-    // direction words are the tooltip.
+    // Cents: a scale with the marker left of the target and nothing beside it; the amount and the
+    // direction are the tooltip.
     let g = gauges(&widgets[0]);
     assert_eq!(g.len(), 1);
     assert_eq!(g[0].size(), GaugeSize::Regular);
     assert_eq!(g[0].scale().kind, ScaleKind::Cents);
     assert!(g[0].scale().position < 0.0, "{:?}", g[0].scale());
     assert!(shapes(&widgets[0]).is_empty());
-    assert_eq!(label_texts(&widgets[0]), ["-17"]);
+    assert!(label_texts(&widgets[0]).is_empty());
+    assert_eq!(
+        only_child(&widgets[0]),
+        g[0].clone().upcast::<gtk::Widget>()
+    );
     assert_eq!(widgets[0].tooltip_text().as_deref(), Some("17 cents flat"));
-    // Onset: a scale with the marker left of the target and a sixteenth note, and no visible
-    // words.
+    // Onset: a scale with the marker left of the target, and no visible words.
     let g = gauges(&widgets[1]);
     assert_eq!(g.len(), 1);
     assert_eq!(g[0].scale().kind, ScaleKind::Onset);
     assert!(g[0].scale().position < 0.0, "{:?}", g[0].scale());
-    assert_eq!(shapes(&widgets[1]), [Shape::Note(NoteValue::Sixteenth)]);
+    assert!(shapes(&widgets[1]).is_empty());
     assert!(label_texts(&widgets[1]).is_empty());
+    assert_eq!(
+        only_child(&widgets[1]),
+        g[0].clone().upcast::<gtk::Widget>()
+    );
     assert_eq!(
         widgets[1].tooltip_text().as_deref(),
         Some("1/16 note early")
@@ -656,8 +722,20 @@ fn details_cells() {
     assert!(gauges(&widgets[2]).is_empty());
     assert_eq!(shapes(&widgets[2]), [Shape::Symbol(Symbol::Correct)]);
     assert_eq!(label_texts(&widgets[2]), [tr("Correct")]);
-    for w in &widgets {
+    for (w, row) in widgets.iter().zip(&rows) {
         assert!(w.is_focusable(), "a cell takes focus so its tooltip shows");
+        assert!(gtk::test_accessible_has_property(
+            w,
+            gtk::AccessibleProperty::Description
+        ));
+        assert!(gtk::test_accessible_has_property(
+            w,
+            gtk::AccessibleProperty::Label
+        ));
+        assert_eq!(
+            w.tooltip_text().map(String::from),
+            tooltip_of(row.cell.as_ref().unwrap())
+        );
     }
 
     // The announced text is words only.
@@ -680,7 +758,7 @@ fn details_cells() {
     assert!(!text.contains("about"));
 
     // A wrong-pitch note: a solid ring before its words; 1 ms is on the beat.
-    let rows = take_page::note_detail_rows(&report, "n2", false);
+    let rows = take_page::note_detail_rows(&report, "n2", plain);
     let cell = |label: &str| {
         rows.iter()
             .find(|r| r.label == label)
@@ -700,24 +778,62 @@ fn details_cells() {
     assert_eq!(onset.tooltip_text().as_deref(), Some("on the beat"));
 
     // A note that was not played: a dashed ring before "Missed".
-    let rows = take_page::note_detail_rows(&report, "n3", false);
+    let rows = take_page::note_detail_rows(&report, "n3", plain);
     assert_eq!(rows.len(), 1);
     let missed = figure_cell(rows[0].cell.as_ref().unwrap(), GaugeSize::Regular);
     assert!(gauges(&missed).is_empty());
     assert_eq!(shapes(&missed), [Shape::Symbol(Symbol::Missed)]);
     assert_eq!(label_texts(&missed), [tr("Missed")]);
 
-    // The milliseconds byline is in steps of ten and only when asked for.
-    let rows = take_page::note_detail_rows(&report, "n1", true);
-    let onset_row = rows.iter().find(|r| r.label == tr("Onset")).unwrap();
-    assert_eq!(onset_row.byline, "-130 ms");
+    // A figure the engine did not give is a dash with no scale and no tooltip, as tall as a scale.
+    let rows = take_page::note_detail_rows(&report, "n4", plain);
+    assert_eq!(rows.len(), 3);
+    for row in &rows[..2] {
+        let cell = row.cell.as_ref().unwrap();
+        let dash = figure_cell(cell, GaugeSize::Regular);
+        assert!(gauges(&dash).is_empty() && shapes(&dash).is_empty());
+        assert_eq!(label_texts(&dash), ["\u{2013}"]);
+        assert_eq!(dash.tooltip_text(), None);
+        assert_eq!(cell.spoken(), "\u{2013}");
+    }
+    assert!(take_page::details_text(&rows).contains("\u{2013}"));
+
+    // The milliseconds are in steps of ten, in the onset words only and only when asked for.
+    let with_ms = DetailStyle {
+        milliseconds: true,
+        ..plain
+    };
+    let rows = take_page::note_detail_rows(&report, "n1", with_ms);
+    let onset_cell = rows
+        .iter()
+        .find(|r| r.label == tr("Onset"))
+        .and_then(|r| r.cell.clone())
+        .unwrap();
+    assert_eq!(onset_cell.words, "1/16 note early, 130 ms");
+    assert!(onset_cell.text.is_empty());
     assert!(
-        take_page::details_text(&rows).contains("1/16 note early, -130 ms"),
+        take_page::details_text(&rows).contains("1/16 note early, 130 ms"),
         "{}",
         take_page::details_text(&rows)
     );
-    let rows = take_page::note_detail_rows(&report, "n1", false);
-    assert!(rows.iter().all(|r| r.byline.is_empty()));
+    let widget = figure_cell(&onset_cell, GaugeSize::Regular);
+    assert_eq!(
+        widget.tooltip_text().as_deref(),
+        Some("1/16 note early, 130 ms")
+    );
+    assert!(label_texts(&widget).is_empty());
+    let rows = take_page::note_detail_rows(&report, "n2", with_ms);
+    let on_beat = rows.iter().find(|r| r.label == tr("Onset")).unwrap();
+    assert_eq!(on_beat.cell.as_ref().unwrap().words, "on the beat, 0 ms");
+    let rows = take_page::note_detail_rows(&report, "n1", plain);
+    assert!(!take_page::details_text(&rows).contains("ms"));
+}
+
+/// The one child of `widget`; it has no other.
+fn only_child(widget: &gtk::Widget) -> gtk::Widget {
+    let child = widget.first_child().expect("a child");
+    assert!(child.next_sibling().is_none(), "one child only");
+    child
 }
 
 /// The notes that were played more than once, with their ids.
@@ -764,7 +880,7 @@ fn occurrence_switcher() {
         );
         assert!(
             rows.iter()
-                .any(|r| r.cell.as_ref() == Some(&take_page::cents_cell(n))),
+                .any(|r| r.cell.as_ref() == Some(&take_page::cents_cell(n, CentsRange::Normal))),
             "cents of {} missing",
             take_page::occurrence_text(n)
         );
@@ -1057,4 +1173,830 @@ fn ctrl_r() {
         s.page.analyse_again_button().action_name().as_deref(),
         Some("take.analyse-again")
     );
+}
+
+/// One report with a note of every kind the details meet: played once, twice and three times (the
+/// third time missed), only missed, with no figures, and one more played once.
+fn kinds_report() -> TakeReport {
+    let mut no_figures = reports::note("nf", "3", 1, 1, MatchStatus::Correct, None, None);
+    no_figures.string = None;
+    reports::analysed(
+        vec![
+            reports::note(
+                "one",
+                "1",
+                1,
+                1,
+                MatchStatus::Correct,
+                Some(-17.4),
+                Some(-125.0),
+            ),
+            reports::note(
+                "two",
+                "1",
+                1,
+                1,
+                MatchStatus::Correct,
+                Some(3.0),
+                Some(40.0),
+            ),
+            reports::note(
+                "two",
+                "1",
+                2,
+                1,
+                MatchStatus::WrongPitch,
+                Some(80.0),
+                Some(500.0),
+            ),
+            reports::note(
+                "three",
+                "2",
+                1,
+                1,
+                MatchStatus::Correct,
+                Some(-2.0),
+                Some(-10.0),
+            ),
+            reports::note(
+                "three",
+                "2",
+                2,
+                1,
+                MatchStatus::WrongPitch,
+                Some(21.0),
+                Some(260.0),
+            ),
+            no_figures,
+            reports::note(
+                "late",
+                "4",
+                1,
+                1,
+                MatchStatus::Correct,
+                Some(12.0),
+                Some(90.0),
+            ),
+        ],
+        vec![
+            reports::missed("three", "2", 3),
+            reports::missed("gone", "5", 1),
+        ],
+        vec![],
+        vec![],
+    )
+}
+
+/// The ids of [`kinds_report`], with the selection steps of the stability tests: `None` is no
+/// selection.
+const KINDS: [Option<&str>; 11] = [
+    None,
+    Some("one"),
+    Some("two"),
+    Some("three"),
+    Some("one"),
+    Some("gone"),
+    Some("nf"),
+    None,
+    Some("three"),
+    Some("late"),
+    None,
+];
+
+/// What the slots hold for `rows`: a playing per heading, or one playing without a heading; the
+/// cells fill the rows from the end, so a missed note's status lands in the status row.
+fn playings_of(rows: &[DetailRow]) -> Vec<Playing> {
+    let mut out = Vec::new();
+    let mut heading = String::new();
+    let mut group: Vec<symbols::Cell> = Vec::new();
+    let mut flush = |heading: &mut String, group: &mut Vec<symbols::Cell>| {
+        if group.is_empty() && heading.is_empty() {
+            return;
+        }
+        let mut cells = [None, None, None];
+        let offset = 3 - group.len().min(3);
+        for (i, cell) in group.drain(..).take(3).enumerate() {
+            cells[offset + i] = Some(cell);
+        }
+        out.push(Playing {
+            heading: std::mem::take(heading),
+            cells,
+        });
+    };
+    for row in rows {
+        match &row.cell {
+            None => {
+                flush(&mut heading, &mut group);
+                heading = row.label.clone();
+            }
+            Some(cell) => group.push(cell.clone()),
+        }
+    }
+    flush(&mut heading, &mut group);
+    out
+}
+
+/// The three labels of the rows.
+fn row_labels() -> [String; 3] {
+    [tr("Deviation (cents)"), tr("Onset"), tr("Status")]
+}
+
+/// A one-line version as the take page builds it.
+fn line_box() -> gtk::Box {
+    let line = wrap_box(18, 4);
+    line.set_halign(gtk::Align::Start);
+    line.set_margin_start(12);
+    line.set_margin_end(12);
+    line.set_margin_top(8);
+    line.set_margin_bottom(8);
+    line
+}
+
+/// The panel's details and the one-line version for `slots` playings, in one window.
+struct Stacks {
+    window: gtk::Window,
+    _panel: GlancePanel,
+    stack: SlotStack,
+    line_box: gtk::Box,
+    line: SlotStack,
+}
+
+impl Stacks {
+    fn new(slots: usize, width: i32) -> Stacks {
+        let panel = GlancePanel::new();
+        let stack = SlotStack::new_panel(slots, slots.min(PLAYING_SLOTS_MAX), &row_labels());
+        panel.set_details(Some(&stack));
+        let line_box = line_box();
+        let line = SlotStack::new_line(&line_box, slots, &row_labels());
+        panel.widget().set_vexpand(true);
+        let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        content.append(panel.widget());
+        content.append(&line_box);
+        let window = gtk::Window::builder()
+            .application(&test_app())
+            .default_width(width)
+            .default_height(900)
+            .child(&content)
+            .build();
+        window.present();
+        assert!(support::wait_for(
+            || line_box.is_mapped() && line_box.width() > 0
+        ));
+        let stacks = Stacks {
+            window,
+            _panel: panel,
+            stack,
+            line_box,
+            line,
+        };
+        stacks.fill(&[]);
+        stacks
+    }
+
+    fn fill(&self, playings: &[Playing]) {
+        self.stack.fill(playings);
+        self.line.fill(playings);
+        support::settle();
+    }
+
+    /// Shows the details of `id` in `report`, or none.
+    fn select(&self, report: &TakeReport, id: Option<&str>) -> Vec<DetailRow> {
+        let rows = id.map_or_else(Vec::new, |id| {
+            take_page::note_detail_rows(report, id, DetailStyle::default())
+        });
+        self.fill(&playings_of(&rows));
+        rows
+    }
+
+    /// Resizes the window to `width` and returns the width it got.
+    fn resize(&self, width: i32) -> i32 {
+        resize_to(&self.window, width)
+    }
+}
+
+/// Resizes `window` as far as its content allows toward `width` and returns the width it got.
+fn resize_to(window: &gtk::Window, width: i32) -> i32 {
+    let mut tries = 0;
+    support::wait_for(|| {
+        tries += 1;
+        if tries % 20 == 1 {
+            window.set_default_size(width, window.height().max(200));
+        }
+        window.width() == width
+    });
+    // A window cannot get narrower than its content, so the answer is where it settled.
+    support::run_until(Duration::from_millis(150), || false);
+    window.width()
+}
+
+/// The rounded bounds of `widget` in `to`, or none while it is not placed.
+fn bounds_in(widget: &gtk::Widget, to: &gtk::Widget) -> Option<[i32; 4]> {
+    widget.compute_bounds(to).map(|r| {
+        [
+            r.x().round() as i32,
+            r.y().round() as i32,
+            r.width().round() as i32,
+            r.height().round() as i32,
+        ]
+    })
+}
+
+/// The allocated bounds in `to` of `root` and everything below it that does not hold a figure: the
+/// slots, rows, labels, holders and blank cells, in order. A shown figure comes and goes, the
+/// room it fills does not.
+fn frames(root: &gtk::Widget, to: &gtk::Widget) -> Vec<(String, Option<[i32; 4]>)> {
+    fn walk(
+        widget: &gtk::Widget,
+        to: &gtk::Widget,
+        path: String,
+        out: &mut Vec<(String, Option<[i32; 4]>)>,
+    ) {
+        if widget.widget_name() == symbol_names::CELL
+            || widget.widget_name() == crate::ui::glance_panel::names::DETAILS_PLACEHOLDER
+        {
+            return;
+        }
+        out.push((
+            format!("{path} {}", widget.type_().name()),
+            bounds_in(widget, to),
+        ));
+        let mut n = 0;
+        let mut child = widget.first_child();
+        while let Some(c) = child {
+            walk(&c, to, format!("{path}/{n}"), out);
+            n += 1;
+            child = c.next_sibling();
+        }
+    }
+    let mut out = Vec::new();
+    walk(root, to, String::new(), &mut out);
+    out
+}
+
+/// Asserts that `now` has the same widgets in the same places and sizes as `before`.
+fn assert_same_frames(
+    before: &[(String, Option<[i32; 4]>)],
+    now: &[(String, Option<[i32; 4]>)],
+    step: &str,
+) {
+    assert_eq!(before.len(), now.len(), "{step}: the widget tree changed");
+    for (b, n) in before.iter().zip(now) {
+        assert_eq!(b, n, "{step}: {} moved or changed size", b.0);
+    }
+}
+
+/// The cells below `root` that hold a figure.
+fn shown_cells(root: &gtk::Widget) -> Vec<gtk::Widget> {
+    cell_widgets(root)
+}
+
+/// The widgets named `name` at and below `widget`.
+fn named_all(widget: &gtk::Widget, name: &str) -> Vec<gtk::Widget> {
+    let mut out = Vec::new();
+    if widget.widget_name() == name {
+        out.push(widget.clone());
+    }
+    let mut child = widget.first_child();
+    while let Some(c) = child {
+        out.extend(named_all(&c, name));
+        child = c.next_sibling();
+    }
+    out
+}
+
+/// Every shown cell lies inside the room its holder keeps for it, at the holder's start.
+fn assert_cells_inside_holders(root: &gtk::Widget, to: &gtk::Widget, step: &str) {
+    for cell in shown_cells(root) {
+        let holder = cell.parent().expect("a holder");
+        let (c, h) = (
+            bounds_in(&cell, to).expect("placed cell"),
+            bounds_in(&holder, to).expect("placed holder"),
+        );
+        assert_eq!(c[0], h[0], "{step}: a cell starts where its holder does");
+        assert!(
+            c[2] <= h[2] && c[1] >= h[1] && c[1] + c[3] <= h[1] + h[3],
+            "{step}: a cell fits its holder: {c:?} in {h:?}"
+        );
+    }
+}
+
+/// A scale cell holds its gauge and nothing else, with the words as tooltip and description.
+fn assert_scale_cells_bare(root: &gtk::Widget) {
+    for cell in shown_cells(root) {
+        let gauge = gauges(&cell);
+        if gauge.is_empty() {
+            continue;
+        }
+        assert_eq!(gauge.len(), 1);
+        assert_eq!(only_child(&cell), gauge[0].clone().upcast::<gtk::Widget>());
+        assert!(label_texts(&cell).is_empty());
+        assert!(
+            cell.tooltip_text().is_some_and(|t| !t.is_empty()),
+            "a scale has its words as tooltip"
+        );
+        assert!(gtk::test_accessible_has_property(
+            &cell,
+            gtk::AccessibleProperty::Description
+        ));
+        assert!(cell.is_focusable());
+    }
+}
+
+/// How many playings the most-played note of a report has: one, two and three, a missed one counts.
+fn slot_counts() {
+    let kinds = kinds_report();
+    assert_eq!(playing_slots(&kinds), 3);
+    let only = |ids: &[&str]| {
+        let mut report = kinds_report();
+        report.notes.retain(|n| ids.contains(&n.note_id.as_str()));
+        report.missed.retain(|m| ids.contains(&m.note_id.as_str()));
+        playing_slots(&report)
+    };
+    assert_eq!(only(&["one"]), 1);
+    assert_eq!(only(&["two"]), 2);
+    assert_eq!(only(&["three"]), 3);
+    assert_eq!(only(&["gone"]), 1, "a note that was only missed");
+    assert_eq!(only(&["one", "gone", "late"]), 1);
+    assert_eq!(only(&["one", "two"]), 2);
+    assert_eq!(only(&["nf"]), 1);
+    assert_eq!(only(&[]), 1, "at least one");
+    let played_and_missed = reports::analysed(
+        vec![reports::correct("a", 0.0, 0.0)],
+        vec![reports::missed("a", "1", 2)],
+        vec![],
+        vec![],
+    );
+    assert_eq!(playing_slots(&played_and_missed), 2);
+    assert_eq!(PLAYING_SLOTS_MAX, 3);
+}
+
+/// Runs the main loop for `ms` milliseconds, so animations end.
+fn pause(ms: u64) {
+    support::run_until(Duration::from_millis(ms), || false);
+}
+
+/// The ids of the notes with the given number of playings in `report`.
+fn notes_played(report: &TakeReport, times: usize) -> Vec<String> {
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for n in &report.notes {
+        *counts.entry(n.note_id.as_str()).or_default() += 1;
+    }
+    counts
+        .into_iter()
+        .filter(|(_, n)| *n == times)
+        .map(|(id, _)| id.to_string())
+        .collect()
+}
+
+/// Clicking through the notes of a real take keeps the details host, every slot, the one-line
+/// version and the status cell where they are and as large as they are, with the panel open and
+/// with it hidden.
+fn details_stay_in_place() {
+    let s = analysed("scale_g_major.musicxml", "scale_g_major_restart.webm");
+    let report = s.report();
+    assert!(support::wait_for(|| s.page.canvas().layout().is_some()));
+    let once = notes_played(&report, 1);
+    let twice = notes_played(&report, 2);
+    assert!(once.len() > 3 && twice.len() >= 2, "{once:?} {twice:?}");
+    assert_eq!(playing_slots(&report), 2);
+
+    let steps: Vec<Option<&String>> = vec![
+        None,
+        Some(&once[0]),
+        Some(&twice[0]),
+        Some(&once[once.len() - 1]),
+        Some(&twice[1]),
+        Some(&once[once.len() / 2]),
+        None,
+        Some(&twice[0]),
+        None,
+    ];
+    let page = s.page.page().clone().upcast::<gtk::Widget>();
+    let select = |id: Option<&String>| {
+        match id {
+            Some(id) => s.page.select_note(id),
+            None => {
+                press(s.page.canvas(), gdk::Key::Escape);
+            }
+        }
+        support::settle();
+    };
+    let check = |root: &gtk::Widget, phase: &str| {
+        select(None);
+        let own = bounds_in(root, &page).expect("a placed root");
+        let before = frames(root, &page);
+        assert!(before.len() > 20, "{phase}: the slots are there");
+        for (n, id) in steps.iter().enumerate() {
+            select(*id);
+            let step = format!("{phase}, step {n} ({id:?})");
+            assert_eq!(bounds_in(root, &page), Some(own), "{step}");
+            assert_same_frames(&before, &frames(root, &page), &step);
+            assert_cells_inside_holders(root, &page, &step);
+            assert_scale_cells_bare(root);
+            let expected = id.map_or(0, |id| {
+                take_page::note_detail_rows(&report, id, DetailStyle::default())
+                    .iter()
+                    .filter(|r| r.cell.is_some())
+                    .count()
+            });
+            assert_eq!(shown_cells(root).len(), expected, "{step}");
+        }
+    };
+
+    assert!(s.page.split_view().shows_sidebar());
+    let host: gtk::Widget = s.page.panel().details_host().clone().upcast();
+    check(&host, "panel");
+    let placeholder = find_named(&host, crate::ui::glance_panel::names::DETAILS_PLACEHOLDER)
+        .expect("the placeholder is part of the details");
+    select(None);
+    assert!(placeholder.is_mapped());
+    assert_eq!(
+        label_texts(&placeholder),
+        [tr("Select a note to see how it was played")]
+    );
+    select(Some(&once[0]));
+    assert!(!placeholder.is_visible());
+
+    s.page
+        .page()
+        .activate_action("take.toggle-panel", None)
+        .unwrap();
+    pause(600);
+    assert!(!s.page.split_view().shows_sidebar());
+    let line: gtk::Widget = s.page.details_line().clone().upcast();
+    assert!(line.is_mapped());
+    check(&line, "one line");
+}
+
+/// The same for every kind of note: one, two and three playings, a missed one, a missing figure and
+/// no selection, in the panel's details and in the one-line version.
+fn details_stay_in_place_for_every_kind() {
+    let report = kinds_report();
+    let stacks = Stacks::new(playing_slots(&report), 500);
+    let window: gtk::Widget = stacks.window.clone().upcast();
+    let stack = stacks.stack.widget().clone();
+    let line = stacks.line_box.clone().upcast::<gtk::Widget>();
+    stacks.select(&report, None);
+    let host_before = (
+        bounds_in(&stack, &window).expect("placed"),
+        bounds_in(&line, &window).expect("placed"),
+    );
+    let before = (frames(&stack, &window), frames(&line, &window));
+    assert!(before.0.len() > 20 && before.1.len() > 20);
+    for (n, id) in KINDS.iter().enumerate() {
+        let rows = stacks.select(&report, *id);
+        let step = format!("step {n} ({id:?})");
+        assert_eq!(bounds_in(&stack, &window), Some(host_before.0), "{step}");
+        assert_eq!(bounds_in(&line, &window), Some(host_before.1), "{step}");
+        assert_same_frames(&before.0, &frames(&stack, &window), &step);
+        assert_same_frames(&before.1, &frames(&line, &window), &step);
+        let filled = rows.iter().filter(|r| r.cell.is_some()).count();
+        for root in [&stack, &line] {
+            assert_cells_inside_holders(root, &window, &step);
+            assert_scale_cells_bare(root);
+            assert_eq!(shown_cells(root).len(), filled, "{step}");
+        }
+        let placeholder = find_named(&stack, crate::ui::glance_panel::names::DETAILS_PLACEHOLDER)
+            .expect("the placeholder");
+        assert_eq!(placeholder.is_visible(), id.is_none(), "{step}");
+    }
+
+    // The slot count is a property of the report: a smaller stack is smaller, and the same stack
+    // is the same size for every note.
+    let smaller = Stacks::new(1, 500);
+    assert!(
+        bounds_in(smaller.stack.widget(), smaller.window.upcast_ref()).unwrap()[3]
+            < host_before.0[3]
+    );
+}
+
+/// A blank cell is placed but invisible, silent and out of the way of the keyboard.
+fn assert_blank(cell: &gtk::Widget, step: &str) {
+    assert_eq!(cell.opacity(), 0.0, "{step}");
+    assert!(cell.is_visible(), "{step}: it keeps its place");
+    assert!(!cell.is_focusable() && !cell.can_target(), "{step}");
+    assert!(
+        cell.tooltip_text().is_none() && cell.tooltip_markup().is_none(),
+        "{step}"
+    );
+    assert_eq!(cell.accessible_role(), gtk::AccessibleRole::Presentation);
+    assert!(gtk::test_accessible_has_state(
+        cell,
+        gtk::AccessibleState::Hidden
+    ));
+    assert!(cell.first_child().is_none(), "{step}: it holds no figure");
+}
+
+/// Blank slots are not announced and take no focus; shown cells are, and do.
+fn blank_slots() {
+    let report = kinds_report();
+    let stacks = Stacks::new(playing_slots(&report), 500);
+    let window = stacks.window.clone();
+    for (n, id) in KINDS.iter().enumerate() {
+        let rows = stacks.select(&report, *id);
+        let step = format!("step {n} ({id:?})");
+        let filled: Vec<&DetailRow> = rows.iter().filter(|r| r.cell.is_some()).collect();
+        for root in [
+            stacks.stack.widget(),
+            stacks.line_box.upcast_ref::<gtk::Widget>(),
+        ] {
+            let blanks = named_all(root, symbol_names::BLANK);
+            assert_eq!(blanks.len(), 9, "{step}: a blank cell stays in every row");
+            for blank in &blanks {
+                assert_blank(blank, &step);
+            }
+            let shown = shown_cells(root);
+            assert_eq!(shown.len(), filled.len(), "{step}");
+            for (cell, row) in shown.iter().zip(&filled) {
+                assert!(cell.is_focusable(), "{step}");
+                let words = row.cell.as_ref().unwrap().spoken().to_string();
+                assert!(
+                    cell.tooltip_text()
+                        .map_or(words == "\u{2013}", |t| t == words),
+                    "{step}: {words}"
+                );
+            }
+            // Of the rows' labels only those of a shown figure are seen and read.
+            let rows_boxes = row_boxes(root);
+            assert_eq!(rows_boxes.len(), 9);
+            let mut shown_rows = 0;
+            for row in &rows_boxes {
+                let label = row.first_child().expect("a label");
+                let holder = row.last_child().expect("a holder");
+                let has_cell = !cell_widgets(&holder).is_empty();
+                assert_eq!(label.opacity() == 1.0, has_cell, "{step}");
+                assert_eq!(label.opacity() == 0.0, !has_cell, "{step}");
+                assert!(!label.is_focusable());
+                shown_rows += usize::from(has_cell);
+            }
+            assert_eq!(shown_rows, filled.len(), "{step}");
+
+            // Focus reaches the shown cells and nothing else of the details.
+            let reachable: Vec<gtk::Widget> =
+                focusable(root).into_iter().filter(|w| w != root).collect();
+            assert_eq!(reachable, shown, "{step}: only shown cells take focus");
+        }
+    }
+
+    // Keyboard focus: the shown cells of a note take it, the blank ones do not.
+    let rows = stacks.select(&report, Some("three"));
+    let cells = shown_cells(stacks.stack.widget());
+    assert_eq!(
+        cells.len(),
+        rows.iter().filter(|r| r.cell.is_some()).count()
+    );
+    // Tab itself cannot be driven here: the window is never the active one under the test
+    // compositor. A shown cell takes focus when asked, a blank one never does.
+    for cell in &cells {
+        assert!(cell.grab_focus());
+        assert_eq!(GtkWindowExt::focus(&window).as_ref(), Some(cell));
+    }
+    for blank in named_all(stacks.stack.widget(), symbol_names::BLANK) {
+        GtkWindowExt::set_focus(&window, None::<&gtk::Widget>);
+        assert!(!blank.grab_focus());
+        assert!(GtkWindowExt::focus(&window).is_none());
+    }
+}
+
+/// The widgets at and below `widget` that take focus.
+fn focusable(widget: &gtk::Widget) -> Vec<gtk::Widget> {
+    let mut out = Vec::new();
+    if widget.is_focusable() {
+        out.push(widget.clone());
+    }
+    let mut child = widget.first_child();
+    while let Some(c) = child {
+        out.extend(focusable(&c));
+        child = c.next_sibling();
+    }
+    out
+}
+
+/// The row layouts below `root`: a wrapping box of a label and a cell each.
+fn row_boxes(root: &gtk::Widget) -> Vec<gtk::Box> {
+    let mut out = Vec::new();
+    let mut child = root.first_child();
+    while let Some(c) = child {
+        if let Some(row) = c.downcast_ref::<gtk::Box>()
+            && row.has_css_class(ROW_CLASS)
+        {
+            out.push(row.clone());
+        }
+        out.extend(row_boxes(&c));
+        child = c.next_sibling();
+    }
+    out
+}
+
+/// Whether a row has put its cell below its label.
+fn wrapped(row: &gtk::Box) -> bool {
+    let part = |w: Option<gtk::Widget>| {
+        w.and_then(|w| bounds_in(&w, row.upcast_ref()))
+            .expect("a placed part")
+    };
+    let label = part(row.first_child());
+    let cell = part(row.last_child());
+    cell[1] >= label[1] + label[3]
+}
+
+/// The milliseconds go into the onset words and change nothing that can be seen to move.
+fn milliseconds_change_no_size() {
+    let s = analysed("scale_g_major.musicxml", "scale_g_major_restart.webm");
+    let report = s.report();
+    assert!(support::wait_for(|| s.page.canvas().layout().is_some()));
+    let id = notes_played(&report, 2).remove(0);
+    let page = s.page.page().clone().upcast::<gtk::Widget>();
+    let host: gtk::Widget = s.page.panel().details_host().clone().upcast();
+    s.page.select_note(&id);
+    support::settle();
+
+    let ms: Vec<String> = report
+        .notes
+        .iter()
+        .filter(|n| n.note_id == id)
+        .map(|n| format::ms_magnitude_text(n.onset_deviation_ms.unwrap().abs()))
+        .collect();
+    let scales =
+        |root: &gtk::Widget| -> Vec<_> { gauges(root).iter().map(ScaleGauge::scale).collect() };
+    let words = |root: &gtk::Widget| -> Vec<String> {
+        shown_cells(root)
+            .iter()
+            .filter_map(|c| c.tooltip_text().map(String::from))
+            .collect()
+    };
+    let panel_state = |root: &gtk::Widget| (frames(root, &page), scales(root), words(root));
+
+    let toggle = || {
+        s.page
+            .page()
+            .activate_action("take.toggle-panel", None)
+            .unwrap();
+        pause(600);
+    };
+    for phase in ["panel", "one line"] {
+        let root: gtk::Widget = if phase == "panel" {
+            host.clone()
+        } else {
+            toggle();
+            s.page.details_line().clone().upcast()
+        };
+        let (frames_off, scales_off, words_off) = panel_state(&root);
+        assert!(ms.iter().all(|m| !words_off.iter().any(|w| w.contains(m))));
+        s.ts.session.set_show_milliseconds(true);
+        s.page.refresh();
+        support::settle();
+        let (frames_on, scales_on, words_on) = panel_state(&root);
+        assert_same_frames(&frames_off, &frames_on, phase);
+        assert_eq!(scales_off, scales_on, "{phase}: the scales do not change");
+        assert_eq!(words_off.len(), words_on.len());
+        for m in &ms {
+            assert!(
+                words_on.iter().any(|w| w.ends_with(&format!(", {m}"))),
+                "{phase}: {m} in {words_on:?}"
+            );
+        }
+        s.ts.session.set_show_milliseconds(false);
+        s.page.refresh();
+        support::settle();
+        let (frames_back, scales_back, words_back) = panel_state(&root);
+        assert_same_frames(&frames_off, &frames_back, phase);
+        assert_eq!((scales_off, words_off), (scales_back, words_back));
+    }
+}
+
+/// The gauges that are drawn below `root`, each at its full length.
+fn assert_gauges_full(root: &gtk::Widget, expected: usize, step: &str) {
+    let found: Vec<ScaleGauge> = gauges(root)
+        .into_iter()
+        .filter(ScaleGauge::is_mapped)
+        .collect();
+    assert_eq!(found.len(), expected, "{step}");
+    for gauge in found {
+        let full = gauge_extent(&gauge, gauge.size());
+        assert_eq!(
+            (gauge.width(), gauge.height()),
+            full,
+            "{step}: a gauge is drawn at its full length"
+        );
+        let r = bounds_in(gauge.upcast_ref(), root).expect("placed");
+        assert_eq!(r[2], full.0, "{step}");
+    }
+}
+
+/// Narrowing the window from wide to 360 px moves the label and the status word before it
+/// shortens a scale, and the label breaks at the same width for every note.
+fn scales_keep_their_length() {
+    let s = analysed("scale_g_major.musicxml", "scale_g_major_restart.webm");
+    let report = s.report();
+    assert!(support::wait_for(|| s.page.canvas().layout().is_some()));
+    let once = notes_played(&report, 1).remove(0);
+    let twice = notes_played(&report, 2).remove(0);
+    let window = s
+        .page
+        .page()
+        .root()
+        .and_downcast::<gtk::Window>()
+        .expect("the page is in a window");
+    let host: gtk::Widget = s.page.panel().details_host().clone().upcast();
+    let line: gtk::Widget = s.page.details_line().clone().upcast();
+
+    // One entry per width and note: what each row and the whole details look like.
+    type Seen = Vec<(i32, Vec<bool>, Vec<bool>, i32)>;
+    let widths = [1000, 900, 800, 720, 700, 600, 500, 400, 360];
+    let mut seen: Vec<Seen> = Vec::new();
+    for id in [&once, &twice] {
+        s.page.select_note(id);
+        let mut walk = Vec::new();
+        for &width in &widths {
+            let got = resize_to(&window, width);
+            support::settle();
+            let step = format!("{id} at {got} px");
+            assert!(got <= width.max(360), "{step}");
+            let panel_shown = s.page.split_view().shows_sidebar() && host.is_mapped();
+            let details = if panel_shown { &host } else { &line };
+            assert!(details.is_mapped(), "{step}");
+            assert_gauges_full(details, if id == &once { 2 } else { 4 }, &step);
+            assert_scale_cells_bare(details);
+            let rows = row_boxes(details);
+            let panel_rows: Vec<bool> = rows.iter().map(wrapped).collect();
+            let height = details.height();
+            walk.push((got, vec![panel_shown], panel_rows, height));
+        }
+        seen.push(walk);
+    }
+    assert_eq!(
+        seen[0].last().unwrap().0,
+        360,
+        "the window reaches the narrowest width"
+    );
+    // At the same width the details are laid out alike for the note played once and twice.
+    for (a, b) in seen[0].iter().zip(&seen[1]) {
+        assert_eq!(a, b, "the layout depends on the width only");
+    }
+    // Wide: the panel is open. Narrow: it is hidden and the one-line version takes over.
+    assert!(seen[0][0].1[0]);
+    assert!(!seen[0].last().unwrap().1[0]);
+
+    // With the panel opened over the notation at 360 px the scales keep their length too.
+    s.page.split_view().set_show_sidebar(true);
+    pause(600);
+    assert!(host.is_mapped());
+    assert_gauges_full(&host, 4, "the panel over the notation at 360 px");
+    let rows = row_boxes(&host);
+    assert!(rows.iter().all(|r| r.last_child() != r.first_child()));
+}
+
+/// The label of a row moves above its cell before the cell is shortened, at the same width for a
+/// note played once and one played three times.
+fn label_breaks_alike() {
+    let report = kinds_report();
+    let stacks = Stacks::new(playing_slots(&report), 700);
+    let widths = [700, 600, 500, 420, 360, 300, 260, 220, 180, 140, 100];
+    // Per width: the width reached and the wrap flags of the panel's rows and of the line's.
+    type Step = (i32, Vec<bool>, Vec<bool>);
+    let mut walks: Vec<Vec<Step>> = Vec::new();
+    for id in ["one", "three"] {
+        stacks.select(&report, Some(id));
+        let mut walk = Vec::new();
+        for &width in &widths {
+            let got = stacks.resize(width);
+            support::settle();
+            let step = format!("{id} at {got} px");
+            let (stack, line) = (
+                stacks.stack.widget().clone(),
+                stacks.line_box.clone().upcast::<gtk::Widget>(),
+            );
+            let expected = if id == "one" { 2 } else { 4 };
+            for root in [&stack, &line] {
+                assert_gauges_full(root, expected, &step);
+            }
+            let flags =
+                |root: &gtk::Widget| row_boxes(root).iter().map(wrapped).collect::<Vec<_>>();
+            walk.push((got, flags(&stack), flags(&line)));
+        }
+        walks.push(walk);
+    }
+    for (a, b) in walks[0].iter().zip(&walks[1]) {
+        assert_eq!(a, b, "the break comes at the same width for every note");
+    }
+    let walk = &walks[0];
+    // Wide, every label stands beside its cell; narrow, it stands above, and the scale is whole.
+    assert!(walk[0].1.iter().chain(&walk[0].2).all(|w| !w));
+    let last = walk.last().unwrap();
+    assert!(last.0 < walk[0].0);
+    assert!(
+        last.1.iter().chain(&last.2).any(|w| *w),
+        "a label moved above its cell: {last:?}"
+    );
+    // Once a row has wrapped it stays wrapped while the window narrows.
+    for column in 0..walk[0].1.len() {
+        let mut seen = false;
+        for step in walk {
+            assert!(
+                !seen || step.1[column],
+                "panel row {column} unwrapped again"
+            );
+            seen |= step.1[column];
+        }
+    }
 }

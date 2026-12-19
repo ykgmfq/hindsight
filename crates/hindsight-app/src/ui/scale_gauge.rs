@@ -17,7 +17,8 @@ use crate::ui::score_canvas::{rgba, system_style};
 use hindsight_app::present::palette;
 use hindsight_app::present::symbols::Scale;
 
-/// The width of a scale in the side panel, in line heights.
+/// The width of a scale in the side panel, in line heights. It is the same for every range and a
+/// minimum the gauge never gives up: a narrow layout moves other things instead.
 const REGULAR_WIDTH: f32 = 7.0;
 /// The width of a scale in the one-line version, in line heights.
 const SMALL_WIDTH: f32 = 4.5;
@@ -105,6 +106,7 @@ mod imp {
                     kind: ScaleKind::Cents,
                     position: 0.0,
                     beyond: false,
+                    steps: 5,
                 }),
                 size: Cell::new(GaugeSize::Regular),
                 style_handlers: RefCell::default(),
@@ -154,13 +156,13 @@ mod imp {
     }
 
     impl WidgetImpl for ScaleGauge {
+        /// The width is both the minimum and the natural size, so the gauge is never shortened.
         fn measure(&self, orientation: gtk::Orientation, _for_size: i32) -> (i32, i32, i32, i32) {
-            let line = self.line_height();
+            let (width, height) = gauge_extent(&*self.obj(), self.size.get());
             let size = match orientation {
-                gtk::Orientation::Horizontal => line * self.size.get().width(),
-                _ => line * HEIGHT,
+                gtk::Orientation::Horizontal => width,
+                _ => height,
             };
-            let size = size.ceil() as i32;
             (size, size, -1, -1)
         }
 
@@ -178,15 +180,21 @@ mod imp {
             paint(snapshot, &self.scale.get(), width, height, &ink, &value);
         }
     }
+}
 
-    impl ScaleGauge {
-        /// The height of a line of the widget's own font, in px.
-        fn line_height(&self) -> f32 {
-            let context = self.obj().pango_context();
-            let metrics = context.metrics(None, None);
-            (metrics.ascent() + metrics.descent()) as f32 / pango::SCALE as f32
-        }
-    }
+/// The height of a line of the widget's own font, in px.
+pub fn line_height(widget: &impl IsA<gtk::Widget>) -> f32 {
+    let metrics = widget.pango_context().metrics(None, None);
+    (metrics.ascent() + metrics.descent()) as f32 / pango::SCALE as f32
+}
+
+/// The width and height in px a scale of `size` takes in the font of `widget`.
+pub fn gauge_extent(widget: &impl IsA<gtk::Widget>, size: GaugeSize) -> (i32, i32) {
+    let line = line_height(widget);
+    (
+        (line * size.width()).ceil() as i32,
+        (line * HEIGHT).ceil() as i32,
+    )
 }
 
 /// Paints the line, the ticks, the end-stops, the target ring and the value disc.
@@ -211,7 +219,7 @@ fn paint(
         ink,
         &gtk::graphene::Rect::new(left, mid_y - LINE_WIDTH / 2.0, right - left, LINE_WIDTH),
     );
-    for tick in Scale::ticks(scale.kind) {
+    for tick in Scale::ticks(scale.kind, scale.steps) {
         if tick.abs() < 1.0 {
             snapshot.append_color(ink, &bar(x_of(tick), TICK_HEIGHT, LINE_WIDTH));
         }

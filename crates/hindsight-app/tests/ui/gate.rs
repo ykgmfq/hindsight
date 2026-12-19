@@ -10,7 +10,7 @@ use hindsight_app::present::format;
 use hindsight_app::present::gate::{Visibility, gate as ask_gate};
 use hindsight_app::present::glance::{Glance, glance};
 use hindsight_app::present::onset;
-use hindsight_app::present::symbols;
+use hindsight_app::present::symbols::{self, CentsRange, OnsetRange};
 use hindsight_app::present::take_status::take_status;
 use hindsight_core::{ErrorKind, Rating, TakeReport};
 use libadwaita::prelude::*;
@@ -24,7 +24,8 @@ use crate::ui::overview::Overview;
 use crate::ui::preferences;
 use crate::ui::scale_gauge::GaugeSize;
 use crate::ui::score_page::TakeRow;
-use crate::ui::take_page::{self, Content, TakePage};
+use crate::ui::symbol_icon::{self, SymbolIcon};
+use crate::ui::take_page::{self, Content, DetailStyle, TakePage};
 
 /// The tests of this module.
 pub fn tests() -> Vec<Test> {
@@ -103,7 +104,13 @@ fn values(report: &TakeReport) -> Vec<String> {
     for n in &report.notes {
         out.push(format::cents_text(n.deviation_cents.unwrap()));
         out.push(onset::note_fraction(n.onset_deviation_beats.unwrap()).words);
-        out.push(symbols::cents_cell(n.deviation_cents).words);
+        out.push(symbols::cents_cell(n.deviation_cents, CentsRange::default()).words);
+        let onset = symbols::onset_cell(
+            n.onset_deviation_beats,
+            OnsetRange::default(),
+            n.onset_deviation_ms,
+        );
+        out.push(onset.words);
         out.push(onset::byline(n.onset_deviation_ms.unwrap()));
     }
     if let Some(tempo) = &report.tempo {
@@ -134,11 +141,87 @@ fn assert_nothing_shown(page: &TakePage, figures: &[String]) {
     assert!(!page.panel_toggle().is_visible());
     assert!(page.detail_rows().is_empty());
     assert!(page.details_text().is_empty());
+    assert_no_details(page);
     assert!(page.announcements().is_empty());
     assert!(!page.unreviewed_banner().is_revealed());
     assert!(!page.outcome_banner().is_revealed());
     assert!(!page.failure_banner().is_revealed());
     assert!(!page.earlier_banner().is_revealed());
+}
+
+/// The widgets at and below `widget`.
+fn descendants(widget: &gtk::Widget) -> Vec<gtk::Widget> {
+    let mut out = vec![widget.clone()];
+    let mut child = widget.first_child();
+    while let Some(c) = child {
+        out.extend(descendants(&c));
+        child = c.next_sibling();
+    }
+    out
+}
+
+/// Asserts that the details hold no slot, figure or tooltip: the host and the one-line version
+/// are empty, and nothing of a figure is anywhere on the page.
+fn assert_no_details(page: &TakePage) {
+    assert!(page.panel().details_host().first_child().is_none());
+    assert!(page.details_line().first_child().is_none());
+    for widget in descendants(page.page().upcast_ref()) {
+        let name = widget.widget_name();
+        assert!(
+            ![
+                symbol_icon::names::CELL,
+                symbol_icon::names::BLANK,
+                symbol_icon::names::ICON,
+                take_page::names::DETAILS,
+            ]
+            .contains(&name.as_str()),
+            "{name} is on a held-back page"
+        );
+        assert!(!widget.is::<SymbolIcon>());
+    }
+}
+
+/// Asserts that every blank cell below `root` holds no scale, symbol, text or words and has no
+/// tooltip. With `nothing_selected` every slot is blank, so no figure and no tooltip is anywhere
+/// below `root`; the labels of the rows and the placeholder are structure, not values.
+fn assert_blank_cells(root: &gtk::Widget, report: &TakeReport, nothing_selected: bool) {
+    let blanks: Vec<_> = descendants(root)
+        .into_iter()
+        .filter(|w| w.widget_name() == symbol_icon::names::BLANK)
+        .collect();
+    assert!(!blanks.is_empty(), "no blank cell to check");
+    for blank in &blanks {
+        assert!(blank.first_child().is_none(), "a blank cell has content");
+        assert!(blank.tooltip_text().is_none());
+        assert!(blank.tooltip_markup().is_none());
+        assert_eq!(blank.opacity(), 0.0);
+        assert!(!blank.is_focusable());
+        assert!(!blank.can_target());
+    }
+    if !nothing_selected {
+        return;
+    }
+    let structure = [
+        tr("Deviation (cents)"),
+        tr("Onset"),
+        tr("Status"),
+        tr("Select a note to see how it was played"),
+        String::new(),
+    ];
+    for widget in descendants(root) {
+        assert!(!widget.is::<SymbolIcon>());
+        assert_ne!(widget.widget_name(), symbol_icon::names::CELL);
+        assert!(widget.tooltip_text().is_none(), "a tooltip in a blank slot");
+        assert!(widget.tooltip_markup().is_none());
+        if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+            let text = label.text();
+            assert!(structure.iter().any(|s| *s == text), "label {text:?}");
+        }
+    }
+    let shown = all_text(root);
+    for figure in &values(report) {
+        assert!(!has(&shown, figure), "{figure:?} is shown in a blank slot");
+    }
 }
 
 /// The rating button of the prompt with this widget name.
@@ -163,6 +246,7 @@ fn unrated_shows_only_the_prompt() {
     page.refresh();
 
     assert_eq!(page.content(), Content::Prompt);
+    assert_no_details(&page);
     let prompt = tr("Analysis finished — rate this take to see the report");
     let shown = all_text(page.page());
     assert!(has(&shown, &prompt));
@@ -273,7 +357,18 @@ fn rating_returns_the_report() {
         assert!(has(&shown, &pitch), "the tile appears once rated");
         assert!(page.mark_count() > 0);
 
-        // The fraction and its milliseconds byline appear with the rest of the report.
+        // The slots exist now, and with no note selected every one is blank.
+        let host = page.panel().details_host();
+        assert!(
+            host.first_child().is_some(),
+            "the details host holds the slots"
+        );
+        assert!(gauges(host.upcast_ref()).is_empty());
+        assert!(page.details_text().is_empty());
+        assert_blank_cells(host.upcast_ref(), &report, true);
+        assert_blank_cells(page.details_line().upcast_ref(), &report, true);
+
+        // The fraction, with the milliseconds in its words, appears with the rest of the report.
         let note = report.notes[0].clone();
         page.select_note(&note.note_id);
         let text = page.details_text();
@@ -282,9 +377,18 @@ fn rating_returns_the_report() {
             .filter(|g| g.size() == GaugeSize::Regular)
             .count();
         assert_eq!(regular, 2, "cents and onset");
-        assert!(text.contains(&take_page::onset_cell(&note).words), "{text}");
-        let byline = onset::byline(note.onset_deviation_ms.unwrap());
-        assert!(text.contains(&byline), "{text}");
+        let style = DetailStyle::of(&ts.session);
+        let onset_words = take_page::onset_cell(&note, style.onset, style.milliseconds).words;
+        assert!(text.contains(&onset_words), "{text}");
+        let ms = format::ms_magnitude_text(note.onset_deviation_ms.unwrap());
+        assert!(onset_words.contains(&ms), "{onset_words}");
+
+        // A missed note has a status only: its cents and onset rows are blank.
+        if let Some(missed) = report.missed.first() {
+            page.select_note(&missed.note_id);
+            assert_blank_cells(page.panel().details_host().upcast_ref(), &report, false);
+        }
+        page.select_note(&note.note_id);
 
         // The header shows the same pitch while the panel is hidden.
         assert!(page.header_title().subtitle().is_empty());

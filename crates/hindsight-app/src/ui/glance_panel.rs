@@ -3,7 +3,7 @@
 //!
 //! Usage: add [`GlancePanel::widget`] as the sidebar of the page's split view, call
 //! [`GlancePanel::update`] on every refresh with the [`Glance`] of the report and the
-//! [`SmallPrint`] facts, put the note details into [`GlancePanel::details_host`] and open
+//! [`SmallPrint`] facts, put the note details ([`SlotStack`]) into [`GlancePanel::set_details`] and open
 //! [`about_dialog`] from the handler given to [`GlancePanel::connect_about`]. The panel reads no
 //! report itself, so the gate's verdict reaches it only through an empty [`Glance`].
 
@@ -15,9 +15,12 @@ use libadwaita::prelude::*;
 
 use crate::i18n::tr;
 use crate::session::ReportRecord;
+use crate::ui::scale_gauge::GaugeSize;
+use crate::ui::symbol_icon::{CellKind, blank_cell, figure_cell};
 use hindsight_app::present::compare::{ComparisonOutcome, ReportComparison};
 use hindsight_app::present::format;
 use hindsight_app::present::glance::Glance;
+use hindsight_app::present::symbols::Cell as FigureCell;
 
 /// Widget names, so tests can find widgets by name.
 pub mod names {
@@ -140,7 +143,6 @@ pub struct GlancePanel {
     small_print: gtk::Box,
     about: gtk::Button,
     details: gtk::Box,
-    placeholder: gtk::Label,
 }
 
 impl Default for GlancePanel {
@@ -172,19 +174,10 @@ impl GlancePanel {
             .valign(gtk::Align::End)
             .vexpand(true)
             .build();
-        let placeholder = gtk::Label::builder()
-            .name(names::DETAILS_PLACEHOLDER)
-            .label(tr("Select a note to see its exact figures"))
-            .xalign(0.0)
-            .wrap(true)
-            .css_classes(["dim-label"])
-            .build();
         let details = gtk::Box::builder()
             .name(names::DETAILS_HOST)
             .orientation(gtk::Orientation::Vertical)
-            .spacing(6)
             .build();
-        details.append(&placeholder);
 
         // One card for the three tiles, as in a boxed list, so the sidebar shows two surfaces
         // (the tiles and the note details) instead of one per tile.
@@ -241,7 +234,6 @@ impl GlancePanel {
             small_print,
             about,
             details,
-            placeholder,
         }
     }
 
@@ -250,15 +242,19 @@ impl GlancePanel {
         &self.root
     }
 
-    /// The box the take page puts the selected note's details into.
+    /// The box the note details live in; it holds the details of the shown report, if any.
     pub fn details_host(&self) -> &gtk::Box {
         &self.details
     }
 
-    /// Shows or hides "Select a note to see its exact figures", which stands where the details go
-    /// while no note is selected.
-    pub fn set_placeholder_visible(&self, visible: bool) {
-        self.placeholder.set_visible(visible);
+    /// Replaces the details in the host with `stack`, or empties it.
+    pub fn set_details(&self, stack: Option<&SlotStack>) {
+        while let Some(child) = self.details.first_child() {
+            self.details.remove(&child);
+        }
+        if let Some(stack) = stack {
+            self.details.append(stack.widget());
+        }
     }
 
     /// Runs `f` when the player presses **About this analysis**.
@@ -555,4 +551,403 @@ pub fn about_dialog(data: &AboutData, open_report: impl Fn(&ReportId) + 'static)
     toolbar.set_content(Some(&page));
     dialog.set_child(Some(&toolbar));
     dialog
+}
+
+/// The rows of one playing in the details, in order: the figure each shows.
+const ROW_KINDS: [CellKind; 3] = [CellKind::Cents, CellKind::Onset, CellKind::Status];
+/// The width in characters reserved for a playing's heading in the one-line version.
+const HEADING_WIDTH_CHARS: i32 = 20;
+
+/// One labelled figure: the label and the cell in a wrapping layout, so a narrow space puts the
+/// label above the cell and the scale keeps its full length.
+struct SlotRow {
+    root: gtk::Box,
+    label: gtk::Label,
+    holder: gtk::Overlay,
+    value: std::cell::RefCell<Option<gtk::Widget>>,
+    size: GaugeSize,
+}
+
+impl SlotRow {
+    fn new(label: &str, kind: CellKind, size: GaugeSize, labels: &gtk::SizeGroup) -> SlotRow {
+        let label = gtk::Label::builder().label(label).xalign(0.0).build();
+        labels.add_widget(&label);
+        // The blank cell is the main child, so the holder is as large as the largest cell and
+        // never changes size when a value comes or goes.
+        let holder = gtk::Overlay::builder()
+            .child(&blank_cell(kind, size))
+            .halign(gtk::Align::Start)
+            .valign(gtk::Align::Center)
+            .build();
+        let root = wrap_box(12, 2);
+        root.set_halign(gtk::Align::Start);
+        root.add_css_class(ROW_CLASS);
+        root.append(&label);
+        root.append(&holder);
+        SlotRow {
+            root,
+            label,
+            holder,
+            value: std::cell::RefCell::new(None),
+            size,
+        }
+    }
+
+    /// Shows `cell`, or blanks the row: the cell and the label fade, nothing is announced and
+    /// nothing takes focus.
+    fn set(&self, cell: Option<&FigureCell>) {
+        if let Some(old) = self.value.take() {
+            self.holder.remove_overlay(&old);
+        }
+        let shown = cell.is_some();
+        if let Some(cell) = cell {
+            let widget = figure_cell(cell, self.size);
+            widget.set_halign(gtk::Align::Start);
+            self.holder.add_overlay(&widget);
+            *self.value.borrow_mut() = Some(widget);
+        }
+        self.label.set_opacity(if shown { 1.0 } else { 0.0 });
+        self.label
+            .update_state(&[gtk::accessible::State::Hidden(!shown)]);
+    }
+}
+
+/// One playing of a note: a heading and the cents, onset and status rows.
+struct Slot {
+    heading: Option<gtk::Label>,
+    rows: [SlotRow; 3],
+}
+
+/// The note details, built once per take from the most playings any note has. Selecting a note
+/// only fills the values of its slots and blanks the rest, so no widget changes size or place.
+#[derive(Clone)]
+pub struct SlotStack {
+    inner: std::rc::Rc<StackInner>,
+}
+
+struct StackInner {
+    root: gtk::Widget,
+    slots: Vec<Slot>,
+    placeholder: Option<gtk::Label>,
+}
+
+impl SlotStack {
+    /// The details of the side panel: `slots` playings, `visible_slots` of them in view before it
+    /// scrolls. `labels` name the cents, onset and status rows.
+    pub fn new_panel(slots: usize, visible_slots: usize, labels: &[String; 3]) -> SlotStack {
+        let size_group = gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal);
+        let card = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .css_classes(["card"])
+            .build();
+        let built: Vec<Slot> = (0..slots.max(1))
+            .map(|n| {
+                if n > 0 {
+                    card.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+                }
+                let column = gtk::Box::builder()
+                    .orientation(gtk::Orientation::Vertical)
+                    .spacing(6)
+                    .margin_start(12)
+                    .margin_end(12)
+                    .margin_top(10)
+                    .margin_bottom(10)
+                    .build();
+                let slot = Slot::new(slots > 1, GaugeSize::Regular, labels, &size_group);
+                if let Some(heading) = &slot.heading {
+                    column.append(heading);
+                }
+                for row in &slot.rows {
+                    column.append(&row.root);
+                }
+                card.append(&column);
+                slot
+            })
+            .collect();
+        let body: gtk::Widget = if built.len() > visible_slots.max(1) {
+            // Past the cap the card scrolls inside the height of `visible_slots` playings.
+            let scroller = gtk::ScrolledWindow::builder()
+                .hscrollbar_policy(gtk::PolicyType::Never)
+                .propagate_natural_height(false)
+                .child(&card)
+                .build();
+            let first = card.first_child();
+            let rows = visible_slots.max(1) as i32;
+            scroller.connect_map(move |scroller| {
+                if let Some(first) = &first {
+                    let (_, natural, _, _) = first.measure(gtk::Orientation::Vertical, -1);
+                    scroller.set_min_content_height(natural * rows);
+                    scroller.set_max_content_height(natural * rows);
+                }
+            });
+            scroller.upcast()
+        } else {
+            card.clone().upcast()
+        };
+        let placeholder = gtk::Label::builder()
+            .name(names::DETAILS_PLACEHOLDER)
+            .label(tr("Select a note to see how it was played"))
+            .wrap(true)
+            .justify(gtk::Justification::Center)
+            .halign(gtk::Align::Center)
+            .valign(gtk::Align::Center)
+            .margin_start(18)
+            .margin_end(18)
+            .css_classes(["dim-label"])
+            .can_target(false)
+            .build();
+        let overlay = gtk::Overlay::builder()
+            .child(&body)
+            .accessible_role(gtk::AccessibleRole::Group)
+            .focusable(true)
+            .build();
+        overlay.add_overlay(&placeholder);
+        SlotStack {
+            inner: std::rc::Rc::new(StackInner {
+                root: overlay.upcast(),
+                slots: built,
+                placeholder: Some(placeholder),
+            }),
+        }
+    }
+
+    /// The details of the one-line version: the same slots as the children of `line`, a
+    /// [`wrap_box`] that wraps when the window is narrow.
+    pub fn new_line(line: &gtk::Box, slots: usize, labels: &[String; 3]) -> SlotStack {
+        let size_group = gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal);
+        while let Some(child) = line.first_child() {
+            line.remove(&child);
+        }
+        let built: Vec<Slot> = (0..slots.max(1))
+            .map(|_| {
+                let slot = Slot::new(slots > 1, GaugeSize::Small, labels, &size_group);
+                if let Some(heading) = &slot.heading {
+                    heading.set_width_chars(HEADING_WIDTH_CHARS);
+                    line.append(heading);
+                }
+                for row in &slot.rows {
+                    line.append(&row.root);
+                }
+                slot
+            })
+            .collect();
+        SlotStack {
+            inner: std::rc::Rc::new(StackInner {
+                root: line.clone().upcast(),
+                slots: built,
+                placeholder: None,
+            }),
+        }
+    }
+
+    /// The widget to put on the page.
+    pub fn widget(&self) -> &gtk::Widget {
+        &self.inner.root
+    }
+
+    /// How many playings the stack holds.
+    pub fn slots(&self) -> usize {
+        self.inner.slots.len()
+    }
+
+    /// Fills the slots with `playings`, each a heading and the cells of its cents, onset and
+    /// status rows (none for a row that note has no figure for), and blanks the other slots.
+    pub fn fill(&self, playings: &[Playing]) {
+        for (n, slot) in self.inner.slots.iter().enumerate() {
+            let playing = playings.get(n);
+            if let Some(heading) = &slot.heading {
+                heading.set_label(playing.map_or("", |p| p.heading.as_str()));
+            }
+            for (row, cell) in slot.rows.iter().zip([
+                playing.and_then(|p| p.cells[0].as_ref()),
+                playing.and_then(|p| p.cells[1].as_ref()),
+                playing.and_then(|p| p.cells[2].as_ref()),
+            ]) {
+                row.set(cell);
+            }
+        }
+        if let Some(placeholder) = &self.inner.placeholder {
+            placeholder.set_visible(playings.is_empty());
+        }
+    }
+}
+
+/// What one slot shows: a heading (empty when the note was played once) and the cents, onset and
+/// status cells.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Playing {
+    pub heading: String,
+    pub cells: [Option<FigureCell>; 3],
+}
+
+impl Slot {
+    fn new(headed: bool, size: GaugeSize, labels: &[String; 3], group: &gtk::SizeGroup) -> Slot {
+        let heading = headed.then(|| {
+            gtk::Label::builder()
+                .xalign(0.0)
+                .css_classes(["heading"])
+                .build()
+        });
+        let rows = [0, 1, 2].map(|i| SlotRow::new(&labels[i], ROW_KINDS[i], size, group));
+        Slot { heading, rows }
+    }
+}
+
+/// The CSS class of a row's wrapping box, so tests and styles can find the rows.
+pub const ROW_CLASS: &str = "figure-row";
+
+/// A box that puts its children side by side and wraps the rest onto the next line when the width
+/// runs out. No child is shortened before it wraps. Unlike a flow box it is no focus stop of its
+/// own, so Tab goes straight to the figures.
+pub fn wrap_box(column_spacing: i32, row_spacing: i32) -> gtk::Box {
+    let container = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    use gtk4::subclass::prelude::ObjectSubclassIsExt;
+    let layout: WrapLayout = glib::Object::new();
+    layout.imp().column.set(column_spacing);
+    layout.imp().row.set(row_spacing);
+    container.set_layout_manager(Some(layout));
+    container
+}
+
+glib::wrapper! {
+    /// The layout of a [`wrap_box`].
+    pub struct WrapLayout(ObjectSubclass<wrap_imp::WrapLayout>)
+        @extends gtk::LayoutManager;
+}
+
+mod wrap_imp {
+    use std::cell::Cell;
+
+    use gtk4 as gtk;
+    use gtk4::glib;
+    use gtk4::prelude::*;
+    use gtk4::subclass::prelude::*;
+
+    use super::{wrap_items, wrap_lines};
+
+    #[derive(Default)]
+    pub struct WrapLayout {
+        pub column: Cell<i32>,
+        pub row: Cell<i32>,
+    }
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for WrapLayout {
+        const NAME: &'static str = "HindsightWrapLayout";
+        type Type = super::WrapLayout;
+        type ParentType = gtk::LayoutManager;
+    }
+
+    impl ObjectImpl for WrapLayout {}
+
+    impl LayoutManagerImpl for WrapLayout {
+        fn request_mode(&self, _widget: &gtk::Widget) -> gtk::SizeRequestMode {
+            gtk::SizeRequestMode::HeightForWidth
+        }
+
+        fn measure(
+            &self,
+            widget: &gtk::Widget,
+            orientation: gtk::Orientation,
+            for_size: i32,
+        ) -> (i32, i32, i32, i32) {
+            let (column, row) = (self.column.get(), self.row.get());
+            let items = wrap_items(widget);
+            if orientation == gtk::Orientation::Horizontal {
+                let least = items.iter().map(|i| i.least).max().unwrap_or(0);
+                let gaps = column * items.len().saturating_sub(1) as i32;
+                let wanted = items.iter().map(|i| i.wanted).sum::<i32>() + gaps;
+                return (least, wanted.max(least), -1, -1);
+            }
+            let width = if for_size < 0 { i32::MAX } else { for_size };
+            let height: i32 = wrap_lines(&items, width, column)
+                .iter()
+                .map(|line| line.iter().map(|i| i.height_at(width)).max().unwrap_or(0))
+                .enumerate()
+                .map(|(n, h)| h + if n > 0 { row } else { 0 })
+                .sum();
+            (height, height, -1, -1)
+        }
+
+        fn allocate(&self, widget: &gtk::Widget, width: i32, _height: i32, _baseline: i32) {
+            let (column, row) = (self.column.get(), self.row.get());
+            let items = wrap_items(widget);
+            let mut y = 0;
+            for (n, line) in wrap_lines(&items, width, column).iter().enumerate() {
+                let line_height = line.iter().map(|i| i.height_at(width)).max().unwrap_or(0);
+                if n > 0 {
+                    y += row;
+                }
+                let mut x = 0;
+                for item in line {
+                    let w = item.width_in(width);
+                    let h = item.child.measure(gtk::Orientation::Vertical, w).1;
+                    let at =
+                        gtk::graphene::Point::new(x as f32, (y + (line_height - h) / 2) as f32);
+                    item.child
+                        .allocate(w, h, -1, Some(gtk::gsk::Transform::new().translate(&at)));
+                    x += w + column;
+                }
+                y += line_height;
+            }
+        }
+    }
+}
+
+/// A child of a [`wrap_box`] with the widths it asks for.
+struct WrapItem {
+    pub child: gtk::Widget,
+    pub least: i32,
+    pub wanted: i32,
+}
+
+impl WrapItem {
+    /// The width the child gets in a line `width` wide: what it asks for, but never less than
+    /// its least and never more than the line.
+    pub fn width_in(&self, width: i32) -> i32 {
+        self.wanted.min(width).max(self.least)
+    }
+
+    pub fn height_at(&self, width: i32) -> i32 {
+        self.child
+            .measure(gtk::Orientation::Vertical, self.width_in(width))
+            .1
+    }
+}
+
+fn wrap_items(widget: &gtk::Widget) -> Vec<WrapItem> {
+    let mut items = Vec::new();
+    let mut child = widget.first_child();
+    while let Some(c) = child {
+        if c.should_layout() {
+            let (least, wanted, _, _) = c.measure(gtk::Orientation::Horizontal, -1);
+            items.push(WrapItem {
+                child: c.clone(),
+                least,
+                wanted,
+            });
+        }
+        child = c.next_sibling();
+    }
+    items
+}
+
+/// The items split into lines of at most `width`, a line taking at least one item.
+fn wrap_lines(items: &[WrapItem], width: i32, column_spacing: i32) -> Vec<Vec<&WrapItem>> {
+    let mut lines: Vec<Vec<&WrapItem>> = Vec::new();
+    let mut used = 0;
+    for item in items {
+        let w = item.width_in(width);
+        match lines.last_mut() {
+            Some(line) if used + column_spacing + w <= width => {
+                line.push(item);
+                used += column_spacing + w;
+            }
+            _ => {
+                lines.push(vec![item]);
+                used = w;
+            }
+        }
+    }
+    lines
 }

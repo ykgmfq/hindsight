@@ -21,6 +21,7 @@ mod gate;
 mod import;
 mod keyboard;
 mod overview;
+mod preferences;
 mod pseudo;
 mod report;
 #[path = "session.rs"]
@@ -67,6 +68,7 @@ fn all_tests() -> Vec<Test> {
     tests.extend(report::tests());
     tests.extend(gate::tests());
     tests.extend(overview::tests());
+    tests.extend(preferences::tests());
     tests.extend(pseudo::tests());
     tests.extend(walkthrough::tests());
     tests

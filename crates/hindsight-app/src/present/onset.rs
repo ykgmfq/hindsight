@@ -6,7 +6,6 @@ use hindsight_notation::Tier;
 
 use crate::i18n::tr;
 use crate::present::format;
-use crate::present::symbols::NoteValue;
 
 /// Below this many whole notes a deviation reads "on the beat", with no direction and no fraction.
 pub const ON_THE_BEAT: f64 = 1.0 / 64.0;
@@ -17,6 +16,15 @@ pub const GRID: [f64; 4] = [1.0 / 32.0, 1.0 / 16.0, 1.0 / 8.0, 1.0 / 4.0];
 
 /// Above this many whole notes the wording names no fraction.
 pub const OVER: f64 = 1.0 / 4.0;
+
+/// The note values of the onset grid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoteValue {
+    Quarter,
+    Eighth,
+    Sixteenth,
+    ThirtySecond,
+}
 
 /// How the deviation relates to the beat.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -92,6 +92,12 @@ pub fn ms_text(v: f64) -> String {
     text_with_unit(v, MS_STEP, true, tr("{value} ms"))
 }
 
+/// A magnitude in milliseconds with its unit, to the nearest 10: `20 ms`. The direction is
+/// already in the words it joins.
+pub fn ms_magnitude_text(v: f64) -> String {
+    text_with_unit(v.abs(), MS_STEP, false, tr("{value} ms"))
+}
+
 /// A tempo in quarter notes per minute, whole: `72 qpm`.
 pub fn qpm(v: f64) -> String {
     text_with_unit(v, 1.0, false, tr("{value} qpm"))

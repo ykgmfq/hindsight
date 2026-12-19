@@ -1,9 +1,9 @@
 //! `present::onset`: the engine's onset deviation in beats as a fraction of a whole note.
 
+use hindsight_app::present::onset::NoteValue;
 use hindsight_app::present::onset::{
     Direction, GRID, ON_THE_BEAT, OVER, byline, note_fraction, spread_fraction,
 };
-use hindsight_app::present::symbols::NoteValue;
 
 /// Quarter-note beats for a deviation of `whole_notes`.
 fn beats(whole_notes: f64) -> f64 {

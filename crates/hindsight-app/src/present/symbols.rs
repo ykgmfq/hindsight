@@ -1,6 +1,7 @@
-//! What each figure of a note's details shows: a symbol, a note symbol and a short text, and the
-//! plain words that are its tooltip and its announced text. Widget-free; `ui::symbol_icon` draws
-//! what it is given. The rules and the wording are those of the detail-symbols contract.
+//! What each figure of a note's details shows: a scale with a marker or a status symbol with its
+//! word, and the plain words that are its tooltip and its announced text. Widget-free;
+//! `ui::scale_gauge` and `ui::symbol_icon` draw what they are given. The rules and the wording are
+//! those of the detail-symbols contract.
 
 use hindsight_core::MatchStatus;
 use hindsight_notation::Role;
@@ -30,14 +31,80 @@ impl Symbol {
     }
 }
 
-/// The half-width of the cents scale: a value this far from the target sits on an end.
-pub const CENTS_SPAN: f64 = 50.0;
-/// The distance between two ticks of the cents scale.
-pub const CENTS_TICK: f64 = 10.0;
-/// The half-width of the onset scale, in whole notes: the largest grid fraction.
-pub const ONSET_SPAN: f64 = onset::OVER;
+/// The ticks on each side of the cents scale: one per fifth of the span, for every range.
+pub const CENTS_STEPS: u8 = 5;
+/// The cents span of the narrow range.
+pub const CENTS_SPAN_NARROW: f64 = 25.0;
+/// The cents span of the normal range.
+pub const CENTS_SPAN_NORMAL: f64 = 50.0;
+/// The cents span of the wide range.
+pub const CENTS_SPAN_WIDE: f64 = 100.0;
+/// The ticks on each side of the narrow onset scale: 1/32, 1/16 and 1/8 note.
+pub const ONSET_STEPS_NARROW: u8 = 3;
+/// The ticks on each side of the normal onset scale: 1/32, 1/16, 1/8 and 1/4 note.
+pub const ONSET_STEPS_NORMAL: u8 = 4;
+/// The outermost value of the narrow onset range, in whole notes.
+pub const ONSET_OUTERMOST_NARROW: f64 = onset::GRID[2];
+/// The outermost value of the normal onset range, in whole notes.
+pub const ONSET_OUTERMOST_NORMAL: f64 = onset::OVER;
 
-/// What a scale measures; it fixes the span and the ticks.
+/// How far the cents scale reaches: its outermost value.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CentsRange {
+    /// 25 cents either way.
+    Narrow,
+    /// 50 cents either way.
+    #[default]
+    Normal,
+    /// 100 cents either way.
+    Wide,
+}
+
+impl CentsRange {
+    /// The outermost value, in cents.
+    pub fn span(self) -> f64 {
+        match self {
+            CentsRange::Narrow => CENTS_SPAN_NARROW,
+            CentsRange::Normal => CENTS_SPAN_NORMAL,
+            CentsRange::Wide => CENTS_SPAN_WIDE,
+        }
+    }
+
+    /// The ticks on each side of the target.
+    pub fn steps(self) -> u8 {
+        CENTS_STEPS
+    }
+}
+
+/// How far the onset scale reaches: its outermost value.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum OnsetRange {
+    /// 1/8 note either way.
+    Narrow,
+    /// 1/4 note either way.
+    #[default]
+    Normal,
+}
+
+impl OnsetRange {
+    /// The outermost value, in whole notes.
+    pub fn outermost(self) -> f64 {
+        match self {
+            OnsetRange::Narrow => ONSET_OUTERMOST_NARROW,
+            OnsetRange::Normal => ONSET_OUTERMOST_NORMAL,
+        }
+    }
+
+    /// The ticks on each side of the target.
+    pub fn steps(self) -> u8 {
+        match self {
+            OnsetRange::Narrow => ONSET_STEPS_NARROW,
+            OnsetRange::Normal => ONSET_STEPS_NORMAL,
+        }
+    }
+}
+
+/// What a scale measures; it fixes the sign's meaning and the marker's colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScaleKind {
     /// Pitch deviation, flat to the left and sharp to the right.
@@ -54,20 +121,18 @@ pub struct Scale {
     pub position: f64,
     /// The true value lies past an end; `position` is then exactly -1 or +1.
     pub beyond: bool,
+    /// The ticks on each side of the target, so the gauge draws any range.
+    pub steps: u8,
 }
 
 impl Scale {
-    /// The tick positions of `kind`, from the left end to the right end, without the target.
-    pub fn ticks(kind: ScaleKind) -> Vec<f64> {
-        let right: Vec<f64> = match kind {
-            ScaleKind::Cents => {
-                let count = (CENTS_SPAN / CENTS_TICK).round() as usize;
-                (1..=count)
-                    .map(|k| k as f64 * CENTS_TICK / CENTS_SPAN)
-                    .collect()
-            }
-            ScaleKind::Onset => onset::GRID.iter().map(|f| f / ONSET_SPAN).collect(),
-        };
+    /// The tick positions, from the left end to the right end, without the target. Both scales
+    /// are evenly spaced: the cents one because it is linear, the onset one because each tick is
+    /// one doubling.
+    pub fn ticks(_kind: ScaleKind, steps: u8) -> Vec<f64> {
+        let right: Vec<f64> = (1..=steps)
+            .map(|k| f64::from(k) / f64::from(steps))
+            .collect();
         right
             .iter()
             .rev()
@@ -88,25 +153,13 @@ impl Scale {
     }
 }
 
-/// The note values of the onset grid.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NoteValue {
-    Quarter,
-    Eighth,
-    Sixteenth,
-    ThirtySecond,
-}
-
 /// One figure of the details, ready to draw and to say.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cell {
     /// The scale with the value's marker, for the cents and the onset.
     pub scale: Option<Scale>,
     pub symbol: Option<Symbol>,
-    pub note: Option<NoteValue>,
-    /// A ">" between the symbol and the note symbol: the deviation is more than the note value.
-    pub over: bool,
-    /// The text beside the symbols; may be empty.
+    /// The status word, or the dash of a missing figure; empty for a scale.
     pub text: String,
     /// The tooltip, the accessible description and the announced text; empty with no figure.
     pub words: String,
@@ -118,8 +171,6 @@ impl Cell {
         Cell {
             scale: None,
             symbol: None,
-            note: None,
-            over: false,
             text: "\u{2013}".to_string(),
             words: String::new(),
         }
@@ -136,7 +187,7 @@ impl Cell {
 }
 
 /// The pitch deviation in cents, to whole cents. The marker follows the rounded value.
-pub fn cents_cell(cents: Option<f64>) -> Cell {
+pub fn cents_cell(cents: Option<f64>, range: CentsRange) -> Cell {
     let Some(v) = cents.filter(|v| v.is_finite()) else {
         return Cell::missing();
     };
@@ -148,22 +199,23 @@ pub fn cents_cell(cents: Option<f64>) -> Cell {
         _ => ntr("{value} cent flat", "{value} cents flat", n),
     };
     let r = r as f64;
+    let span = range.span();
     Cell {
         scale: Some(Scale {
             kind: ScaleKind::Cents,
-            position: (r / CENTS_SPAN).clamp(-1.0, 1.0),
-            beyond: r.abs() > CENTS_SPAN,
+            position: (r / span).clamp(-1.0, 1.0),
+            beyond: r.abs() > span,
+            steps: range.steps(),
         }),
         symbol: None,
-        note: None,
-        over: false,
-        text: format::cents(v),
+        text: String::new(),
         words: words.replace("{value}", &n.to_string()),
     }
 }
 
-/// The onset deviation in the engine's quarter-note beats.
-pub fn onset_cell(beats: Option<f64>) -> Cell {
+/// The onset deviation in the engine's quarter-note beats. `milliseconds` is given only while the
+/// preference is on; it is added to the words, never to the scale.
+pub fn onset_cell(beats: Option<f64>, range: OnsetRange, milliseconds: Option<f64>) -> Cell {
     let Some(beats) = beats.filter(|v| v.is_finite()) else {
         return Cell::missing();
     };
@@ -172,30 +224,35 @@ pub fn onset_cell(beats: Option<f64>) -> Cell {
         Direction::Early => -1.0,
         Direction::Late => 1.0,
     };
-    // The marker sits on the rounded grid value, so on a tick; over a quarter note it sits on
-    // the end, and "on the beat" is the target.
+    let steps = range.steps();
+    // The marker sits on the rounded grid value, so on a tick, one equal step per doubling; "on
+    // the beat" is the target; a value past the range's outermost sits on the end.
     let (magnitude, beyond) = match (figure.note, figure.over) {
         (_, true) => (1.0, true),
-        (Some(note), false) => (onset::GRID[onset::grid_index(note)] / ONSET_SPAN, false),
+        (Some(note), false) => {
+            let tick = onset::grid_index(note) + 1;
+            if tick > usize::from(steps) {
+                (1.0, true)
+            } else {
+                (tick as f64 / f64::from(steps), false)
+            }
+        }
         (None, false) => (0.0, false),
     };
-    // Over a quarter note is drawn as ">" before a quarter note.
-    let note = if figure.over {
-        Some(NoteValue::Quarter)
-    } else {
-        figure.note
+    let words = match milliseconds.filter(|v| v.is_finite()) {
+        Some(ms) => format!("{}, {}", figure.words, format::ms_magnitude_text(ms)),
+        None => figure.words,
     };
     Cell {
         scale: Some(Scale {
             kind: ScaleKind::Onset,
             position: sign * magnitude,
             beyond,
+            steps,
         }),
         symbol: None,
-        note,
-        over: figure.over,
         text: String::new(),
-        words: figure.words,
+        words,
     }
 }
 
@@ -218,8 +275,6 @@ fn word_cell(symbol: Symbol, word: String) -> Cell {
     Cell {
         scale: None,
         symbol: Some(symbol),
-        note: None,
-        over: false,
         text: word.clone(),
         words: word,
     }

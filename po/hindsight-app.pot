@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: hindsight-app\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 10:41+0000\n"
+"POT-Creation-Date: 2026-12-19 13:00+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -117,48 +117,49 @@ msgid "{value} cents"
 msgstr ""
 
 #: crates/hindsight-app/src/present/format.rs:92
+#: crates/hindsight-app/src/present/format.rs:98
 msgid "{value} ms"
 msgstr ""
 
-#: crates/hindsight-app/src/present/format.rs:97
+#: crates/hindsight-app/src/present/format.rs:103
 msgid "{value} qpm"
 msgstr ""
 
-#: crates/hindsight-app/src/present/format.rs:102
-#: crates/hindsight-app/src/present/format.rs:107
+#: crates/hindsight-app/src/present/format.rs:108
+#: crates/hindsight-app/src/present/format.rs:113
 msgid "{value}%"
 msgstr ""
 
-#: crates/hindsight-app/src/present/format.rs:112
+#: crates/hindsight-app/src/present/format.rs:118
 msgid "n = {n}"
 msgstr ""
 
-#: crates/hindsight-app/src/present/format.rs:119
+#: crates/hindsight-app/src/present/format.rs:125
 msgctxt "position"
 msgid "open"
 msgstr ""
 
-#: crates/hindsight-app/src/present/format.rs:120
+#: crates/hindsight-app/src/present/format.rs:126
 msgctxt "position"
 msgid "half"
 msgstr ""
 
-#: crates/hindsight-app/src/present/format.rs:121
+#: crates/hindsight-app/src/present/format.rs:127
 msgctxt "position"
 msgid "thumb"
 msgstr ""
 
-#: crates/hindsight-app/src/present/format.rs:123
+#: crates/hindsight-app/src/present/format.rs:129
 msgctxt "position"
 msgid "{position}-ext"
 msgstr ""
 
-#: crates/hindsight-app/src/present/format.rs:132
+#: crates/hindsight-app/src/present/format.rs:138
 msgctxt "subdivision"
 msgid "beat"
 msgstr ""
 
-#: crates/hindsight-app/src/present/format.rs:133
+#: crates/hindsight-app/src/present/format.rs:139
 msgctxt "subdivision"
 msgid "other"
 msgstr ""
@@ -316,21 +317,21 @@ msgstr[1] ""
 
 #: crates/hindsight-app/src/present/glance.rs:256
 #: crates/hindsight-app/src/present/take_status.rs:56
-#: crates/hindsight-app/src/ui/take_page.rs:103
+#: crates/hindsight-app/src/ui/take_page.rs:100
 msgid "Analysed"
 msgstr ""
 
 #: crates/hindsight-app/src/present/glance.rs:257
 #: crates/hindsight-app/src/present/take_status.rs:57
 #: crates/hindsight-app/src/ui/overview.rs:324
-#: crates/hindsight-app/src/ui/take_page.rs:104
+#: crates/hindsight-app/src/ui/take_page.rs:101
 msgid "Low confidence"
 msgstr ""
 
 #: crates/hindsight-app/src/present/glance.rs:258
 #: crates/hindsight-app/src/present/take_status.rs:58
 #: crates/hindsight-app/src/ui/overview.rs:325
-#: crates/hindsight-app/src/ui/take_page.rs:105
+#: crates/hindsight-app/src/ui/take_page.rs:102
 msgid "Not analysable"
 msgstr ""
 
@@ -387,35 +388,35 @@ msgstr ""
 msgid "Skip to m. {to}"
 msgstr ""
 
-#: crates/hindsight-app/src/present/onset.rs:109
+#: crates/hindsight-app/src/present/onset.rs:117
 msgid "on the beat"
 msgstr ""
 
-#: crates/hindsight-app/src/present/onset.rs:112
+#: crates/hindsight-app/src/present/onset.rs:120
 msgid "{fraction} note early"
 msgstr ""
 
-#: crates/hindsight-app/src/present/onset.rs:112
+#: crates/hindsight-app/src/present/onset.rs:120
 msgid "{fraction} note late"
 msgstr ""
 
-#: crates/hindsight-app/src/present/onset.rs:119
+#: crates/hindsight-app/src/present/onset.rs:127
 msgid "over 1/4 note early"
 msgstr ""
 
-#: crates/hindsight-app/src/present/onset.rs:119
+#: crates/hindsight-app/src/present/onset.rs:127
 msgid "over 1/4 note late"
 msgstr ""
 
-#: crates/hindsight-app/src/present/onset.rs:136
+#: crates/hindsight-app/src/present/onset.rs:144
 msgid "±1/64 note"
 msgstr ""
 
-#: crates/hindsight-app/src/present/onset.rs:137
+#: crates/hindsight-app/src/present/onset.rs:145
 msgid "±{fraction} note"
 msgstr ""
 
-#: crates/hindsight-app/src/present/onset.rs:138
+#: crates/hindsight-app/src/present/onset.rs:146
 msgid "over ±1/4 note"
 msgstr ""
 
@@ -425,33 +426,36 @@ msgid_plural "Page {n} of {m}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/hindsight-app/src/present/symbols.rs:146
+#: crates/hindsight-app/src/present/symbols.rs:197
 msgid "{value} cent"
 msgid_plural "{value} cents"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/hindsight-app/src/present/symbols.rs:147
+#: crates/hindsight-app/src/present/symbols.rs:198
 msgid "{value} cent sharp"
 msgid_plural "{value} cents sharp"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/hindsight-app/src/present/symbols.rs:148
+#: crates/hindsight-app/src/present/symbols.rs:199
 msgid "{value} cent flat"
 msgid_plural "{value} cents flat"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/hindsight-app/src/present/symbols.rs:205
+#: crates/hindsight-app/src/present/symbols.rs:262
+#: crates/hindsight-app/src/ui/symbol_icon.rs:137
 msgid "Correct"
 msgstr ""
 
-#: crates/hindsight-app/src/present/symbols.rs:206
+#: crates/hindsight-app/src/present/symbols.rs:263
+#: crates/hindsight-app/src/ui/symbol_icon.rs:137
 msgid "Wrong pitch"
 msgstr ""
 
-#: crates/hindsight-app/src/present/symbols.rs:213
+#: crates/hindsight-app/src/present/symbols.rs:270
+#: crates/hindsight-app/src/ui/symbol_icon.rs:137
 msgid "Missed"
 msgstr ""
 
@@ -534,11 +538,11 @@ msgstr ""
 msgid "The recording is longer than the length limit."
 msgstr ""
 
-#: crates/hindsight-app/src/session.rs:376
+#: crates/hindsight-app/src/session.rs:406
 msgid "The score could not be imported."
 msgstr ""
 
-#: crates/hindsight-app/src/session.rs:596
+#: crates/hindsight-app/src/session.rs:626
 msgid "“{file}” could not be copied."
 msgstr ""
 
@@ -636,13 +640,13 @@ msgid "Add Takes…"
 msgstr ""
 
 #: crates/hindsight-app/src/ui/dialogs.rs:384
-#: crates/hindsight-app/src/ui/take_page.rs:399
-#: crates/hindsight-app/src/ui/take_page.rs:400
+#: crates/hindsight-app/src/ui/take_page.rs:402
+#: crates/hindsight-app/src/ui/take_page.rs:403
 msgid "Analyse Again"
 msgstr ""
 
 #: crates/hindsight-app/src/ui/dialogs.rs:385
-#: crates/hindsight-app/src/ui/preferences.rs:65
+#: crates/hindsight-app/src/ui/preferences.rs:133
 #: crates/hindsight-app/src/ui/window.rs:994
 msgid "Preferences"
 msgstr ""
@@ -755,74 +759,74 @@ msgstr ""
 msgid "Shortcuts"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/glance_panel.rs:120
+#: crates/hindsight-app/src/ui/glance_panel.rs:123
 msgid "{title}: {figure}. {phrase}"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/glance_panel.rs:154
+#: crates/hindsight-app/src/ui/glance_panel.rs:156
 msgid "Concert pitch"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/glance_panel.rs:155
+#: crates/hindsight-app/src/ui/glance_panel.rs:157
 msgid "Tempo"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/glance_panel.rs:156
+#: crates/hindsight-app/src/ui/glance_panel.rs:158
 msgid "Accuracy"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/glance_panel.rs:170
-#: crates/hindsight-app/src/ui/glance_panel.rs:524
+#: crates/hindsight-app/src/ui/glance_panel.rs:172
+#: crates/hindsight-app/src/ui/glance_panel.rs:520
 msgid "About this analysis"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/glance_panel.rs:177
-msgid "Select a note to see its exact figures"
-msgstr ""
-
-#: crates/hindsight-app/src/ui/glance_panel.rs:356
+#: crates/hindsight-app/src/ui/glance_panel.rs:352
 msgid "Same result as before"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/glance_panel.rs:363
+#: crates/hindsight-app/src/ui/glance_panel.rs:359
 msgid "Result changed: tuning offset {a} → {b} cents, {n} of {m} notes differ"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/glance_panel.rs:374
+#: crates/hindsight-app/src/ui/glance_panel.rs:370
 msgid ""
 "Analysis {analysis_version} · Reference {name} {version} · Decoder {decoder}"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/glance_panel.rs:398
+#: crates/hindsight-app/src/ui/glance_panel.rs:394
 msgid "Tuning offset"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/glance_panel.rs:400
+#: crates/hindsight-app/src/ui/glance_panel.rs:396
 msgid "Correct notes"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/glance_panel.rs:401
+#: crates/hindsight-app/src/ui/glance_panel.rs:397
 msgid "Wrong-pitch notes"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/glance_panel.rs:402
+#: crates/hindsight-app/src/ui/glance_panel.rs:398
 msgid "Extra notes"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/glance_panel.rs:403
+#: crates/hindsight-app/src/ui/glance_panel.rs:399
 msgid "Missed notes"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/glance_panel.rs:496
+#: crates/hindsight-app/src/ui/glance_panel.rs:492
 msgid "This report"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/glance_panel.rs:505
+#: crates/hindsight-app/src/ui/glance_panel.rs:501
 msgid "Compared with the previous report"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/glance_panel.rs:530
+#: crates/hindsight-app/src/ui/glance_panel.rs:526
 msgid "Previous reports"
+msgstr ""
+
+#: crates/hindsight-app/src/ui/glance_panel.rs:689
+msgid "Select a note to see how it was played"
 msgstr ""
 
 #: crates/hindsight-app/src/ui/overview.rs:35
@@ -873,7 +877,7 @@ msgid "By subdivision"
 msgstr ""
 
 #: crates/hindsight-app/src/ui/overview.rs:208
-#: crates/hindsight-app/src/ui/take_page.rs:1280
+#: crates/hindsight-app/src/ui/take_page.rs:1304
 msgid "Reference: {name} (version {version})"
 msgstr ""
 
@@ -929,23 +933,53 @@ msgstr ""
 msgid "Notes left out of the position groups"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/preferences.rs:35
+#: crates/hindsight-app/src/ui/preferences.rs:63
 msgid "Rate takes before seeing the report"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/preferences.rs:37
+#: crates/hindsight-app/src/ui/preferences.rs:65
 msgid "Hide a take's report until you have rated your own playing."
 msgstr ""
 
-#: crates/hindsight-app/src/ui/preferences.rs:44
+#: crates/hindsight-app/src/ui/preferences.rs:72
 msgid "Show milliseconds beside note fractions"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/preferences.rs:46
-msgid "Add the onset in milliseconds under each fraction of a note."
+#: crates/hindsight-app/src/ui/preferences.rs:74
+msgid "Add the milliseconds to each onset's tooltip and to the Overview."
 msgstr ""
 
-#: crates/hindsight-app/src/ui/preferences.rs:86
+#: crates/hindsight-app/src/ui/preferences.rs:87
+msgid "Cents scale range"
+msgstr ""
+
+#: crates/hindsight-app/src/ui/preferences.rs:88
+msgid "The outermost value of the scale: 25, 50 or 100 cents either way."
+msgstr ""
+
+#: crates/hindsight-app/src/ui/preferences.rs:89
+#: crates/hindsight-app/src/ui/preferences.rs:108
+msgid "Narrow"
+msgstr ""
+
+#: crates/hindsight-app/src/ui/preferences.rs:89
+#: crates/hindsight-app/src/ui/preferences.rs:108
+msgid "Normal"
+msgstr ""
+
+#: crates/hindsight-app/src/ui/preferences.rs:89
+msgid "Wide"
+msgstr ""
+
+#: crates/hindsight-app/src/ui/preferences.rs:106
+msgid "Onset scale range"
+msgstr ""
+
+#: crates/hindsight-app/src/ui/preferences.rs:107
+msgid "The outermost value of the scale: 1/8 or 1/4 note either way."
+msgstr ""
+
+#: crates/hindsight-app/src/ui/preferences.rs:154
 msgid "The setting could not be changed."
 msgstr ""
 
@@ -996,13 +1030,13 @@ msgid "Expected length {expected}, actual length {actual} (quarter notes)"
 msgstr ""
 
 #: crates/hindsight-app/src/ui/score_page.rs:228
-#: crates/hindsight-app/src/ui/take_page.rs:531
-#: crates/hindsight-app/src/ui/take_page.rs:916
+#: crates/hindsight-app/src/ui/take_page.rs:521
+#: crates/hindsight-app/src/ui/take_page.rs:909
 msgid "Take"
 msgstr ""
 
 #: crates/hindsight-app/src/ui/score_page.rs:248
-#: crates/hindsight-app/src/ui/take_page.rs:426
+#: crates/hindsight-app/src/ui/take_page.rs:429
 msgid "Analysis progress"
 msgstr ""
 
@@ -1089,97 +1123,96 @@ msgstr ""
 msgid "Inconsistent"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:94
+#: crates/hindsight-app/src/ui/take_page.rs:91
 msgid "Poor"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:95
+#: crates/hindsight-app/src/ui/take_page.rs:92
 msgid "Average"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:96
+#: crates/hindsight-app/src/ui/take_page.rs:93
 msgid "Above average"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:146
+#: crates/hindsight-app/src/ui/take_page.rs:133
 msgid "Pass {pass} · Attempt {attempt}"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:187
+#: crates/hindsight-app/src/ui/take_page.rs:155
 msgid "Deviation (cents)"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:188
+#: crates/hindsight-app/src/ui/take_page.rs:160
 msgid "Onset"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:193
-#: crates/hindsight-app/src/ui/take_page.rs:201
+#: crates/hindsight-app/src/ui/take_page.rs:165
 msgid "Status"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:198
+#: crates/hindsight-app/src/ui/take_page.rs:235
 msgid "Pass {pass}"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:243
+#: crates/hindsight-app/src/ui/take_page.rs:312
 msgid "Latest"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:244
+#: crates/hindsight-app/src/ui/take_page.rs:313
 msgid "Pass {n}"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:245
+#: crates/hindsight-app/src/ui/take_page.rs:314
 msgid "Attempt {n}"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:407
-#: crates/hindsight-app/src/ui/take_page.rs:411
+#: crates/hindsight-app/src/ui/take_page.rs:410
+#: crates/hindsight-app/src/ui/take_page.rs:414
 msgid "Show or Hide the Side Panel"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:442
-msgid "Note details"
-msgstr ""
-
-#: crates/hindsight-app/src/ui/take_page.rs:472
+#: crates/hindsight-app/src/ui/take_page.rs:462
 msgid "Show Latest Report"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:474
+#: crates/hindsight-app/src/ui/take_page.rs:464
 msgid "This is an earlier report of this take."
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:1175
+#: crates/hindsight-app/src/ui/take_page.rs:1173
 msgid "{status}: {reason}"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:1275
+#: crates/hindsight-app/src/ui/take_page.rs:1238
+msgid "Note details"
+msgstr ""
+
+#: crates/hindsight-app/src/ui/take_page.rs:1299
 msgid "Your rating: {rating}"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:1283
+#: crates/hindsight-app/src/ui/take_page.rs:1307
 msgid "Review status at report time: {status}"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:1305
+#: crates/hindsight-app/src/ui/take_page.rs:1329
 msgid "Previous report"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:1306
+#: crates/hindsight-app/src/ui/take_page.rs:1330
 msgid "Latest report"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:1313
+#: crates/hindsight-app/src/ui/take_page.rs:1337
 msgid "Report {n}"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:1334
+#: crates/hindsight-app/src/ui/take_page.rs:1358
 msgid "Occurrence"
 msgstr ""
 
-#: crates/hindsight-app/src/ui/take_page.rs:1336
+#: crates/hindsight-app/src/ui/take_page.rs:1360
 msgid "Show"
 msgstr ""
 
