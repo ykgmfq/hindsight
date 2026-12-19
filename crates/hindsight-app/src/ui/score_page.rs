@@ -360,6 +360,7 @@ struct Inner {
     add_takes: gtk::Button,
     open_button: gtk::Button,
     full_screen: gtk::Button,
+    facts_toggle: gtk::ToggleButton,
     score_scroller: gtk::ScrolledWindow,
     score_column: gtk::Box,
     stack: adw::ViewStack,
@@ -637,14 +638,8 @@ impl ScorePage {
             .height_request(300)
             .child(&toolbar)
             .build();
-        let breakpoint = adw::Breakpoint::new(
-            adw::BreakpointCondition::parse(SWITCHER_BAR_BELOW)
-                .expect("valid breakpoint condition"),
-        );
-        breakpoint.add_setter(&switcher_bar, "reveal", Some(&true.to_value()));
-        breakpoint.add_setter(&switcher, "visible", Some(&false.to_value()));
-        breakpoint.add_setter(&full_screen_slot, "visible", Some(&false.to_value()));
-        bin.add_breakpoint(breakpoint);
+        // Only the last matching breakpoint applies, so the narrower one comes last and repeats
+        // the setters of the wider one.
         let overlay = adw::Breakpoint::new(
             adw::BreakpointCondition::parse(FACTS_OVERLAY_BELOW)
                 .expect("valid breakpoint condition"),
@@ -652,6 +647,16 @@ impl ScorePage {
         overlay.add_setter(&split, "collapsed", Some(&true.to_value()));
         overlay.add_setter(&split, "show-sidebar", Some(&false.to_value()));
         bin.add_breakpoint(overlay);
+        let breakpoint = adw::Breakpoint::new(
+            adw::BreakpointCondition::parse(SWITCHER_BAR_BELOW)
+                .expect("valid breakpoint condition"),
+        );
+        breakpoint.add_setter(&split, "collapsed", Some(&true.to_value()));
+        breakpoint.add_setter(&split, "show-sidebar", Some(&false.to_value()));
+        breakpoint.add_setter(&switcher_bar, "reveal", Some(&true.to_value()));
+        breakpoint.add_setter(&switcher, "visible", Some(&false.to_value()));
+        breakpoint.add_setter(&full_screen_slot, "visible", Some(&false.to_value()));
+        bin.add_breakpoint(breakpoint);
 
         let page = adw::NavigationPage::builder()
             .name(names::PAGE)
@@ -667,6 +672,7 @@ impl ScorePage {
             add_takes,
             open_button,
             full_screen,
+            facts_toggle,
             score_scroller: score_scroller_handle,
             score_column: score_column_handle,
             stack,
@@ -756,6 +762,11 @@ impl ScorePage {
     /// The **Full Screen** button of the header.
     pub fn full_screen_button(&self) -> &gtk::Button {
         &self.inner.full_screen
+    }
+
+    /// The header toggle that shows the score facts while they overlay the notation.
+    pub fn facts_toggle(&self) -> &gtk::ToggleButton {
+        &self.inner.facts_toggle
     }
 
     /// The scrolled window that moves the Score view's notation.

@@ -61,7 +61,6 @@ impl Tile {
             .name(name)
             .orientation(gtk::Orientation::Vertical)
             .spacing(4)
-            .css_classes(["card"])
             .accessible_role(gtk::AccessibleRole::Group)
             .visible(false)
             .build();
@@ -70,8 +69,8 @@ impl Tile {
             .spacing(4)
             .margin_start(12)
             .margin_end(12)
-            .margin_top(12)
-            .margin_bottom(12)
+            .margin_top(10)
+            .margin_bottom(10)
             .build();
         let heading = gtk::Label::builder()
             .label(&title)
@@ -134,6 +133,9 @@ pub struct GlancePanel {
     pitch: Tile,
     tempo: Tile,
     accuracy: Tile,
+    /// The one card that holds the tiles, with a rule between neighbours.
+    tiles: gtk::Box,
+    rules: [gtk::Separator; 2],
     status: gtk::Box,
     small_print: gtk::Box,
     about: gtk::Button,
@@ -167,6 +169,8 @@ impl GlancePanel {
             .name(names::ABOUT)
             .label(tr("About this analysis"))
             .halign(gtk::Align::Start)
+            .valign(gtk::Align::End)
+            .vexpand(true)
             .build();
         let placeholder = gtk::Label::builder()
             .name(names::DETAILS_PLACEHOLDER)
@@ -182,22 +186,42 @@ impl GlancePanel {
             .build();
         details.append(&placeholder);
 
+        // One card for the three tiles, as in a boxed list, so the sidebar shows two surfaces
+        // (the tiles and the note details) instead of one per tile.
+        let rules = [
+            gtk::Separator::new(gtk::Orientation::Horizontal),
+            gtk::Separator::new(gtk::Orientation::Horizontal),
+        ];
+        let tiles = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .css_classes(["card"])
+            .visible(false)
+            .build();
+        for w in [
+            pitch.root.upcast_ref::<gtk::Widget>(),
+            rules[0].upcast_ref(),
+            tempo.root.upcast_ref(),
+            rules[1].upcast_ref(),
+            accuracy.root.upcast_ref(),
+        ] {
+            tiles.append(w);
+        }
         let content = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
-            .spacing(12)
+            .spacing(18)
             .margin_start(12)
             .margin_end(12)
             .margin_top(12)
             .margin_bottom(12)
             .build();
+        // The tiles are plain text on the sidebar, so the one card is the note details. The
+        // About button closes the panel at its bottom edge.
         for w in [
             status.upcast_ref::<gtk::Widget>(),
-            pitch.root.upcast_ref(),
-            tempo.root.upcast_ref(),
-            accuracy.root.upcast_ref(),
+            tiles.upcast_ref(),
             small_print.upcast_ref(),
-            about.upcast_ref(),
             details.upcast_ref(),
+            about.upcast_ref(),
         ] {
             content.append(w);
         }
@@ -211,6 +235,8 @@ impl GlancePanel {
             pitch,
             tempo,
             accuracy,
+            tiles,
+            rules,
             status,
             small_print,
             about,
@@ -266,6 +292,11 @@ impl GlancePanel {
                 .as_ref()
                 .map(|a| (a.figure.as_str(), a.phrase.as_str(), a.n)),
         );
+
+        let shown = [&self.pitch, &self.tempo, &self.accuracy].map(|t| t.root.is_visible());
+        self.tiles.set_visible(shown.iter().any(|&v| v));
+        self.rules[0].set_visible(shown[0] && shown[1]);
+        self.rules[1].set_visible((shown[0] || shown[1]) && shown[2]);
 
         clear(&self.status);
         self.status.set_visible(glance.status.is_some());

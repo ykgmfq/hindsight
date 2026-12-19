@@ -268,8 +268,19 @@ fn score_page() {
     long_banner(page.overview().unreviewed_banner());
     long_banner(page.overview().low_sample_banner());
 
+    // This narrow, the score facts overlay the notation behind a header toggle.
     show(page, views::SCORE);
-    assert!(page.review_row().is_mapped(), "the review status is hidden");
+    assert!(page.canvas().is_mapped());
+    assert!(
+        support::wait_for(|| page.facts_toggle().is_mapped()),
+        "the facts toggle is hidden"
+    );
+    assert!(!page.review_row().is_mapped());
+    page.facts_toggle().set_active(true);
+    assert!(
+        support::wait_for(|| page.review_row().is_mapped()),
+        "the review status is hidden"
+    );
     assert!(page.review_row().is_activatable());
     assert!(page.canvas().is_mapped());
     assert_fits(&fx.window, fx.window.window(), "score view");
