@@ -27,6 +27,14 @@ The app is a native executable built from source for the GNOME desktop on Linux.
 - Q: Should the overall report show its onset figures as note fractions too? → A: Group means and spread, yes (milliseconds as a byline when the preference is on); the engine's findings keep the engine's wording.
 - Q: How should the Overview show a group's onset mean and spread as note fractions? → A: The mean uses the single-note wording and rounding, with direction; the spread is a size, written with "±" on the same rounding grid.
 
+### Session 2026-12-19
+
+- Q: While the full-screen score is shown, should the screen still carry a small line with the score's review status and the page number? → A: Yes; a thin, quiet line at the bottom edge shows the title, the review status (all three states) and "Page n of m", and nothing else.
+- Q: How should the player turn pages in the full-screen score? → A: By keys (→, Page Down or Space for next; ← or Page Up for previous; Home and End for first and last) and by a click or tap on the right or left part of the screen; the first and last pages stop, nothing wraps around.
+- Q: How should the player enter and leave the full-screen score? → A: Enter with a **Full Screen** header button or F11 from the Score view of a loaded score; leave with Escape or F11, back to the window as it was.
+- Q: Which page or place in the score should be shown when the player enters or leaves the full-screen score? → A: Entering opens the page holding the first system visible in the window; leaving returns the Score view to the first system of the page last shown.
+- Q: On a wide screen, should the full-screen score show one page at a time or two pages side by side? → A: Always one page at a time; the systems wrap to the full screen width and the page holds as many systems as fit the screen height.
+
 ## Screens and navigation
 
 - **Window**: the loaded score's page, with **Open Score…** in the header.
@@ -43,6 +51,9 @@ The app is a native executable built from source for the GNOME desktop on Linux.
   The first tile is the pitch the engine inferred for the take (FR-035).
   There is no per-note table: the notation is the one place where single notes are read.
   Its header has **Analyse Again**, and the panel has an **About this analysis** button for the versions, the comparison and the earlier reports.
+- **Full-screen score**: a mode of the Score view alone, in which the loaded score's notation fills the screen one page at a time, with no scrolling (FR-037).
+  The Take page has no full-screen mode.
+  Nothing but the notation and a status line at the bottom edge is shown, and no other function of the app is available in it.
 - **Dialogs**:
   - *Score Origin* appears when a score without an OMR sidecar is opened (FR-006).
   - *Choose Part* appears when the cello part is ambiguous.
@@ -262,6 +273,18 @@ Comparing one's own judgement with the measured result trains the ear; the const
   Where the engine gives no fraction for a note, the app shows no onset figure for it.
   In the Overview, a group's mean reads like a note's figure (rounded the same way, with direction, "on the beat" under 1/64 note), and its spread is a size without direction (for example "±1/16 note", "±1/64 note" for anything under 1/64 note, "over ±1/4 note" above 1/4 note), from the engine's `rhythm_beats` statistics.
 
+**Full-screen reading**
+
+- **FR-037**: The app MUST offer a full-screen mode for the Score view's notation, for reading the score from the screen while playing.
+  The notation is shown one page at a time, whatever the screen width: the systems wrap to the full screen width and each page holds the systems that fit the screen height, so nothing is scrolled.
+  The pages show the written notation of FR-004 at its usual size, with no deviation marks, and turn only when the player asks (FR-003).
+  The player turns pages with → / Page Down / Space (next), ← / Page Up (previous) and Home / End (first, last), or by a click or tap on the right part of the screen (next) or the left part (previous).
+  The first page has no previous page and the last has no next page: turning there does nothing and never wraps around.
+  The player enters the mode with the **Full Screen** button in the header or with F11, only from the Score view of a loaded score, and leaves it with Escape or F11, back to the window as it was.
+  Entering opens the page that holds the first system visible in the window, and leaving returns the Score view to the first system of the page last shown, so the player keeps their place both ways.
+  The mode offers no other function of the app: no header, view switcher, score or take actions, and no Takes, Overview or Take page.
+  A thin, quiet status line at the bottom edge MUST show the score's title, its review status (`unreviewed`, `checked` or `corrected`, as FR-005 requires) and "Page n of m", and nothing else.
+
 **Ear training**
 
 - **FR-022**: The player MUST be able to switch ear training on and off in the app's settings; it is off by default.
@@ -346,6 +369,9 @@ Any reason the app does not know is shown as the engine's own message.
 | Score notation: Home / End, Page Up / Page Down | First / last note, scroll by a screen |
 | Score notation: Enter | Move focus to the note details |
 | Score notation: Escape | Clear the selection |
+| F11 | Enter or leave full-screen score (Score view of a loaded score) |
+| Full-screen score: Escape | Leave full-screen score |
+| Full-screen score: → / Page Down / Space, ← / Page Up, Home / End | Next page, previous page, first / last page |
 
 Every control can be reached with Tab and Shift+Tab, and every dialog has a default and a cancel response.
 
