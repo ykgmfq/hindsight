@@ -100,23 +100,61 @@ fn notes_are_counted_when_cents_or_ms_differ_at_the_displayed_precision() {
     let a = report(
         Some(0.0),
         vec![
-            correct("same", 10.01, 5.2),
-            correct("cents", 10.01, 5.2),
-            correct("ms", 10.01, 5.2),
-            correct("both", 10.01, 5.2),
+            correct("same", 10.1, 11.0),
+            correct("cents", 10.1, 11.0),
+            correct("ms", 10.1, 11.0),
+            correct("both", 10.1, 11.0),
         ],
     );
     let b = report(
         Some(0.0),
         vec![
-            correct("same", 10.04, 5.4),
-            correct("cents", 10.16, 5.4),
-            correct("ms", 10.04, 6.3),
+            correct("same", 10.4, 14.0),
+            correct("cents", 11.6, 14.0),
+            correct("ms", 10.4, 16.0),
             correct("both", -10.0, 90.0),
         ],
     );
     let (n_changed, n_compared, _) = changed((&p, &a), (&l, &b));
     assert_eq!((n_changed, n_compared), (3, 4));
+}
+
+#[test]
+fn a_difference_under_half_a_cent_or_inside_one_ten_millisecond_step_counts_as_equal() {
+    let p = record(1, versions("1", "a"), Some("d1"));
+    let l = record(2, versions("2", "a"), Some("d2"));
+    let a = report(Some(0.0), vec![correct("n1", 9.6, 5.0)]);
+    let b = report(Some(0.0), vec![correct("n1", 10.0, 14.9)]);
+    let (n_changed, n_compared, _) = changed((&p, &a), (&l, &b));
+    assert_eq!((n_changed, n_compared), (0, 1));
+}
+
+#[test]
+fn a_difference_that_crosses_a_step_counts_as_changed() {
+    let p = record(1, versions("1", "a"), Some("d1"));
+    let l = record(2, versions("2", "a"), Some("d2"));
+    let a = report(
+        Some(0.0),
+        vec![correct("c", 10.4, 4.9), correct("m", 10.4, 4.9)],
+    );
+    let b = report(
+        Some(0.0),
+        vec![correct("c", 10.6, 4.9), correct("m", 10.4, 5.0)],
+    );
+    let (n_changed, n_compared, _) = changed((&p, &a), (&l, &b));
+    assert_eq!((n_changed, n_compared), (2, 2));
+}
+
+#[test]
+fn a_different_digest_is_changed_even_when_no_shown_figure_differs() {
+    let p = record(1, versions("1", "a"), Some("d1"));
+    let l = record(2, versions("2", "a"), Some("d2"));
+    let a = report(Some(0.0), vec![correct("n1", 10.1, 11.0)]);
+    let b = report(Some(0.0), vec![correct("n1", 10.2, 12.0)]);
+    let (n_changed, n_compared, _) = changed((&p, &a), (&l, &b));
+    assert_eq!((n_changed, n_compared), (0, 1));
+    let same = record(3, versions("2", "a"), Some("d1"));
+    assert_eq!(compare(&p, &a, &same, &b).outcome, ComparisonOutcome::Same);
 }
 
 #[test]

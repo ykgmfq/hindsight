@@ -10,6 +10,7 @@ pub mod preferences;
 pub mod score_canvas;
 pub mod score_page;
 pub mod score_words;
+pub mod symbol_icon;
 pub mod take_page;
 pub mod window;
 

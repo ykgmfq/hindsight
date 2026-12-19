@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use hindsight_core::{ReportNote, TakeReport, Versions};
 
+use crate::present::format;
 use crate::session::ReportRecord;
 
 /// The software versions of two reports and whether their results differ.
@@ -70,10 +71,10 @@ fn key(n: &ReportNote) -> (&str, usize, usize) {
     (&n.note_id, n.pass, n.attempt)
 }
 
-/// Cents in tenths and milliseconds in whole units, as the details panel shows them.
+/// Cents and milliseconds at the precision the details panel shows them.
 fn shown(n: &ReportNote) -> (Option<i64>, Option<i64>) {
     (
-        n.deviation_cents.map(|c| (c * 10.0).round() as i64),
-        n.onset_deviation_ms.map(|ms| ms.round() as i64),
+        n.deviation_cents.map(format::cents_step),
+        n.onset_deviation_ms.map(format::ms_step),
     )
 }

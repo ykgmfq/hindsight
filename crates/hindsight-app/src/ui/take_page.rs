@@ -10,8 +10,8 @@ use std::rc::{Rc, Weak};
 use gtk4 as gtk;
 use gtk4::prelude::*;
 use hindsight_core::{
-    Analysis, AnalysisState, MatchStatus, Outcome, Rating, ReportId, ReportNote, ReviewStatus,
-    ScoreId, Take, TakeId, TakeReport,
+    Analysis, AnalysisState, Outcome, Rating, ReportId, ReportNote, ReviewStatus, ScoreId, Take,
+    TakeId, TakeReport,
 };
 use libadwaita as adw;
 use libadwaita::prelude::*;
@@ -24,15 +24,16 @@ use crate::ui::glance_panel::{
 };
 use crate::ui::overview;
 use crate::ui::score_canvas::{CANVAS_INSET, ScoreCanvas};
+use crate::ui::symbol_icon::figure_cell;
 use hindsight_app::present::compare::compare;
 use hindsight_app::present::errors::{
     ErrorContext, error_sentence, reason_sentence, unreviewed_notice_words,
 };
-use hindsight_app::present::format;
 use hindsight_app::present::gate::{Visibility, gate};
 use hindsight_app::present::glance::{Glance, glance};
 use hindsight_app::present::marks::{OccurrenceChoice, marks};
 use hindsight_app::present::onset;
+use hindsight_app::present::symbols::{self, Cell as FigureCell};
 use hindsight_app::present::take_status::{TakeStatus, take_status};
 
 /// Widget names, so tests can find widgets by name.
@@ -104,42 +105,38 @@ fn outcome_words(outcome: Outcome) -> String {
     }
 }
 
-/// One labelled value of the note details panel. A row without a value heads the rows below it.
+/// One labelled figure of the note details panel. A row without a cell heads the rows below it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DetailRow {
     pub label: String,
-    pub value: String,
-    /// A smaller line under the value; empty when there is none.
+    pub cell: Option<FigureCell>,
+    /// A smaller line under the figure; empty when there is none.
     pub byline: String,
 }
 
 impl DetailRow {
-    /// A row with `label` and `value`; an empty value makes it a heading.
-    fn new(label: String, value: impl Into<String>) -> DetailRow {
+    /// A row with `label` and `cell`.
+    fn new(label: String, cell: FigureCell) -> DetailRow {
         DetailRow {
             label,
-            value: value.into(),
+            cell: Some(cell),
             byline: String::new(),
         }
     }
 
-    /// The row with `byline` under its value.
+    /// A heading row.
+    fn heading(label: String) -> DetailRow {
+        DetailRow {
+            label,
+            cell: None,
+            byline: String::new(),
+        }
+    }
+
+    /// The row with `byline` under its figure.
     fn with_byline(mut self, byline: String) -> DetailRow {
         self.byline = byline;
         self
-    }
-}
-
-/// `value`, or a dash when there is none.
-fn or_missing(value: Option<String>) -> String {
-    value.unwrap_or_else(|| "\u{2013}".to_string())
-}
-
-/// The translated match status of a note.
-pub fn status_text(status: MatchStatus) -> String {
-    match status {
-        MatchStatus::Correct => tr("Correct"),
-        MatchStatus::WrongPitch => tr("Wrong pitch"),
     }
 }
 
@@ -151,17 +148,14 @@ pub fn occurrence_text(note: &ReportNote) -> String {
 }
 
 /// The pitch deviation as the details show it.
-pub fn cents_text(note: &ReportNote) -> String {
-    or_missing(note.deviation_cents.map(format::cents))
+pub fn cents_cell(note: &ReportNote) -> FigureCell {
+    symbols::cents_cell(note.deviation_cents)
 }
 
-/// The onset deviation as the details show it: a fraction of a note, or a dash where the engine
-/// gave none.
-pub fn onset_text(note: &ReportNote) -> String {
-    or_missing(
-        note.onset_deviation_beats
-            .map(|beats| onset::note_fraction(beats).words),
-    )
+/// The onset deviation as the details show it: a direction symbol and a note symbol, or a dash
+/// where the engine gave none.
+pub fn onset_cell(note: &ReportNote) -> FigureCell {
+    symbols::onset_cell(note.onset_deviation_beats)
 }
 
 /// The onset in milliseconds under the fraction, when the engine gave one.
@@ -187,39 +181,35 @@ pub fn note_detail_rows(report: &TakeReport, note_id: &str, milliseconds: bool) 
     let several = played.len() + missed.len() > 1;
     for n in &played {
         if several {
-            rows.push(DetailRow::new(occurrence_text(n), ""));
+            rows.push(DetailRow::heading(occurrence_text(n)));
         }
-        rows.push(DetailRow::new(tr("Deviation (cents)"), cents_text(n)));
-        let onset_row = DetailRow::new(tr("Onset"), onset_text(n));
+        rows.push(DetailRow::new(tr("Deviation (cents)"), cents_cell(n)));
+        let onset_row = DetailRow::new(tr("Onset"), onset_cell(n));
         rows.push(match onset_byline(n).filter(|_| milliseconds) {
             Some(byline) => onset_row.with_byline(byline),
             None => onset_row,
         });
-        rows.push(DetailRow::new(tr("Status"), status_text(n.status)));
+        rows.push(DetailRow::new(tr("Status"), symbols::status_cell(n.status)));
     }
     for m in &missed {
         if several {
-            rows.push(DetailRow::new(
+            rows.push(DetailRow::heading(
                 tr("Pass {pass}").replace("{pass}", &m.pass.to_string()),
-                "",
             ));
         }
-        rows.push(DetailRow::new(tr("Status"), tr("Missed")));
+        rows.push(DetailRow::new(tr("Status"), symbols::missed_cell()));
     }
     rows
 }
 
-/// The text of the details panel, which is also what is announced.
+/// The text of the details panel, which is also what is announced. It is made of the labels and
+/// the words of the cells, never of the symbols.
 pub fn details_text(rows: &[DetailRow]) -> String {
     rows.iter()
-        .map(|r| {
-            if r.value.is_empty() {
-                r.label.clone()
-            } else if r.byline.is_empty() {
-                format!("{}: {}", r.label, r.value)
-            } else {
-                format!("{}: {}, {}", r.label, r.value, r.byline)
-            }
+        .map(|r| match &r.cell {
+            None => r.label.clone(),
+            Some(cell) if r.byline.is_empty() => format!("{}: {}", r.label, cell.spoken()),
+            Some(cell) => format!("{}: {}, {}", r.label, cell.spoken(), r.byline),
         })
         .collect::<Vec<_>>()
         .join(". ")
@@ -255,34 +245,71 @@ fn occurrence_label(choice: OccurrenceChoice) -> String {
     }
 }
 
-/// A row with a right-aligned value, and a smaller byline under it when there is one; an empty
-/// `value` leaves the title alone.
-fn value_row(title: &str, value: &str, byline: &str) -> adw::ActionRow {
-    let row = adw::ActionRow::builder()
-        .title(title)
+/// A row with a right-aligned figure, and a smaller byline under it when there is one; a row
+/// without a cell leaves the title alone.
+fn figure_row(row: &DetailRow) -> adw::ActionRow {
+    let widget = adw::ActionRow::builder()
+        .title(&row.label)
         .use_markup(false)
         .build();
-    if !value.is_empty() {
+    if let Some(cell) = &row.cell {
         let lines = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
             .valign(gtk::Align::Center)
+            .halign(gtk::Align::End)
+            .spacing(2)
             .build();
-        let line = |text: &str, classes: &[&str]| {
-            gtk::Label::builder()
-                .label(text)
-                .xalign(1.0)
-                .wrap(true)
-                .justify(gtk::Justification::Right)
-                .css_classes(classes)
-                .build()
-        };
-        lines.append(&line(value, &["numeric"]));
-        if !byline.is_empty() {
-            lines.append(&line(byline, &["numeric", "caption", "dim-label"]));
+        let figure = figure_cell(cell);
+        figure.set_halign(gtk::Align::End);
+        lines.append(&figure);
+        if !row.byline.is_empty() {
+            lines.append(
+                &gtk::Label::builder()
+                    .label(&row.byline)
+                    .xalign(1.0)
+                    .css_classes(["numeric", "caption", "dim-label"])
+                    .build(),
+            );
         }
-        row.add_suffix(&lines);
+        widget.add_suffix(&lines);
     }
-    row
+    widget
+}
+
+/// The one-line version of the details: each labelled figure beside the next, wrapping when the
+/// window is narrow.
+fn fill_details_line(line: &gtk::FlowBox, rows: &[DetailRow]) {
+    line.remove_all();
+    for row in rows {
+        let item = gtk::Box::builder()
+            .orientation(gtk::Orientation::Horizontal)
+            .spacing(6)
+            .build();
+        let label = if row.cell.is_some() {
+            format!("{}:", row.label)
+        } else {
+            row.label.clone()
+        };
+        item.append(&gtk::Label::builder().label(label).build());
+        if let Some(cell) = &row.cell {
+            item.append(&figure_cell(cell));
+            if !row.byline.is_empty() {
+                item.append(
+                    &gtk::Label::builder()
+                        .label(&row.byline)
+                        .css_classes(["numeric", "caption", "dim-label"])
+                        .build(),
+                );
+            }
+        }
+        line.append(&item);
+    }
+    // The children are not stops of their own: the figures are.
+    let mut index = 0;
+    while let Some(child) = line.child_at_index(index) {
+        child.set_focusable(false);
+        index += 1;
+    }
 }
 
 /// The least height of the score canvas, in px; the window's least height leaves room for it.
@@ -329,7 +356,7 @@ struct State {
     occurrence: gtk::DropDown,
     canvas: ScoreCanvas,
     details: gtk::ListBox,
-    details_line: gtk::Label,
+    details_line: gtk::FlowBox,
 
     reports: RefCell<HashMap<ReportId, Rc<TakeReport>>>,
     shown: RefCell<Option<Rc<TakeReport>>>,
@@ -420,11 +447,14 @@ impl TakePage {
             .min_content_height(CANVAS_MIN_HEIGHT)
             .build();
         // With the panel hidden, a selected note's details take one line under the notation.
-        let details_line = gtk::Label::builder()
+        let details_line = gtk::FlowBox::builder()
             .name(names::DETAILS_LINE)
-            .xalign(0.0)
-            .wrap(true)
-            .selectable(false)
+            .selection_mode(gtk::SelectionMode::None)
+            .homogeneous(false)
+            .column_spacing(18)
+            .max_children_per_line(8)
+            .halign(gtk::Align::Start)
+            .accessible_role(gtk::AccessibleRole::Group)
             .margin_start(12)
             .margin_end(12)
             .margin_top(8)
@@ -659,7 +689,9 @@ impl TakePage {
             .filter(|_| hidden && reporting);
         s.title.set_subtitle(pitch.as_deref().unwrap_or(""));
         let line = details_text(&s.rows.borrow());
-        s.details_line.set_label(&line);
+        fill_details_line(&s.details_line, &s.rows.borrow());
+        s.details_line
+            .update_property(&[gtk::accessible::Property::Label(&line)]);
         s.details_line
             .set_visible(hidden && reporting && !line.is_empty());
     }
@@ -705,7 +737,7 @@ impl TakePage {
     }
 
     /// The one line of note details under the notation, shown while the panel is hidden.
-    pub fn details_line(&self) -> &gtk::Label {
+    pub fn details_line(&self) -> &gtk::FlowBox {
         &self.state.details_line
     }
 
@@ -1209,8 +1241,8 @@ impl TakePage {
         s.details.set_visible(!rows.is_empty());
         s.panel.set_placeholder_visible(rows.is_empty());
         for r in &rows {
-            let row = value_row(&r.label, &r.value, &r.byline);
-            if r.value.is_empty() {
+            let row = figure_row(r);
+            if r.cell.is_none() {
                 row.add_css_class("heading");
             }
             s.details.append(&row);

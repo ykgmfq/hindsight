@@ -6,6 +6,7 @@ use hindsight_notation::Tier;
 
 use crate::i18n::tr;
 use crate::present::format;
+use crate::present::symbols::NoteValue;
 
 /// Below this many whole notes a deviation reads "on the beat", with no direction and no fraction.
 pub const ON_THE_BEAT: f64 = 1.0 / 64.0;
@@ -32,8 +33,12 @@ pub struct OnsetFigure {
     /// The sign of the figure. The words leave it out for "on the beat", the mark keeps it, and a
     /// zero counts as late.
     pub direction: Direction,
-    /// "about 1/16 note late", "on the beat", "over 1/4 note early".
+    /// "1/16 note late", "on the beat", "over 1/4 note early".
     pub words: String,
+    /// The grid fraction as a note value; none for "on the beat" and "over 1/4 note".
+    pub note: Option<NoteValue>,
+    /// The deviation is more than a quarter note; the note value is then none.
+    pub over: bool,
 }
 
 /// A group's spread of onset deviations, a size without direction.
@@ -66,6 +71,14 @@ fn size(whole_notes: f64) -> Size {
     }
 }
 
+/// The note value of a grid row, finest first.
+const NOTES: [NoteValue; 4] = [
+    NoteValue::ThirtySecond,
+    NoteValue::Sixteenth,
+    NoteValue::Eighth,
+    NoteValue::Quarter,
+];
+
 /// A grid fraction as written: `1/16`.
 fn fraction_text(index: usize) -> String {
     format!("1/{}", (1.0 / GRID[index]).round() as u32)
@@ -84,25 +97,28 @@ pub fn note_fraction(beats: f64) -> OnsetFigure {
         Direction::Early => early,
         Direction::Late => late,
     };
-    let (tier, words) = match size(beats / 4.0) {
-        Size::OnTheBeat => (1, tr("on the beat")),
+    let (tier, words, note, over) = match size(beats / 4.0) {
+        Size::OnTheBeat => (1, tr("on the beat"), None, false),
         Size::Grid(i) => (
             i as u8 + 1,
-            template(
-                tr("about {fraction} note early"),
-                tr("about {fraction} note late"),
-            )
-            .replace("{fraction}", &fraction_text(i)),
+            template(tr("{fraction} note early"), tr("{fraction} note late"))
+                .replace("{fraction}", &fraction_text(i)),
+            Some(NOTES[i]),
+            false,
         ),
         Size::Over => (
             4,
             template(tr("over 1/4 note early"), tr("over 1/4 note late")),
+            None,
+            true,
         ),
     };
     OnsetFigure {
         tier: Tier::new(tier).expect("tiers 1 to 4"),
         direction,
         words,
+        note,
+        over,
     }
 }
 

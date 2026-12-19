@@ -17,10 +17,11 @@ use hindsight_app::present::glance::Glance;
 use hindsight_app::present::import::PendingImport;
 use hindsight_app::present::marks::{OccurrenceChoice, marks};
 use hindsight_app::present::onset;
+use hindsight_app::present::symbols::{self, NoteValue, Symbol};
 use hindsight_app::session::{ImportReply, Session};
 use hindsight_core::{
-    AnalysisState, DeclaredProvenance, EngineConfig, Outcome, ReviewStatus, ScoreId, TakeId,
-    TakeReport, Versions,
+    AnalysisState, DeclaredProvenance, EngineConfig, MatchStatus, Outcome, ReviewStatus, ScoreId,
+    TakeId, TakeReport, Versions,
 };
 use libadwaita as adw;
 use libadwaita::prelude::*;
@@ -29,10 +30,12 @@ use crate::i18n::tr;
 use crate::support::{self, TempDir, TestSession};
 use crate::ui::glance_panel::{comparison_line, version_line};
 use crate::ui::score_canvas::ScoreCanvas;
-use crate::ui::take_page::{
-    self, Content, TakePage, cents_text, onset_byline, onset_text, status_text,
-};
+use crate::ui::symbol_icon::{Shape, SymbolIcon, figure_cell, names as symbol_names};
+use crate::ui::take_page::{self, Content, TakePage, cents_cell, onset_byline, onset_cell};
 use crate::{Test, test_app};
+
+#[path = "../support/reports.rs"]
+mod reports;
 
 /// The tests of this module.
 pub fn tests() -> Vec<Test> {
@@ -45,6 +48,10 @@ pub fn tests() -> Vec<Test> {
         Test::new(
             "report::selecting_a_note_fills_details_and_announces",
             details_and_announce,
+        ),
+        Test::new(
+            "report::details_cells_carry_symbols_tooltips_and_words",
+            details_cells,
         ),
         Test::new(
             "report::hidden_panel_leaves_the_pitch_and_a_details_line",
@@ -413,31 +420,33 @@ fn details_and_announce() {
     let note = report.notes.iter().find(|n| n.note_id == id).unwrap();
 
     let rows = s.page.detail_rows();
-    let value = |label: &str| {
+    let cell = |label: &str| {
         rows.iter()
             .find(|r| r.label == label)
-            .map(|r| r.value.clone())
+            .and_then(|r| r.cell.clone())
             .unwrap_or_else(|| panic!("row {label}: {rows:?}"))
     };
     for label in ["Pitch", "Measure", "Beat", "String", "Position"] {
         assert!(rows.iter().all(|r| r.label != tr(label)), "{rows:?}");
     }
-    assert_eq!(value(&tr("Deviation (cents)")), cents_text(note));
-    assert_eq!(value(&tr("Onset")), onset_text(note));
-    assert_eq!(value(&tr("Status")), status_text(note.status));
+    assert_eq!(cell(&tr("Deviation (cents)")), cents_cell(note));
+    assert_eq!(cell(&tr("Onset")), onset_cell(note));
+    assert_eq!(cell(&tr("Status")), symbols::status_cell(note.status));
 
     // The fraction is the details' onset figure and the milliseconds stay out until asked for.
     let beats = note.onset_deviation_beats.expect("a beats figure");
-    assert_eq!(onset_text(note), onset::note_fraction(beats).words);
+    assert_eq!(onset_cell(note).words, onset::note_fraction(beats).words);
     let byline = onset_byline(note).expect("milliseconds");
     assert!(rows.iter().all(|r| r.byline.is_empty()), "{rows:?}");
     let text = s.page.details_text();
     assert!(!text.contains(&byline), "{text}");
     assert!(!text.contains("(ms)"), "{text}");
-    assert!(text.contains(&onset_text(note)), "{text}");
-    assert!(text.contains(&cents_text(note)), "{text}");
+    assert!(text.contains(&onset_cell(note).words), "{text}");
+    assert!(text.contains(&cents_cell(note).words), "{text}");
+    assert!(!text.contains("about"), "{text}");
     assert_eq!(s.page.announcements().last(), Some(&text));
-    assert!(has(&all_text(s.page.page()), &cents_text(note)));
+    // The words are the tooltip of the figure's cell.
+    assert!(has(&all_text(s.page.page()), &cents_cell(note).words));
     // The panel is open, so the one-line details under the notation stay hidden.
     assert!(!s.page.details_line().is_visible());
 
@@ -447,11 +456,11 @@ fn details_and_announce() {
     s.page.refresh();
     let rows = s.page.detail_rows();
     let onset_row = rows.iter().find(|r| r.label == tr("Onset")).unwrap();
-    assert_eq!(onset_row.value, onset_text(note));
+    assert_eq!(onset_row.cell, Some(onset_cell(note)));
     assert_eq!(onset_row.byline, byline);
     let text = s.page.details_text();
     assert!(
-        text.contains(&format!("{}, {byline}", onset_text(note))),
+        text.contains(&format!("{}, {byline}", onset_cell(note).words)),
         "{text}"
     );
     assert!(has(&all_text(s.page.page()), &byline));
@@ -489,13 +498,188 @@ fn hidden_panel() {
     let text = s.page.details_text();
     assert!(!text.is_empty());
     assert!(s.page.details_line().is_visible());
-    assert_eq!(s.page.details_line().label(), text);
+    // The one-line version holds the same cells as the panel's rows.
+    let line = cell_widgets(s.page.details_line().upcast_ref());
+    let rows = s.page.detail_rows();
+    let expected: Vec<_> = rows.iter().filter_map(|r| r.cell.as_ref()).collect();
+    assert_eq!(line.len(), expected.len());
+    for (widget, cell) in line.iter().zip(&expected) {
+        assert_eq!(widget.tooltip_text().map(String::from), tooltip_of(cell));
+        assert_eq!(shapes(widget), shapes_of(cell));
+    }
     assert_eq!(s.page.announcements().last(), Some(&text));
 
     assert!(press(s.page.canvas(), gdk::Key::Return));
     assert!(s.page.split_view().shows_sidebar());
     assert!(s.page.header_title().subtitle().is_empty());
     assert!(!s.page.details_line().is_visible());
+}
+
+/// The widgets at and below `widget` that are cells of a figure.
+fn cell_widgets(widget: &gtk::Widget) -> Vec<gtk::Widget> {
+    let mut out = Vec::new();
+    if widget.widget_name() == symbol_names::CELL {
+        out.push(widget.clone());
+    }
+    let mut child = widget.first_child();
+    while let Some(c) = child {
+        out.extend(cell_widgets(&c));
+        child = c.next_sibling();
+    }
+    out
+}
+
+/// The shapes of the icons at and below `widget`, in order.
+fn shapes(widget: &gtk::Widget) -> Vec<Shape> {
+    let mut out = Vec::new();
+    if let Some(icon) = widget.downcast_ref::<SymbolIcon>() {
+        out.push(icon.shape());
+    }
+    let mut child = widget.first_child();
+    while let Some(c) = child {
+        out.extend(shapes(&c));
+        child = c.next_sibling();
+    }
+    out
+}
+
+/// The shapes a cell is drawn with.
+fn shapes_of(cell: &symbols::Cell) -> Vec<Shape> {
+    cell.symbol
+        .map(Shape::Symbol)
+        .into_iter()
+        .chain(cell.note.map(Shape::Note))
+        .collect()
+}
+
+/// The tooltip a cell has: its words, none without a figure.
+fn tooltip_of(cell: &symbols::Cell) -> Option<String> {
+    Some(cell.words.clone()).filter(|w| !w.is_empty())
+}
+
+/// The text of the labels at and below `widget`, in order.
+fn label_texts(widget: &gtk::Widget) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+        out.push(label.text().into());
+    }
+    let mut child = widget.first_child();
+    while let Some(c) = child {
+        out.extend(label_texts(&c));
+        child = c.next_sibling();
+    }
+    out
+}
+
+/// The figures of a flat, early note and a wrong-pitch note: each cell's symbols, visible text and
+/// tooltip, and the words that are announced, without a symbol character.
+fn details_cells() {
+    let flat_early = reports::note(
+        "n1",
+        "1",
+        1,
+        1,
+        MatchStatus::Correct,
+        Some(-17.4),
+        Some(-125.0),
+    );
+    let wrong = reports::note(
+        "n2",
+        "1",
+        1,
+        1,
+        MatchStatus::WrongPitch,
+        Some(30.0),
+        Some(1.0),
+    );
+    let report = reports::analysed(
+        vec![flat_early, wrong],
+        vec![reports::missed("n3", "1", 1)],
+        vec![],
+        vec![],
+    );
+
+    let rows = take_page::note_detail_rows(&report, "n1", false);
+    let labels: Vec<_> = rows.iter().map(|r| r.label.clone()).collect();
+    assert_eq!(labels, [tr("Deviation (cents)"), tr("Onset"), tr("Status")]);
+    let widgets: Vec<_> = rows
+        .iter()
+        .map(|r| figure_cell(r.cell.as_ref().unwrap()))
+        .collect();
+    // Cents: a triangle down and the signed whole cents; the direction words are the tooltip.
+    assert_eq!(shapes(&widgets[0]), [Shape::Symbol(Symbol::Flat)]);
+    assert_eq!(label_texts(&widgets[0]), ["-17"]);
+    assert_eq!(widgets[0].tooltip_text().as_deref(), Some("17 cents flat"));
+    // Onset: a chevron left and a sixteenth note, and no visible words.
+    assert_eq!(
+        shapes(&widgets[1]),
+        [
+            Shape::Symbol(Symbol::Early),
+            Shape::Note(NoteValue::Sixteenth)
+        ]
+    );
+    assert!(label_texts(&widgets[1]).is_empty());
+    assert_eq!(
+        widgets[1].tooltip_text().as_deref(),
+        Some("1/16 note early")
+    );
+    // Status: a check mark before its word.
+    assert_eq!(shapes(&widgets[2]), [Shape::Symbol(Symbol::Correct)]);
+    assert_eq!(label_texts(&widgets[2]), [tr("Correct")]);
+    for w in &widgets {
+        assert!(w.is_focusable(), "a cell takes focus so its tooltip shows");
+    }
+
+    // The announced text is words only.
+    let text = take_page::details_text(&rows);
+    assert_eq!(
+        text,
+        format!(
+            "{}: 17 cents flat. {}: 1/16 note early. {}: {}",
+            tr("Deviation (cents)"),
+            tr("Onset"),
+            tr("Status"),
+            tr("Correct")
+        )
+    );
+    for symbol in ['\u{25b2}', '\u{25bc}', '\u{25c0}', '\u{25b6}', '\u{2713}'] {
+        assert!(!text.contains(symbol), "{text}");
+    }
+    assert!(!text.contains("about"));
+
+    // A wrong-pitch note: a solid ring before its words; 1 ms is on the beat.
+    let rows = take_page::note_detail_rows(&report, "n2", false);
+    let cell = |label: &str| {
+        rows.iter()
+            .find(|r| r.label == label)
+            .and_then(|r| r.cell.clone())
+            .unwrap()
+    };
+    assert_eq!(cell(&tr("Status")).symbol, Some(Symbol::WrongPitch));
+    assert_eq!(cell(&tr("Status")).words, tr("Wrong pitch"));
+    assert_eq!(cell(&tr("Deviation (cents)")).symbol, Some(Symbol::Sharp));
+    let onset = figure_cell(&cell(&tr("Onset")));
+    assert_eq!(shapes(&onset), [Shape::Symbol(Symbol::Neutral)]);
+    assert_eq!(onset.tooltip_text().as_deref(), Some("on the beat"));
+
+    // A note that was not played: a dashed ring before "Missed".
+    let rows = take_page::note_detail_rows(&report, "n3", false);
+    assert_eq!(rows.len(), 1);
+    let missed = figure_cell(rows[0].cell.as_ref().unwrap());
+    assert_eq!(shapes(&missed), [Shape::Symbol(Symbol::Missed)]);
+    assert_eq!(label_texts(&missed), [tr("Missed")]);
+
+    // The milliseconds byline is in steps of ten and only when asked for.
+    let rows = take_page::note_detail_rows(&report, "n1", true);
+    let onset_row = rows.iter().find(|r| r.label == tr("Onset")).unwrap();
+    assert_eq!(onset_row.byline, "-130 ms");
+    assert!(
+        take_page::details_text(&rows).contains("1/16 note early, -130 ms"),
+        "{}",
+        take_page::details_text(&rows)
+    );
+    let rows = take_page::note_detail_rows(&report, "n1", false);
+    assert!(rows.iter().all(|r| r.byline.is_empty()));
 }
 
 /// The notes that were played more than once, with their ids.
@@ -541,7 +725,8 @@ fn occurrence_switcher() {
             take_page::occurrence_text(n)
         );
         assert!(
-            rows.iter().any(|r| r.value == take_page::cents_text(n)),
+            rows.iter()
+                .any(|r| r.cell.as_ref() == Some(&take_page::cents_cell(n))),
             "cents of {} missing",
             take_page::occurrence_text(n)
         );
@@ -715,8 +900,8 @@ fn comparison_words() {
     assert_eq!(
         comparison_line(&changed),
         tr("Result changed: tuning offset {a} → {b} cents, {n} of {m} notes differ")
-            .replace("{a}", "-3.2")
-            .replace("{b}", "-2.9")
+            .replace("{a}", "-3")
+            .replace("{b}", "-3")
             .replace("{n}", "4")
             .replace("{m}", "9")
     );

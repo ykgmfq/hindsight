@@ -946,7 +946,14 @@ fn walk_finds_bare_text() {
 /// anyone read back. So every such call in the widgets must take a translated string, or one of
 /// the two sentences made of strings the walk above has already checked.
 fn accessible_names_are_translated() {
-    const DERIVED: [&str; 2] = ["&summary_words(", "&lines.join("];
+    // The cell's words and the details line are made by `present::symbols` from translated strings.
+    const DERIVED: [&str; 5] = [
+        "&summary_words(",
+        "&lines.join(",
+        "cell.spoken()",
+        "&cell.words",
+        "&line)",
+    ];
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ui");
     let mut found = 0;
     for entry in fs::read_dir(dir).unwrap() {

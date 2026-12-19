@@ -3,6 +3,7 @@
 use hindsight_app::present::onset::{
     Direction, GRID, ON_THE_BEAT, OVER, byline, note_fraction, spread_fraction,
 };
+use hindsight_app::present::symbols::NoteValue;
 
 /// Quarter-note beats for a deviation of `whole_notes`.
 fn beats(whole_notes: f64) -> f64 {
@@ -48,10 +49,10 @@ fn each_grid_fraction_has_its_tier_and_words_in_both_directions() {
     ];
     for (f, name, tier) in rows {
         let late = note_fraction(beats(f));
-        assert_eq!(late.words, format!("about {name} note late"));
+        assert_eq!(late.words, format!("{name} note late"));
         assert_eq!((late.tier.get(), late.direction), (tier, Direction::Late));
         let early = note_fraction(-beats(f));
-        assert_eq!(early.words, format!("about {name} note early"));
+        assert_eq!(early.words, format!("{name} note early"));
         assert_eq!(
             (early.tier.get(), early.direction),
             (tier, Direction::Early)
@@ -60,14 +61,44 @@ fn each_grid_fraction_has_its_tier_and_words_in_both_directions() {
 }
 
 #[test]
+fn the_wording_never_says_about() {
+    for b in [0.0, 0.1, 0.25, 0.5, 1.0, 2.0, -0.25, -1.0, -3.0] {
+        assert!(!note_fraction(b).words.contains("about"), "{b}");
+    }
+}
+
+#[test]
+fn each_grid_row_has_its_note_value() {
+    let rows = [
+        (GRID[0], NoteValue::ThirtySecond),
+        (GRID[1], NoteValue::Sixteenth),
+        (GRID[2], NoteValue::Eighth),
+        (GRID[3], NoteValue::Quarter),
+    ];
+    for (f, note) in rows {
+        assert_eq!(note_fraction(beats(f)).note, Some(note), "{f}");
+        assert_eq!(note_fraction(-beats(f)).note, Some(note), "{f}");
+        assert!(!note_fraction(beats(f)).over);
+    }
+}
+
+#[test]
+fn on_the_beat_and_over_a_quarter_have_no_note_value() {
+    let on = note_fraction(0.0);
+    assert_eq!((on.note, on.over), (None, false));
+    let over = note_fraction(beats(OVER + 0.1));
+    assert_eq!((over.note, over.over), (None, true));
+}
+
+#[test]
 fn a_quarter_beat_is_a_sixteenth_note() {
-    assert_eq!(note_fraction(0.25).words, "about 1/16 note late");
-    assert_eq!(note_fraction(-0.25).words, "about 1/16 note early");
+    assert_eq!(note_fraction(0.25).words, "1/16 note late");
+    assert_eq!(note_fraction(-0.25).words, "1/16 note early");
 }
 
 #[test]
 fn the_sixty_fourth_itself_is_the_first_fraction() {
-    assert_eq!(late(ON_THE_BEAT), ("about 1/32 note late".into(), 1));
+    assert_eq!(late(ON_THE_BEAT), ("1/32 note late".into(), 1));
 }
 
 #[test]
@@ -78,7 +109,7 @@ fn each_midpoint_on_its_boundary_rounds_up() {
         (3.0 / 16.0, "1/4", 4),
     ];
     for (f, name, tier) in midpoints {
-        assert_eq!(late(f), (format!("about {name} note late"), tier), "{f}");
+        assert_eq!(late(f), (format!("{name} note late"), tier), "{f}");
         let (words, below) = late(f - 0.0001);
         assert_eq!(below, tier - 1, "just under {f}: {words}");
     }
@@ -86,7 +117,7 @@ fn each_midpoint_on_its_boundary_rounds_up() {
 
 #[test]
 fn exactly_a_quarter_note_is_still_a_fraction_and_over_it_is_not() {
-    assert_eq!(late(OVER), ("about 1/4 note late".into(), 4));
+    assert_eq!(late(OVER), ("1/4 note late".into(), 4));
     assert_eq!(late(OVER + 0.001), ("over 1/4 note late".into(), 4));
     let early = note_fraction(-beats(OVER + 0.5));
     assert_eq!(early.words, "over 1/4 note early");
@@ -118,7 +149,8 @@ fn a_spread_has_a_size_and_no_direction() {
 }
 
 #[test]
-fn the_byline_is_the_signed_milliseconds() {
-    assert_eq!(byline(18.0), "+18 ms");
-    assert_eq!(byline(-5.4), "-5 ms");
+fn the_byline_is_the_signed_milliseconds_in_ten_millisecond_steps() {
+    assert_eq!(byline(18.0), "+20 ms");
+    assert_eq!(byline(-14.0), "-10 ms");
+    assert_eq!(byline(-4.0), "0 ms");
 }

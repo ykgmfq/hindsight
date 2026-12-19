@@ -10,6 +10,7 @@ use hindsight_app::present::format;
 use hindsight_app::present::gate::{Visibility, gate as ask_gate};
 use hindsight_app::present::glance::{Glance, glance};
 use hindsight_app::present::onset;
+use hindsight_app::present::symbols;
 use hindsight_app::present::take_status::take_status;
 use hindsight_core::{ErrorKind, Rating, TakeReport};
 use libadwaita::prelude::*;
@@ -101,6 +102,7 @@ fn values(report: &TakeReport) -> Vec<String> {
     for n in &report.notes {
         out.push(format::cents_text(n.deviation_cents.unwrap()));
         out.push(onset::note_fraction(n.onset_deviation_beats.unwrap()).words);
+        out.push(symbols::cents_cell(n.deviation_cents).words);
         out.push(onset::byline(n.onset_deviation_ms.unwrap()));
     }
     if let Some(tempo) = &report.tempo {
@@ -271,7 +273,7 @@ fn rating_returns_the_report() {
         let note = report.notes[0].clone();
         page.select_note(&note.note_id);
         let text = page.details_text();
-        assert!(text.contains(&take_page::onset_text(&note)), "{text}");
+        assert!(text.contains(&take_page::onset_cell(&note).words), "{text}");
         let byline = onset::byline(note.onset_deviation_ms.unwrap());
         assert!(text.contains(&byline), "{text}");
 

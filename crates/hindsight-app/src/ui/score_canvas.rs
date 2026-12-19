@@ -279,8 +279,21 @@ pub fn scroll_within(adjustment: &gtk::Adjustment, value: f64) {
     adjustment.set_value(value.clamp(adjustment.lower(), end));
 }
 
+/// The palette style of the system appearance.
+pub fn system_style() -> Style {
+    let manager = adw::StyleManager::default();
+    // High contrast on a dark scheme keeps the dark palette, whose roles are light.
+    if manager.is_dark() {
+        Style::Dark
+    } else if manager.is_high_contrast() {
+        Style::HighContrast
+    } else {
+        Style::Light
+    }
+}
+
 /// The GDK form of a palette colour.
-fn rgba(c: palette::Rgba) -> gdk::RGBA {
+pub fn rgba(c: palette::Rgba) -> gdk::RGBA {
     gdk::RGBA::new(c.r, c.g, c.b, c.a)
 }
 
@@ -831,15 +844,7 @@ mod imp {
 
         /// The palette style of the system appearance.
         fn current_style(&self) -> Style {
-            let manager = adw::StyleManager::default();
-            // High contrast on a dark scheme keeps the dark palette, whose roles are light.
-            if manager.is_dark() {
-                Style::Dark
-            } else if manager.is_high_contrast() {
-                Style::HighContrast
-            } else {
-                Style::Light
-            }
+            super::system_style()
         }
 
         /// Paints the systems that intersect the viewport from cached nodes, then the selection.

@@ -11,4 +11,5 @@ pub mod marks;
 pub mod onset;
 pub mod pages;
 pub mod palette;
+pub mod symbols;
 pub mod take_status;

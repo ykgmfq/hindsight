@@ -81,10 +81,10 @@ Run with Orca on, on an analysed take.
 The canvas selection is the only route to exact deviations, so this check must pass (ADR 0027).
 
 - [ ] Opening the take page announces the notation and the panel's tiles, concert pitch first.
-- [ ] On the canvas, ← and → announce each note's pitch, measure, beat, string, position, cents, onset as a fraction of a note ("about 1/16 note late") and status in one reading, with no milliseconds.
+- [ ] On the canvas, ← and → announce each note's pitch, measure, beat, string, position, cents, onset as a fraction of a note ("1/16 note late") and status in one reading, with no milliseconds.
 - [ ] ↑ and ↓ move by system, and Home and End go to the first and last note, each announced.
-- [ ] The cents are announced with their sign and unit, and the onset with its direction ("early" or "late", none for "on the beat"); both match the details in the panel to ±0.1 cent and the same fraction.
-- [ ] With *Show milliseconds beside note fractions* switched on in Preferences, the next announcement ends with the milliseconds (for example "+18 ms"), and with it off the milliseconds are gone again.
+- [ ] The cents are announced with their sign and unit, and the onset with its direction ("early" or "late", none for "on the beat"); both match the details in the panel to the whole cent and the same fraction.
+- [ ] With *Show milliseconds beside note fractions* switched on in Preferences, the next announcement ends with the milliseconds (for example "+20 ms", in steps of 10), and with it off the milliseconds are gone again.
 - [ ] With the panel hidden, the announcement and the line under the notation are the same text.
 - [ ] Notes are read in the order of the score.
 - [ ] With ear training on and the take unrated, nothing announces a figure, a mark or an outcome.
@@ -140,3 +140,16 @@ Run on GNOME with the fixture score `suite_prelude.musicxml` (several pages at t
 - [ ] With Orca on, entering and each turn announce "Page n of m", and nothing else on the page is read.
 - [ ] In the Flatpak build the same idle hold appears (it goes through the Inhibit portal, so the manifest needs no new permission; record the result for [006-delivery](../../../../specs/006-delivery/spec.md)).
 - [ ] At 360 px wide the header has no Full Screen button and F11 still works.
+
+## 5. Symbols in the note details (FR-038, FR-039)
+
+The headless test compositor cannot show these.
+Run on an analysed take with a flat or sharp note, an early or late note, a wrong-pitch note and a missed note, and walk through section 3c of `specs/002-desktop-app/quickstart.md`.
+
+- [ ] Hovering a figure in the details shows its words as a tooltip ("17 cents flat", "1/16 note early", "Wrong pitch"), and so does pressing Tab until the figure has focus.
+- [ ] Orca reads the words of each figure and not the names of the symbols (no "triangle", "chevron", "dot" or "ring"), in the panel and in the line under the notation.
+- [ ] The symbols are legible and keep their colours in the light, dark and high-contrast styles, on the panel's rows and under the notation; the sixteenth and thirty-second note symbols show their flags.
+- [ ] The symbols and note symbols follow the text scale (try 150 % and 200 %), and no row is cut off.
+- [ ] They show with no Bravura or music font installed on the system.
+- [ ] No figure carries a decimal: cents are whole, milliseconds are in steps of ten and percentages are whole, in the details, the Overview, the About dialog's comparison and the Score page's progress.
+- [ ] Touch only: a tooltip needs hover or focus, so a touch-only player does not see the words of a direction symbol; the status keeps its word. Note any trouble reading the symbols without the tooltip for the usability test (SC-008).
