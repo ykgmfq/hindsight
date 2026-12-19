@@ -1,8 +1,11 @@
 //! Live capture as an [`AudioSource`]: the interface for platform backends, and the lifecycle
 //! that keeps a take silent until it is over.
 //!
-//! No code of this crate opens an input device; backends plug in through [`CaptureBackend`].
+//! Backends plug in through [`CaptureBackend`], one module per `target_os`; Linux has one, on PipeWire.
+//! Nothing in the workspace calls [`CaptureSource::native`] yet.
 
+#[cfg(target_os = "linux")]
+mod pipewire;
 mod platform;
 
 use crate::convert::{Converter, packed_f32_frame};
@@ -16,9 +19,6 @@ use std::thread::JoinHandle;
 
 /// Samples per chunk of a recorded stream.
 const CHUNK: usize = 4096;
-
-/// The message of `CaptureSource::native` on a build without a backend.
-const UNAVAILABLE: &str = "audio capture is not available on this build";
 
 /// Where a backend gets its audio from.
 ///
@@ -244,11 +244,9 @@ impl CaptureSource {
 
     /// A source on the backend of this platform.
     ///
-    /// `Unavailable` when there is none, without opening anything.
+    /// `Unavailable` with the platform's own message when there is none, without opening an input.
     pub fn native() -> Result<CaptureSource, SourceError> {
-        platform::native_backend()
-            .map(CaptureSource::new)
-            .ok_or_else(|| SourceError::unavailable(UNAVAILABLE))
+        platform::native_backend().map(CaptureSource::new)
     }
 
     /// Start recording: `Idle` to `Capturing`.

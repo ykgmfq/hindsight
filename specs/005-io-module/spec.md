@@ -305,7 +305,7 @@ The change to the engine's contract, made first:
 - **SC-008**: Re-analysing a stored take gives the same result as before the split when the same decoder version is used, in 100% of fixtures.
   When the stored copy is missing or altered, 100% of attempts fail with a specific reason and change nothing.
 
-- **SC-009**: On a machine with a reachable PipeWire server, a known tone captured through the PipeWire backend arrives at the engine in the seam format with the tone's pitch within the tolerance used for the stand-in backend, and the same test skips, not fails, on a machine without one.
+- **SC-009**: On a machine with a reachable PipeWire server, a known tone captured through the PipeWire backend arrives at the engine in the seam format with the tone's pitch within 5 Hz of 440 Hz (the tolerance of the stand-in backend test), and the same test skips, not fails, on a machine without one.
 
 ## Assumptions and constraints
 

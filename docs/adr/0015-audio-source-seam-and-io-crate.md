@@ -21,7 +21,7 @@ A source has two steps.
 The source owns its stored copy, at a path the engine names.
 
 FFmpeg is built with only the codec, format and software-resampling features.
-Capture is an interface and a lifecycle with no read access while live, and ships no backend.
+Capture is an interface and a lifecycle with no read access while live, and ships no backend in this decision (the Linux one is [0033](0033-pipewire-backend-runs-its-own-loop-thread.md)).
 
 The engine API goes to 2.0.0 because `attach_media` is replaced and `SystemInfo.decoder` is removed.
 

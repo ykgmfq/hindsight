@@ -21,6 +21,8 @@ runs:
         # The versions checked below are the minimum hindsight-app needs.
         # If the runner image ships older ones, run the clippy and test jobs in a container image that has them.
         pkg-config --atleast-version=4.16 gtk4 && pkg-config --atleast-version=1.6 libadwaita-1
+        # pipewire-sys states "0.3" (the whole 0.3 series) as its minimum, and uses no `v0_3_*` feature.
+        pkg-config --atleast-version=0.3 libpipewire-0.3
         echo "ffmpeg=$(pkg-config --modversion libavcodec)" >> "$GITHUB_OUTPUT"
     - name: Install the pinned toolchain (rust-toolchain.toml)
       shell: bash
