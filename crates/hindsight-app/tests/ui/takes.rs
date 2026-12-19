@@ -418,7 +418,8 @@ fn quit_dialog() {
             takes: 1,
             ratings: 0,
             reports: 0,
-            running_or_queued: loss.running_or_queued
+            running_or_queued: loss.running_or_queued,
+            recording: false
         }
     );
     assert_eq!(dialog.body(), loss.sentence());

@@ -1,8 +1,9 @@
 //! The PipeWire backend against a real server, never the machine's own: this test starts a private
 //! `pipewire` and `wireplumber` in a temporary runtime directory and re-runs itself against them.
 //!
-//! Three roles share this one binary, chosen by [`ROLE`]: the parent starts the server, the
-//! `tests` child holds the checks, and the `source` child is a virtual input playing a 440 Hz tone.
+//! Four roles share this one binary, chosen by [`ROLE`]: the parent starts the server, the
+//! `tests` child holds the checks, the `source` child is a virtual input playing a 440 Hz tone,
+//! and the `no_server` child looks for a server where there is none.
 //! It brings its own `main` because the checks run in order against one server.
 #![cfg(target_os = "linux")]
 
@@ -10,8 +11,8 @@ mod support;
 
 use hindsight_core::*;
 use hindsight_io::{
-    AudioSource, CaptureSource, CaptureState, Limits, SAMPLE_RATE, SourceContext, SourceErrorKind,
-    verify_stream,
+    AudioSource, CaptureSource, CaptureState, Limits, Recording, RecordingState, SAMPLE_RATE,
+    SourceContext, SourceErrorKind, StopReason, verify_stream,
 };
 use pipewire as pw;
 use pw::{properties::properties, spa};
@@ -21,7 +22,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use support::*;
 
-/// Which role of the binary this process has: unset for the parent, else `tests` or `source`.
+/// Which role of the binary this process has: unset for the parent, else `tests`, `source` or `no_server`.
 const ROLE: &str = "HINDSIGHT_PIPEWIRE_TEST_ROLE";
 
 /// Rate and channels of the virtual input, so that the backend has to convert.
@@ -32,6 +33,7 @@ fn main() -> ExitCode {
     match std::env::var(ROLE).as_deref() {
         Ok("source") => return play_tone(),
         Ok("tests") => return run_checks(),
+        Ok("no_server") => return no_server(),
         _ => {}
     }
     // Cargo's own arguments (`--list` and the like) need no answer from a test that brings its own `main`.
@@ -44,6 +46,9 @@ fn main() -> ExitCode {
             println!("skipped: `{tool}` is not on PATH, so no private PipeWire server can start");
             return ExitCode::SUCCESS;
         }
+    }
+    if !a_missing_server_is_reported() {
+        return ExitCode::FAILURE;
     }
     let runtime = tempfile::tempdir().expect("runtime directory");
     // Dropped in reverse order: the session manager goes before the server.
@@ -68,6 +73,29 @@ fn main() -> ExitCode {
     } else {
         ExitCode::FAILURE
     }
+}
+
+/// Re-run this binary where no server exists: the process cannot change its own environment, since
+/// the workspace denies `unsafe_code`.
+fn a_missing_server_is_reported() -> bool {
+    let empty = tempfile::tempdir().expect("runtime directory");
+    let status = server_command(std::env::current_exe().unwrap(), empty.path())
+        .env("PIPEWIRE_REMOTE", "hindsight-no-such-server")
+        .env(ROLE, "no_server")
+        .status()
+        .expect("re-run the test binary");
+    status.success()
+}
+
+/// The `no_server` role: a recording refuses to be built, and says why in plain words.
+fn no_server() -> ExitCode {
+    let e = Recording::native(None)
+        .map(|_| ())
+        .expect_err("no server is running");
+    assert_eq!(e.kind, SourceErrorKind::Unavailable);
+    assert_eq!(e.message, "PipeWire is not running");
+    println!("test a_recording_without_a_server_is_unavailable ... ok");
+    ExitCode::SUCCESS
 }
 
 // ---- the private server ------------------------------------------------------------------------
@@ -250,9 +278,10 @@ fn play_tone() -> ExitCode {
 /// The `tests` role, run in order against the one server the parent started.
 fn run_checks() -> ExitCode {
     type Check = fn(&mut Option<Daemon>);
-    let checks: [(&str, Check); 3] = [
+    let checks: [(&str, Check); 4] = [
         ("a_server_without_an_input_is_unavailable", no_input),
         ("a_tone_is_captured_in_the_seam_format", capture_a_tone),
+        ("a_tone_is_recorded_and_saved", record_a_tone),
         ("an_input_that_vanishes_fails_the_capture", input_vanishes),
     ];
     // The tone starts after the first check, which needs a server with no input.
@@ -266,6 +295,12 @@ fn run_checks() -> ExitCode {
 
 fn no_input(_: &mut Option<Daemon>) {
     let e = CaptureSource::native()
+        .map(|_| ())
+        .expect_err("no input exists");
+    assert_eq!(e.kind, SourceErrorKind::Unavailable);
+    assert_eq!(e.message, "no audio input found");
+
+    let e = Recording::native(None)
         .map(|_| ())
         .expect_err("no input exists");
     assert_eq!(e.kind, SourceErrorKind::Unavailable);
@@ -344,6 +379,48 @@ fn capture_a_tone(tone: &mut Option<Daemon>) {
     );
     let heard = read_all(&*source).unwrap();
     let hz = zero_crossing_hz(&heard[200..heard.len() - 200]);
+    assert!(
+        (hz - 440.0).abs() < 5.0,
+        "the tone keeps its pitch: {hz} Hz"
+    );
+}
+
+fn record_a_tone(_: &mut Option<Daemon>) {
+    let recording = Recording::native(None).expect("an input exists");
+    assert_eq!(recording.state(), RecordingState::Idle);
+    let count = |class: &str| node_classes().iter().filter(|c| *c == class).count();
+    assert_eq!(count("Stream/Input/Audio"), 0, "no input before start");
+
+    recording.start().expect("start");
+    assert_eq!(recording.state(), RecordingState::Recording);
+    let started = Instant::now();
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(count("Stream/Input/Audio"), 1);
+    assert_eq!(count("Stream/Output/Audio"), 0, "recording plays nothing");
+    std::thread::sleep(Duration::from_secs(2).saturating_sub(started.elapsed()));
+    let played = started.elapsed();
+    recording.stop().expect("stop");
+    assert_eq!(
+        recording.state(),
+        RecordingState::Stopped(StopReason::Player)
+    );
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("tone.opus");
+    recording.save_to(&path).expect("save");
+    assert_eq!(recording.state(), RecordingState::Saved);
+
+    let prepared = prepare_file(&path).expect("the file is a source");
+    let heard = read_all(&prepared.source).expect("read back");
+    let expected = played.as_secs_f64() * f64::from(SAMPLE_RATE);
+    assert!(
+        (heard.len() as f64 - expected).abs() < 0.4 * f64::from(SAMPLE_RATE),
+        "about {expected} samples were played, got {}",
+        heard.len()
+    );
+    // The encoder rings around the tone's abrupt start, so the pitch is read from the middle.
+    let middle = &heard[heard.len() / 4..heard.len() * 3 / 4];
+    let hz = zero_crossing_hz(middle);
     assert!(
         (hz - 440.0).abs() < 5.0,
         "the tone keeps its pitch: {hz} Hz"

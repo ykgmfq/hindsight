@@ -5,6 +5,7 @@
 - Feature: 001-headless-backend
 - Note: decoding lives in `hindsight-io`, behind the source trait of [ADR 0015](0015-audio-source-seam-and-io-crate.md), so the engine does not link FFmpeg.
   The decision below holds, except that FFmpeg is built with only the codec, format and software-resampling features.
+  `hindsight-io` now also encodes with it: a recording is saved as Opus ([0035](0035-recordings-are-saved-as-opus-at-48-khz.md)), through the same features.
 
 ## Context
 Takes may be any common audio or video file, from which only the audio track is analysed.

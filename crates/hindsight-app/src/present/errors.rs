@@ -165,6 +165,75 @@ pub fn error_sentence(err: &Error, ctx: &ErrorContext) -> String {
     sentence.unwrap_or_else(fallback)
 }
 
+/// What went wrong with a recording, as far as the player is told.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecordingFailure {
+    NoServer,
+    NoInput,
+    NoOpus,
+    NoCapture,
+    /// The input is missing or blocked when the recording starts.
+    StartFailed,
+    InputLost {
+        has_audio: bool,
+    },
+    LimitReached {
+        seconds: u32,
+    },
+    WriteFailed,
+    /// Anything the table has no row for: the IO module's message stands.
+    Other,
+}
+
+impl RecordingFailure {
+    /// The failure behind one of the IO module's "unavailable" messages.
+    pub fn from_unavailable(message: &str) -> Option<RecordingFailure> {
+        match message.trim_end_matches('.') {
+            "PipeWire is not running" => Some(RecordingFailure::NoServer),
+            "no audio input found" => Some(RecordingFailure::NoInput),
+            "this system's FFmpeg cannot write Opus" => Some(RecordingFailure::NoOpus),
+            "audio capture is not available on this build" => Some(RecordingFailure::NoCapture),
+            _ => None,
+        }
+    }
+}
+
+/// The sentence for a recording's failure. `message` is the IO module's own and is quoted as the
+/// reason, or shown as it is for `Other`.
+pub fn recording_failure_sentence(failure: &RecordingFailure, message: &str) -> String {
+    let reason = message.trim_end_matches('.');
+    match failure {
+        RecordingFailure::NoServer => tr("PipeWire is not running, so the app cannot record."),
+        RecordingFailure::NoInput => tr("No audio input was found, so the app cannot record."),
+        RecordingFailure::NoOpus => {
+            tr("This system’s FFmpeg cannot write Opus, so the app cannot record.")
+        }
+        RecordingFailure::NoCapture => {
+            tr("Audio capture is not available in this build of the app, so it cannot record.")
+        }
+        RecordingFailure::StartFailed => {
+            tr("The audio input could not be opened: {reason}.").replace("{reason}", reason)
+        }
+        RecordingFailure::InputLost { has_audio: true } => tr(
+            "The recording stopped because the audio input was lost: {reason}. What was captured can still be saved.",
+        )
+        .replace("{reason}", reason),
+        RecordingFailure::InputLost { has_audio: false } => tr(
+            "The recording stopped because the audio input was lost: {reason}. Nothing was captured.",
+        )
+        .replace("{reason}", reason),
+        RecordingFailure::LimitReached { seconds } => {
+            tr("The recording stopped by itself at the limit of {limit}.")
+                .replace("{limit}", &duration_limit(*seconds))
+        }
+        RecordingFailure::WriteFailed => tr(
+            "The recording could not be saved: {reason}. It is kept, so you can choose another place.",
+        )
+        .replace("{reason}", reason),
+        RecordingFailure::Other => message.to_string(),
+    }
+}
+
 /// The sentence for an analysis ending's reason code (`outcome_reason`, or the error of a
 /// failed analysis), or `message` unchanged for any other code.
 pub fn reason_sentence(code: &str, message: &str, ctx: &ErrorContext) -> String {

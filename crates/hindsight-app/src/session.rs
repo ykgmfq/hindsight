@@ -6,23 +6,53 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use hindsight_core::{
     Analysis, AnalysisId, AnalysisState, Engine, EngineConfig, Error, ErrorKind, Include, Notation,
     ReportId, Result, ReviewStatus, Score, ScoreId, ScoreSummary, Settings, SettingsUpdate, Take,
     TakeId, TakeReport, Versions,
 };
-use hindsight_io::FileSource;
+use hindsight_io::{FileSource, Recording, RecordingState, SourceError, SourceErrorKind};
 
 use crate::i18n::tr;
-use crate::present::errors::{ErrorContext, error_sentence};
+use crate::present::errors::{
+    ErrorContext, RecordingFailure, error_sentence, recording_failure_sentence,
+};
 use crate::present::gate::{Visibility, gate};
 use crate::present::import::{ImportOutcome, PendingImport};
 use crate::present::symbols::{CentsRange, OnsetRange};
 
 /// How often analyses are re-read while some is queued or running.
 const POLL_INTERVAL: Duration = Duration::from_millis(200);
+
+/// How often the elapsed time is refreshed and a recording that stopped by itself is noticed.
+const RECORDING_INTERVAL: Duration = Duration::from_secs(1);
+
+/// Makes the recording a session starts, with the duration limit in seconds. The default uses
+/// the native input; tests replace it.
+pub type RecordingFactory = Box<dyn Fn(Option<u32>) -> std::result::Result<Recording, SourceError>>;
+
+/// The recording the session holds and what the app knows about it besides the `Recording`.
+struct HeldRecording {
+    recording: Arc<Recording>,
+    /// The wall-clock instant the input was streaming.
+    started_at: Instant,
+    /// The score that was loaded at the start; the saved file becomes a take of it.
+    score: ScoreId,
+    saving: Cell<bool>,
+}
+
+/// How a save ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SaveReply {
+    /// The file is written and added as a take.
+    Saved,
+    /// The file is written, but the take could not be added: the sentence says why.
+    NotAdded(String),
+    /// Nothing was written and the recording is kept: the sentence says why.
+    Failed(String),
+}
 
 /// A report the app has received for a take.
 ///
@@ -156,6 +186,10 @@ pub struct Session {
     media_failures: RefCell<HashMap<TakeId, String>>,
     handlers: RefCell<Vec<(u64, Callback)>>,
     next_handler: Cell<u64>,
+    recording_factory: RefCell<RecordingFactory>,
+    recording: RefCell<Option<HeldRecording>>,
+    recording_starting: Cell<bool>,
+    recording_poll: RefCell<Option<glib::SourceId>>,
 }
 
 impl Session {
@@ -187,6 +221,10 @@ impl Session {
             media_failures: RefCell::new(HashMap::new()),
             handlers: RefCell::new(Vec::new()),
             next_handler: Cell::new(0),
+            recording_factory: RefCell::new(Box::new(Recording::native)),
+            recording: RefCell::new(None),
+            recording_starting: Cell::new(false),
+            recording_poll: RefCell::new(None),
         })
     }
 
@@ -198,9 +236,208 @@ impl Session {
             source.remove();
         }
         self.discard_staged();
+        self.recording.borrow_mut().take();
+        if let Some(source) = self.recording_poll.borrow_mut().take() {
+            source.remove();
+        }
         if let Some(loaded) = self.loaded.borrow_mut().take() {
             loaded.engine.shutdown();
         }
+    }
+
+    /// Replaces how recordings are made. Tests inject a stand-in input here.
+    pub fn set_recording_factory(
+        &self,
+        factory: impl Fn(Option<u32>) -> std::result::Result<Recording, SourceError> + 'static,
+    ) {
+        *self.recording_factory.borrow_mut() = Box::new(factory);
+    }
+
+    /// The longest recording in seconds: the duration limit the engines get.
+    pub fn recording_limit_seconds(&self) -> u32 {
+        self.config.max_media_seconds
+    }
+
+    /// Whether a recording is starting or held until it is saved or discarded.
+    pub fn recording_busy(&self) -> bool {
+        self.recording_starting.get() || self.recording.borrow().is_some()
+    }
+
+    /// The held recording's state; `Saving` from the moment a save is asked for. `None` when no
+    /// recording is held.
+    pub fn recording_state(&self) -> Option<RecordingState> {
+        let held = self.recording.borrow();
+        let held = held.as_ref()?;
+        Some(if held.saving.get() {
+            RecordingState::Saving
+        } else {
+            held.recording.state()
+        })
+    }
+
+    /// Whether a recording exists that quitting would lose: running, stopped, saving, or lost
+    /// with some audio captured.
+    pub fn recording_at_stake(&self) -> bool {
+        !matches!(
+            self.recording_state(),
+            None | Some(
+                RecordingState::Idle
+                    | RecordingState::Saved
+                    | RecordingState::Discarded
+                    | RecordingState::Failed(_, false)
+            )
+        )
+    }
+
+    /// Whole seconds since the input was streaming, by the wall clock.
+    pub fn recording_elapsed(&self) -> Option<u64> {
+        let held = self.recording.borrow();
+        Some(held.as_ref()?.started_at.elapsed().as_secs())
+    }
+
+    /// Starts a recording of the loaded score, or says in a sentence why it cannot. The input
+    /// opens on a worker thread, so the window stays responsive.
+    pub async fn start_recording(self: &Rc<Self>) -> std::result::Result<(), String> {
+        if self.recording_busy() {
+            return Err(tr("A recording exists already."));
+        }
+        let summary = self.loaded().ok_or_else(|| tr("Open a score first."))?;
+        if let Some(sentence) = takes_refusal(&summary) {
+            return Err(sentence);
+        }
+        let generation = self.generation.get();
+        let limit = Some(self.recording_limit_seconds());
+        self.recording_starting.set(true);
+        self.notify();
+        let made = (self.recording_factory.borrow())(limit);
+        let started = match made {
+            Ok(recording) => {
+                let recording = Arc::new(recording);
+                let opening = recording.clone();
+                match gio::spawn_blocking(move || opening.start()).await {
+                    Ok(Ok(())) => Ok(recording),
+                    Ok(Err(err)) => Err(recording_start_sentence(&err)),
+                    Err(_) => Err(tr("The recording could not be started.")),
+                }
+            }
+            Err(err) => Err(recording_start_sentence(&err)),
+        };
+        self.recording_starting.set(false);
+        let result = match started {
+            Ok(recording) if self.generation.get() == generation && !self.closed.get() => {
+                *self.recording.borrow_mut() = Some(HeldRecording {
+                    recording,
+                    started_at: Instant::now(),
+                    score: summary.id,
+                    saving: Cell::new(false),
+                });
+                self.ensure_recording_poll();
+                Ok(())
+            }
+            Ok(_) => Err(tr("The recording could not be started.")),
+            Err(sentence) => Err(sentence),
+        };
+        self.notify();
+        result
+    }
+
+    /// The held recording, if any.
+    fn held_recording(&self) -> Option<Arc<Recording>> {
+        Some(self.recording.borrow().as_ref()?.recording.clone())
+    }
+
+    /// Stops the running recording. A lost input is the error, and the recording is then
+    /// `Failed`.
+    pub fn stop_recording(&self) -> std::result::Result<(), SourceError> {
+        let Some(recording) = self.held_recording() else {
+            return Err(SourceError::internal("no recording is running"));
+        };
+        let result = recording.stop();
+        self.notify();
+        result
+    }
+
+    /// Drops the recording, stopping it first when it runs. Refused while it is being saved.
+    pub fn discard_recording(&self) {
+        let held = {
+            let mut slot = self.recording.borrow_mut();
+            if slot.as_ref().is_none_or(|h| h.saving.get()) {
+                return;
+            }
+            slot.take()
+        };
+        if let Some(held) = held {
+            if held.recording.state() == RecordingState::Recording {
+                let _ = held.recording.stop();
+            }
+            let _ = held.recording.discard();
+        }
+        self.notify();
+    }
+
+    /// Writes the recording to `path` on a worker thread and adds the file as a take of the
+    /// score it was recorded for. A failed write keeps the recording.
+    pub async fn save_recording(self: &Rc<Self>, path: PathBuf) -> SaveReply {
+        let (recording, score) = {
+            let slot = self.recording.borrow();
+            let Some(held) = slot.as_ref() else {
+                return SaveReply::Failed(tr("There is no recording to save."));
+            };
+            if held.saving.replace(true) {
+                return SaveReply::Failed(tr("The recording is being saved already."));
+            }
+            (held.recording.clone(), held.score.clone())
+        };
+        self.notify();
+        let target = path.clone();
+        let written = gio::spawn_blocking(move || recording.save_to(&target)).await;
+        match written {
+            Ok(Ok(())) => {
+                self.recording.borrow_mut().take();
+                self.notify();
+                match self.add_takes(&score, &[path]) {
+                    Ok(_) => SaveReply::Saved,
+                    Err(sentence) => SaveReply::NotAdded(sentence),
+                }
+            }
+            failed => {
+                if let Some(held) = self.recording.borrow().as_ref() {
+                    held.saving.set(false);
+                }
+                let sentence = match failed {
+                    Ok(Err(err)) => recording_write_sentence(&err),
+                    _ => tr("The recording could not be saved."),
+                };
+                self.notify();
+                SaveReply::Failed(sentence)
+            }
+        }
+    }
+
+    /// Calls the change callbacks once a second while a recording runs, so the elapsed time
+    /// moves and a recording that stopped by itself is noticed.
+    fn ensure_recording_poll(self: &Rc<Self>) {
+        if self.closed.get() || self.recording_poll.borrow().is_some() {
+            return;
+        }
+        let weak = Rc::downgrade(self);
+        let source = glib::timeout_add_local(RECORDING_INTERVAL, move || {
+            let Some(session) = weak.upgrade() else {
+                return glib::ControlFlow::Break;
+            };
+            let running = session.recording_state() == Some(RecordingState::Recording);
+            if !running {
+                // Returning Break destroys the source, so it must not be removed again.
+                session.recording_poll.borrow_mut().take();
+            }
+            session.notify();
+            if running {
+                glib::ControlFlow::Continue
+            } else {
+                glib::ControlFlow::Break
+            }
+        });
+        *self.recording_poll.borrow_mut() = Some(source);
     }
 
     /// The engine of the loaded score.
@@ -824,6 +1061,50 @@ impl Session {
                 format!("report {id} is not a take report"),
             )),
         }
+    }
+}
+
+/// The sentence for a recording that could not start.
+fn recording_start_sentence(err: &SourceError) -> String {
+    let failure = match err.kind {
+        SourceErrorKind::Unavailable => {
+            RecordingFailure::from_unavailable(&err.message).unwrap_or(RecordingFailure::Other)
+        }
+        SourceErrorKind::StreamFailed => RecordingFailure::StartFailed,
+        _ => RecordingFailure::Other,
+    };
+    recording_failure_sentence(&failure, &err.message)
+}
+
+/// The sentence for a recording that could not be written.
+fn recording_write_sentence(err: &SourceError) -> String {
+    let failure = match err.kind {
+        SourceErrorKind::Unavailable => {
+            RecordingFailure::from_unavailable(&err.message).unwrap_or(RecordingFailure::Other)
+        }
+        _ => RecordingFailure::WriteFailed,
+    };
+    recording_failure_sentence(&failure, &err.message)
+}
+
+/// The sentence for a recording that ended without the player's Stop.
+pub fn recording_end_sentence(state: &RecordingState, limit_seconds: u32) -> Option<String> {
+    match state {
+        RecordingState::Stopped(hindsight_io::StopReason::LimitReached) => {
+            Some(recording_failure_sentence(
+                &RecordingFailure::LimitReached {
+                    seconds: limit_seconds,
+                },
+                "",
+            ))
+        }
+        RecordingState::Failed(err, has_audio) => {
+            let failure = RecordingFailure::InputLost {
+                has_audio: *has_audio,
+            };
+            Some(recording_failure_sentence(&failure, &err.message))
+        }
+        _ => None,
     }
 }
 

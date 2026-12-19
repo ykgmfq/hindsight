@@ -20,6 +20,9 @@ const APPLY: &str = "apply";
 const QUIT: &str = "quit";
 const REPLACE: &str = "replace";
 const CLOSE: &str = "close";
+const KEEP: &str = "keep";
+const DISCARD: &str = "discard";
+const OK: &str = "ok";
 
 const STATUSES: [ReviewStatus; 3] = [
     ReviewStatus::Unreviewed,
@@ -357,6 +360,34 @@ pub fn show_error(parent: &impl IsA<gtk::Widget>, heading: &str, sentence: &str)
     dialog.present(Some(parent));
 }
 
+/// Discard this recording?: **Keep** is the default and what closing the dialog means.
+pub fn discard_recording_dialog() -> adw::AlertDialog {
+    let dialog = adw::AlertDialog::new(
+        Some(&tr("Discard this recording?")),
+        Some(&tr("The recording will be lost.")),
+    );
+    dialog.add_response(KEEP, &tr("Keep"));
+    dialog.add_response(DISCARD, &tr("Discard"));
+    dialog.set_response_appearance(DISCARD, adw::ResponseAppearance::Destructive);
+    dialog.set_default_response(Some(KEEP));
+    dialog.set_close_response(KEEP);
+    dialog
+}
+
+/// Shows Discard this recording? over `parent`; true when the player chose **Discard**.
+pub async fn confirm_discard_recording(parent: &impl IsA<gtk::Widget>) -> bool {
+    discard_recording_dialog().choose_future(Some(parent)).await == DISCARD
+}
+
+/// A heading and a sentence with one **OK**, shown over `parent`; resolves when it is dismissed.
+pub async fn recording_notice(parent: &impl IsA<gtk::Widget>, heading: &str, sentence: &str) {
+    let dialog = adw::AlertDialog::new(Some(heading), Some(sentence));
+    dialog.add_response(OK, &tr("OK"));
+    dialog.set_default_response(Some(OK));
+    dialog.set_close_response(OK);
+    dialog.choose_future(Some(parent)).await;
+}
+
 /// One row of the shortcuts window.
 fn shortcut(title: &str, accelerator: &str) -> gtk::ShortcutsShortcut {
     gtk::ShortcutsShortcut::builder()
@@ -393,6 +424,17 @@ pub fn shortcuts_window(parent: &impl IsA<gtk::Window>) -> gtk::ShortcutsWindow 
             (tr("Show the third view of a score"), "<Alt>3"),
         ],
     );
+    let recording = shortcut_group(
+        &tr("Recording"),
+        &[
+            (
+                tr("Record (Score view of a loaded score)"),
+                "<Control><Shift>r",
+            ),
+            (tr("Stop recording and save"), "<Control><Shift>s"),
+            (tr("Discard the recording"), "<Control><Shift>d"),
+        ],
+    );
     let canvas = shortcut_group(
         &tr("Score"),
         &[
@@ -427,6 +469,7 @@ pub fn shortcuts_window(parent: &impl IsA<gtk::Window>) -> gtk::ShortcutsWindow 
         .title(tr("Shortcuts"))
         .build();
     section.add_group(&general);
+    section.add_group(&recording);
     section.add_group(&canvas);
     section.add_group(&pages);
     let window = gtk::ShortcutsWindow::builder()

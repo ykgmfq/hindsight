@@ -9,11 +9,12 @@
         "org.freedesktop.Sdk.Extension.llvm23"
     ],
     "command": "hindsight-app",
-    /* Display, GPU and IPC only: the file chooser portal is the only way to a file. Mirrored in permissions.expected, which the bundle check compares. */
+    /* Display, GPU, IPC and the PipeWire socket for recording (--socket=pulseaudio does not expose it): the file chooser portal is the only way to a player's file. Mirrored in permissions.expected, which the bundle check compares. */
     "finish-args": [
         "--socket=wayland",
         "--share=ipc",
-        "--device=dri"
+        "--device=dri",
+        "--filesystem=xdg-run/pipewire-0"
     ],
     "build-options": {
         "append-path": "/usr/lib/sdk/rust-stable/bin",
@@ -34,7 +35,7 @@
                     "--share=network"
                 ]
             },
-            /* Runs the Meson tests in meson.build: metadata, desktop entry and the media decode of the fixtures with the runtime's FFmpeg. */
+            /* Runs the Meson tests in meson.build: metadata, desktop entry and the media decode of the fixtures and an Opus write and read back with the runtime's FFmpeg. */
             "run-tests": true,
             "sources": [
                 {

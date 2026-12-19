@@ -3,6 +3,8 @@
 //! Each test file declares `mod support;`.
 #![allow(dead_code)]
 
+pub mod standin;
+
 use hindsight_core::{
     Analysis, AnalysisId, AnalysisState, DeclaredProvenance, Engine, EngineConfig, ImportScore,
     ScoreSummary, Take, TakeId,

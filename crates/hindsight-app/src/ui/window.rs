@@ -4,9 +4,11 @@
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
+use std::time::Duration;
 
 use gtk4 as gtk;
 use hindsight_core::TakeId;
+use hindsight_io::{RecordingState, StopReason};
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
@@ -18,7 +20,8 @@ use crate::ui::score_page::{ScorePage, views};
 use crate::ui::take_page::TakePage;
 use hindsight_app::present::import::{ImportState, PendingImport};
 use hindsight_app::present::loss::{LossSummary, loss_summary};
-use hindsight_app::session::{ImportReply, Session};
+use hindsight_app::present::recording::{RecordingPhase, suggested_file_name};
+use hindsight_app::session::{ImportReply, SaveReply, Session, recording_end_sentence};
 
 /// Narrowest supported window width.
 pub const MIN_WIDTH: i32 = 360;
@@ -52,12 +55,19 @@ pub mod actions {
     pub const CLOSE: &str = "close";
     pub const MAIN_MENU: &str = "main-menu";
     pub const FULLSCREEN_SCORE: &str = "fullscreen-score";
+    pub const RECORD: &str = "record";
+    pub const STOP_RECORDING: &str = "stop-recording";
+    pub const DISCARD_RECORDING: &str = "discard-recording";
     /// `view-1` to `view-3`.
     pub const VIEW: [&str; 3] = ["view-1", "view-2", "view-3"];
 }
 
 /// A callback of [`Window::connect_take_activated`].
 type TakeHook = Rc<dyn Fn(&Window, TakeId)>;
+
+/// Answers the save chooser with a path, or `None` when it is cancelled; see
+/// [`Window::set_save_chooser`].
+type SaveChooser = Rc<dyn Fn(&str) -> Option<PathBuf>>;
 
 /// The window's widgets and state, shared by every clone of [`Window`].
 struct Inner {
@@ -93,6 +103,15 @@ struct Inner {
     fullscreen_request: Cell<Option<bool>>,
     /// The cookie of the idle hold that keeps the screen on while reading.
     idle_cookie: Cell<Option<u32>>,
+
+    /// A recording has stopped and its notices, save chooser and questions are being walked
+    /// through.
+    recording_flow: Cell<bool>,
+    /// "Discard this recording?" is open.
+    discard_asking: Cell<bool>,
+    /// Whether the last state shown was a running recording, for the announcements.
+    was_recording: Cell<bool>,
+    save_chooser: RefCell<Option<SaveChooser>>,
 }
 
 /// The main window and handles to the widgets later code and tests reach into. Clones share the
@@ -174,6 +193,10 @@ impl Window {
                 seen_fullscreen: Cell::new(false),
                 fullscreen_request: Cell::new(None),
                 idle_cookie: Cell::new(None),
+                recording_flow: Cell::new(false),
+                discard_asking: Cell::new(false),
+                was_recording: Cell::new(false),
+                save_chooser: RefCell::new(None),
             }),
         };
         this.add_actions();
@@ -295,6 +318,13 @@ impl Window {
         self.inner.on_take.borrow_mut().push(Rc::new(callback));
     }
 
+    /// Replaces the system's save chooser by `chooser`, which gets the suggested file name and
+    /// returns the path to save to, or `None` for a cancelled chooser. The real chooser cannot be
+    /// driven headless, so tests answer it here.
+    pub fn set_save_chooser(&self, chooser: impl Fn(&str) -> Option<PathBuf> + 'static) {
+        *self.inner.save_chooser.borrow_mut() = Some(Rc::new(chooser));
+    }
+
     /// Shows a toast and remembers its text for [`last_toast`](Window::last_toast).
     fn toast(&self, text: String) {
         self.inner.toasts.add_toast(adw::Toast::new(&text));
@@ -331,6 +361,9 @@ impl Window {
         self.add_action(actions::CLOSE, |w| w.inner.window.close());
         self.add_action(actions::MAIN_MENU, |w| w.open_main_menu());
         self.add_action(actions::FULLSCREEN_SCORE, |w| w.toggle_fullscreen());
+        self.add_action(actions::RECORD, |w| w.start_recording());
+        self.add_action(actions::STOP_RECORDING, |w| w.stop_recording());
+        self.add_action(actions::DISCARD_RECORDING, |w| w.ask_discard_recording());
         for (index, name) in actions::VIEW.iter().enumerate() {
             self.add_action(name, move |w| w.show_view(index));
         }
@@ -338,6 +371,7 @@ impl Window {
             action.set_enabled(false);
         }
         self.update_fullscreen_action();
+        self.sync_recording();
 
         let quit = gio::SimpleAction::new("quit", None);
         let weak = self.weak();
@@ -355,6 +389,9 @@ impl Window {
         app.set_accels_for_action("win.close", &["<Control>w"]);
         app.set_accels_for_action("win.main-menu", &["F10"]);
         app.set_accels_for_action("win.fullscreen-score", &["F11"]);
+        app.set_accels_for_action("win.record", &["<Control><Shift>r"]);
+        app.set_accels_for_action("win.stop-recording", &["<Control><Shift>s"]);
+        app.set_accels_for_action("win.discard-recording", &["<Control><Shift>d"]);
         app.set_accels_for_action("app.quit", &["<Control>q"]);
         for (name, keys) in actions::VIEW.iter().zip(["<Alt>1", "<Alt>2", "<Alt>3"]) {
             app.set_accels_for_action(&format!("win.{name}"), &[keys]);
@@ -376,6 +413,19 @@ impl Window {
         inner.session.connect_changed(move || {
             if let Some(window) = weak.upgrade() {
                 window.refresh();
+            }
+        });
+
+        let weak = self.weak();
+        inner.score_page.connect_recording_stop(move || {
+            if let Some(window) = weak.upgrade() {
+                window.stop_recording();
+            }
+        });
+        let weak = self.weak();
+        inner.score_page.connect_recording_discard(move || {
+            if let Some(window) = weak.upgrade() {
+                window.ask_discard_recording();
             }
         });
 
@@ -498,6 +548,7 @@ impl Window {
         }
         self.update_add_takes();
         self.update_fullscreen_action();
+        self.sync_recording();
     }
 
     /// Pushes the page of `take` over the score page, and keeps it up to date until it is popped.
@@ -515,7 +566,9 @@ impl Window {
     /// Enables **Add Takes** only while the loaded score accepts takes.
     fn update_add_takes(&self) {
         if let Some(action) = self.add_takes_action() {
-            action.set_enabled(self.inner.score_page.accepts_takes());
+            action.set_enabled(
+                self.inner.score_page.accepts_takes() && !self.inner.session.recording_busy(),
+            );
         }
     }
 
@@ -556,12 +609,23 @@ impl Window {
         };
         let on_score_view = inner.nav_view.visible_page().as_ref() == Some(inner.score_page.page())
             && inner.score_page.visible_view().as_deref() == Some(views::SCORE);
+        let free = inner.imports_running.get() == 0 && !inner.session.recording_busy();
         action.set_enabled(
             inner.fullscreen_active.get()
-                || (inner.session.loaded().is_some()
-                    && on_score_view
-                    && inner.imports_running.get() == 0),
+                || (inner.session.loaded().is_some() && on_score_view && free),
         );
+        let record = inner.score_page.accepts_takes() && on_score_view && free;
+        if let Some(action) = self.simple_action(actions::RECORD) {
+            action.set_enabled(record && !inner.fullscreen_active.get());
+        }
+    }
+
+    /// A `win` action by name.
+    fn simple_action(&self, name: &str) -> Option<gio::SimpleAction> {
+        self.inner
+            .window
+            .lookup_action(name)
+            .and_then(|a| a.downcast::<gio::SimpleAction>().ok())
     }
 
     /// Enters the full-screen score, or leaves it.
@@ -660,6 +724,7 @@ impl Window {
         }
         self.update_add_takes();
         self.update_fullscreen_action();
+        self.sync_recording();
         // Once the Score view has its allocation again, which a hidden page lacks.
         let weak = self.weak();
         glib::idle_add_local_once(move || {
@@ -668,6 +733,218 @@ impl Window {
             }
         });
         inner.score_page.scroll_to_measure(anchor);
+    }
+
+    /// Brings the bar, the page, the locks and the announcements up to date with the recording,
+    /// and walks a recording that has stopped through its notices and the save chooser.
+    fn sync_recording(&self) {
+        let inner = &self.inner;
+        let session = &inner.session;
+        let state = session.recording_state();
+        let busy = session.recording_busy();
+        let page = &inner.score_page;
+        page.show_recording(state.is_some());
+        if let Some(state) = &state {
+            page.set_recording_limit(session.recording_limit_seconds());
+            page.set_recording_phase(match state {
+                RecordingState::Saving => RecordingPhase::Saving,
+                RecordingState::Stopped(StopReason::LimitReached) => RecordingPhase::LimitReached,
+                RecordingState::Recording => RecordingPhase::Recording,
+                _ => RecordingPhase::Stopped,
+            });
+            if *state == RecordingState::Recording {
+                page.set_recording_elapsed(session.recording_elapsed().unwrap_or(0));
+            }
+        }
+        let running = state == Some(RecordingState::Recording);
+        match (running, inner.was_recording.replace(running)) {
+            (true, false) => page.announce_recording_started(),
+            (false, true) => page.announce_recording_stopped(),
+            _ => {}
+        }
+
+        page.set_recording_locked(busy);
+        for button in &inner.menu_buttons {
+            button.set_sensitive(!busy);
+        }
+        let others = !busy && !inner.fullscreen_active.get();
+        for name in Self::disabled_in_fullscreen().filter(|n| *n != actions::ADD_TAKES) {
+            if let Some(action) = self.simple_action(name) {
+                action.set_enabled(others);
+            }
+        }
+        self.update_add_takes();
+        let discardable = matches!(
+            state,
+            Some(
+                RecordingState::Recording
+                    | RecordingState::Stopped(_)
+                    | RecordingState::Failed(_, true)
+            )
+        );
+        if let Some(action) = self.simple_action(actions::STOP_RECORDING) {
+            action.set_enabled(running);
+        }
+        if let Some(action) = self.simple_action(actions::DISCARD_RECORDING) {
+            action.set_enabled(discardable && !inner.discard_asking.get());
+        }
+        let ended = matches!(
+            state,
+            Some(RecordingState::Stopped(_) | RecordingState::Failed(..))
+        );
+        if ended && !inner.recording_flow.replace(true) {
+            let window = self.clone();
+            glib::spawn_future_local(async move { window.walk_ended_recording().await });
+        }
+    }
+
+    /// Starts a recording of the loaded score, or tells the player why it cannot start.
+    fn start_recording(&self) {
+        let enabled = self
+            .simple_action(actions::RECORD)
+            .is_some_and(|a| a.is_enabled());
+        if !enabled {
+            return;
+        }
+        let window = self.clone();
+        glib::spawn_future_local(async move {
+            if let Err(sentence) = window.inner.session.start_recording().await {
+                dialogs::recording_notice(
+                    &window.inner.window,
+                    &tr("The recording could not start"),
+                    &sentence,
+                )
+                .await;
+            }
+        });
+    }
+
+    /// Ends the running recording and offers to save it.
+    fn stop_recording(&self) {
+        let inner = &self.inner;
+        if inner.session.recording_state() != Some(RecordingState::Recording) {
+            // It ended by itself a moment ago; the walk starts from here instead of the next tick.
+            self.sync_recording();
+            return;
+        }
+        // Held before the stop, so the change it notifies does not start a second walk.
+        inner.recording_flow.set(true);
+        let _ = inner.session.stop_recording();
+        let window = self.clone();
+        glib::spawn_future_local(async move { window.walk_ended_recording().await });
+    }
+
+    /// Asks "Discard this recording?" and drops the recording when the player says so.
+    fn ask_discard_recording(&self) {
+        let inner = &self.inner;
+        let discardable = matches!(
+            inner.session.recording_state(),
+            Some(
+                RecordingState::Recording
+                    | RecordingState::Stopped(_)
+                    | RecordingState::Failed(_, true)
+            )
+        );
+        if !discardable || inner.discard_asking.replace(true) {
+            return;
+        }
+        self.sync_recording();
+        let window = self.clone();
+        glib::spawn_future_local(async move {
+            let discard = dialogs::confirm_discard_recording(&window.inner.window).await;
+            window.inner.discard_asking.set(false);
+            if discard {
+                window.inner.session.discard_recording();
+            }
+            window.sync_recording();
+        });
+    }
+
+    /// Takes a recording that has stopped through what the player must see and decide: why it
+    /// stopped, the save chooser, and the question when the chooser is cancelled. It ends when
+    /// the recording is saved or discarded.
+    async fn walk_ended_recording(&self) {
+        let inner = &self.inner;
+        let session = &inner.session;
+        let mut told = false;
+        while let Some(state) = session.recording_state() {
+            if !matches!(
+                state,
+                RecordingState::Stopped(_) | RecordingState::Failed(..)
+            ) {
+                break;
+            }
+            if !told {
+                told = true;
+                if let Some(sentence) =
+                    recording_end_sentence(&state, session.recording_limit_seconds())
+                {
+                    dialogs::recording_notice(
+                        &inner.window,
+                        &tr("The recording stopped"),
+                        &sentence,
+                    )
+                    .await;
+                    continue;
+                }
+            }
+            if matches!(state, RecordingState::Failed(_, false)) {
+                session.discard_recording();
+                break;
+            }
+            let Some(path) = self.choose_save_path().await else {
+                if dialogs::confirm_discard_recording(&inner.window).await {
+                    session.discard_recording();
+                    break;
+                }
+                continue;
+            };
+            match session.save_recording(path).await {
+                SaveReply::Saved => {
+                    inner
+                        .score_page
+                        .show_view(crate::ui::score_page::views::TAKES);
+                    break;
+                }
+                SaveReply::NotAdded(sentence) => {
+                    dialogs::show_error(&inner.window, &tr("Takes could not be added"), &sentence);
+                    break;
+                }
+                SaveReply::Failed(sentence) => {
+                    dialogs::recording_notice(
+                        &inner.window,
+                        &tr("The recording could not be saved"),
+                        &sentence,
+                    )
+                    .await;
+                }
+            }
+        }
+        inner.recording_flow.set(false);
+        self.sync_recording();
+    }
+
+    /// Asks where to save the recording: the name offered is the score's title and the time.
+    async fn choose_save_path(&self) -> Option<PathBuf> {
+        let inner = &self.inner;
+        let title = inner.session.loaded().map(|s| s.title).unwrap_or_default();
+        let stamp = glib::DateTime::now_local()
+            .ok()
+            .and_then(|now| now.format("%Y-%m-%d %H-%M").ok())
+            .map(|s| s.to_string())
+            .unwrap_or_default();
+        let name = suggested_file_name(&title, &stamp);
+        let hook = inner.save_chooser.borrow().clone();
+        if let Some(chooser) = hook {
+            return chooser(&name);
+        }
+        let dialog = gtk::FileDialog::builder()
+            .title(tr("Save Recording"))
+            .modal(true)
+            .initial_name(name)
+            .filters(&filters(&tr("Opus audio"), &["opus"], &[]))
+            .build();
+        pick(dialog.save_future(Some(&inner.window)).await)
     }
 
     /// Keeps the screen from blanking while the player reads.
@@ -727,6 +1004,9 @@ impl Window {
 
     /// Runs the import flow for a chosen score file. The player's files are only read.
     pub fn open_score_path(&self, path: PathBuf) {
+        if self.inner.session.recording_busy() {
+            return;
+        }
         let window = self.clone();
         let running = &self.inner.imports_running;
         running.set(running.get() + 1);
@@ -922,6 +1202,10 @@ impl Window {
                 let quit = dialogs::confirm_quit(&window.inner.window, &loss).await;
                 window.inner.quit_asking.set(false);
                 if quit {
+                    // A recording that is being written is not left half-saved.
+                    while window.inner.session.recording_state() == Some(RecordingState::Saving) {
+                        glib::timeout_future(Duration::from_millis(50)).await;
+                    }
                     window.inner.quit_confirmed.set(true);
                     match kind {
                         Quit::Window => window.inner.window.close(),
@@ -937,7 +1221,9 @@ impl Window {
     fn loss(&self) -> Option<LossSummary> {
         let session = &self.inner.session;
         let reports = session.report_history.borrow().values().map(Vec::len).sum();
-        loss_summary(session.engine().ok().as_ref(), reports).ok()
+        loss_summary(session.engine().ok().as_ref(), reports)
+            .ok()
+            .map(|loss| loss.with_recording(session.recording_at_stake()))
     }
 }
 

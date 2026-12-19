@@ -66,3 +66,14 @@ test(
   # Decoding the fixtures compiles the test binary the first time; the default 30 s is too short.
   timeout: 1800,
 )
+test(
+  'encode',
+  cargo,
+  args: [
+    'test', '--release', '--locked', '-p', 'hindsight-io', '--test', 'opus_writer',
+    '--manifest-path', meson.project_source_root() / 'Cargo.toml',
+    '--target-dir', meson.project_build_root() / 'cargo-target',
+  ],
+  # Writes a short Opus file and reads it back, so a runtime without the Opus encoder fails the build and not a player's recording.
+  timeout: 1800,
+)

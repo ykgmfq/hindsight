@@ -41,5 +41,6 @@ The spec also asks that a platform without a usable input says so when the sourc
 ## Consequences
 - A capture costs one more thread, joined when the session is dropped.
 - A build needs `libpipewire-0.3` development files, and the development container and CI install them with the daemon and session manager the integration test uses.
-- The Flatpak manifest and its permissions are unchanged: nothing calls capture yet, and inside the sandbox the probe finds no server and reports `Unavailable`.
-  The feature that records must add the sandbox permission to reach the audio server.
+- Inside the Flatpak sandbox the probe finds no server unless the audio socket is granted.
+  The manifest now grants it: `--filesystem=xdg-run/pipewire-0`, one socket and no player files, listed in `permissions.expected` ([0025](0025-one-flatpak-manifest-for-release-and-sandbox-check.md)).
+  `--socket=pulseaudio` does not expose the PipeWire socket a native client needs.

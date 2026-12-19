@@ -1,7 +1,7 @@
 #!/bin/sh
 # Usage: build-bundle.sh <arch> <version>
 # Builds the app in the SDK and writes hindsight-<version>-<arch>.flatpak and its .sha256 into the current directory.
-# The checks (metadata, desktop entry, media decode) are Meson tests in meson.build, which the manifest runs after the build (run-tests).
+# The checks (metadata, desktop entry, media decode and Opus encode) are Meson tests in meson.build, which the manifest runs after the build (run-tests).
 # Each step prints its name, so a failed run says which one failed.
 set -eu
 

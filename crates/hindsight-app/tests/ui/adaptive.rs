@@ -34,7 +34,7 @@ pub fn tests() -> Vec<Test> {
 }
 
 /// Narrows the window to the minimum width.
-fn narrow(window: &Window) {
+pub fn narrow(window: &Window) {
     // The compositor sometimes drops the first resize.
     let mut tries = 0;
     let narrowed = support::wait_for(|| {
