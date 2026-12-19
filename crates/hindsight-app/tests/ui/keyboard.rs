@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use gtk::prelude::GtkWindowExt;
 use gtk4 as gtk;
-use hindsight_core::{ScoreId, SettingsUpdate, TakeId};
+use hindsight_core::TakeId;
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
@@ -19,9 +19,10 @@ use crate::import::{
 use crate::report;
 use crate::support::{self, TestSession};
 use crate::ui::dialogs::{self, PartDialog, QuitDialog, ReviewDialog};
+use crate::ui::glance_panel::names as panel_names;
 use crate::ui::score_canvas::ScoreCanvas;
 use crate::ui::score_page::views as score_views;
-use crate::ui::take_page::{TakePage, views as take_views};
+use crate::ui::take_page::TakePage;
 use crate::{Test, test_app};
 
 /// Analyses run on a worker thread, so waits for them are long.
@@ -68,7 +69,6 @@ pub fn tests() -> Vec<Test> {
 /// A window with a score, one analysed take and one rejected recording.
 struct Scenario {
     fx: Fixture,
-    score: ScoreId,
     take: TakeId,
 }
 
@@ -78,7 +78,6 @@ fn scenario() -> Scenario {
     let score = fx
         .open_with_defaults(&support::score("scale_g_major.musicxml"))
         .id;
-    fx.window.score_list().select(&score);
     fx.window.add_takes_paths(&[
         support::media("scale_g_major.m4a"),
         support::media("corrupt.m4a"),
@@ -88,7 +87,13 @@ fn scenario() -> Scenario {
         support::wait_for(|| fx.window.score_page().take_rows().len() == 2),
         "two takes were not created"
     );
-    let take = session.engine.takes(&score).unwrap().remove(0).id;
+    let take = session
+        .engine()
+        .unwrap()
+        .takes(&score)
+        .unwrap()
+        .remove(0)
+        .id;
     report::finish(&session, &take);
     let rejected = tr("Recording not usable");
     assert!(
@@ -101,7 +106,7 @@ fn scenario() -> Scenario {
         }),
         "the rejected recording was not shown"
     );
-    Scenario { fx, score, take }
+    Scenario { fx, take }
 }
 
 /// The main window as a plain GTK window.
@@ -127,8 +132,8 @@ fn show_in(stack: &adw::ViewStack, name: &str) {
     support::settle();
 }
 
-/// Runs `check` on every screen of the window: the three score tabs, then the three views of
-/// the take page pushed over them.
+/// Runs `check` on every screen of the window: the three score tabs, then the take page pushed
+/// over them with its panel open and hidden.
 fn each_screen(s: &Scenario, mut check: impl FnMut(&str, &gtk::Window, &gtk::Widget)) {
     let window = toplevel(&s.fx);
     let page = s.fx.window.score_page();
@@ -148,10 +153,11 @@ fn each_screen(s: &Scenario, mut check: impl FnMut(&str, &gtk::Window, &gtk::Wid
     adw::prelude::ActionRowExt::activate(page.take_rows()[0].widget());
     let take_page = s.fx.window.take_page().expect("the take page is pushed");
     assert!(support::wait_for(|| take_page.page().is_mapped()));
-    for view in [take_views::NOTATION, take_views::SUMMARY, take_views::NOTES] {
-        show_in(take_page.view_stack(), view);
+    for open in [true, false] {
+        take_page.split_view().set_show_sidebar(open);
+        support::settle();
         check(
-            &format!("take page, {view}"),
+            &format!("take page, panel {}", if open { "open" } else { "hidden" }),
             &window,
             take_page.page().upcast_ref(),
         );
@@ -215,7 +221,7 @@ fn shortcuts_bound() {
     }
     // The buttons that carry the same functions run the same actions.
     assert_eq!(
-        s.fx.window.sidebar_open_button().action_name().as_deref(),
+        s.fx.window.score_open_button().action_name().as_deref(),
         Some("win.open-score")
     );
     assert_eq!(
@@ -278,19 +284,10 @@ fn actions_work() {
     let win = fx.window.window();
 
     // Ctrl+O and Ctrl+Shift+O open file choosers, which cannot be driven here: the actions are
-    // there and Add Takes… follows the selected score.
+    // there and Add Takes… follows the loaded score.
     let open = win.lookup_action("open-score").unwrap();
     assert!(open.is_enabled());
     let add = win.lookup_action("add-takes").unwrap();
-    assert!(add.is_enabled());
-    let bad = fx
-        .open_with_defaults(&support::score("bad_measure.musicxml"))
-        .id;
-    fx.window.score_list().select(&bad);
-    support::settle();
-    assert!(!add.is_enabled(), "no takes for an inconsistent score");
-    fx.window.score_list().select(&s.score);
-    support::settle();
     assert!(add.is_enabled());
 
     // Ctrl+, shows Preferences.
@@ -356,6 +353,14 @@ fn actions_work() {
     let plain = Fixture::new();
     win_action(&plain, "win.close");
     assert!(!plain.window.window().is_visible());
+
+    // Add Takes… follows the loaded score: an inconsistent one refuses takes.
+    fx.open_replacing(&support::score("bad_measure.musicxml"));
+    support::settle();
+    assert!(!add.is_enabled(), "no takes for an inconsistent score");
+    fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
+    support::settle();
+    assert!(add.is_enabled());
 }
 
 /// The arrow, Home, End and Escape keys move and clear the canvas selection.
@@ -405,22 +410,29 @@ fn alt_digits() {
         assert_eq!(page.visible_view().as_deref(), Some(view));
     }
 
+    // The take page is one view: the keys leave it, and the score page below, alone.
     let take_page = open_take(&s);
-    for (action, view) in [
-        ("view-2", take_views::SUMMARY),
-        ("view-3", take_views::NOTES),
-        ("view-1", take_views::NOTATION),
-    ] {
+    let below = page.visible_view();
+    for action in ["view-2", "view-3", "view-1"] {
         win_action(fx, &format!("win.{action}"));
-        assert_eq!(
-            take_page.view_stack().visible_child_name().as_deref(),
-            Some(view)
-        );
+        assert_eq!(page.visible_view(), below);
     }
+
+    // F9 and the header toggle show and hide the side panel.
+    let shown = take_page.split_view().shows_sidebar();
+    take_page
+        .page()
+        .activate_action("take.toggle-panel", None)
+        .unwrap();
+    assert_eq!(take_page.split_view().shows_sidebar(), !shown);
+    assert_eq!(take_page.panel_toggle().is_active(), !shown);
+    take_page.panel_toggle().set_active(shown);
+    assert_eq!(take_page.split_view().shows_sidebar(), shown);
     take_page.select_note(
         &fx.session
             .session
-            .engine
+            .engine()
+            .unwrap()
             .take_report(&s.take)
             .unwrap()
             .notes[0]
@@ -593,18 +605,10 @@ fn assert_reachable(
     GtkWindowExt::set_focus(window, gtk::Widget::NONE);
 }
 
-/// Tab and Shift+Tab reach every control of the sidebar and of every screen.
+/// Tab and Shift+Tab reach every control of every screen.
 fn tab_reaches_controls() {
     let s = scenario();
-    // Focus moves inside a page; the sidebar and each page of the content are walked on their own.
-    let window = toplevel(&s.fx);
-    let sidebar = s.fx.window.split_view().sidebar().expect("a sidebar");
-    assert_reachable(
-        "sidebar",
-        sidebar.upcast_ref(),
-        sidebar.upcast_ref(),
-        &window,
-    );
+    // Focus moves inside a page; each page is walked on its own.
     each_screen(&s, |screen, window, page| {
         assert_reachable(screen, page, page, window);
     });
@@ -628,12 +632,7 @@ fn empty_state_reachable() {
 /// The rating prompt is reachable with Tab and every control in it has a name.
 fn rating_prompt() {
     let ts = TestSession::new();
-    ts.session
-        .engine
-        .set_settings(SettingsUpdate {
-            ear_training_enabled: Some(true),
-        })
-        .unwrap();
+    ts.session.set_ear_training(true).unwrap();
     let score = report::import(&ts.session, "scale_g_major.musicxml");
     let take = report::add_take(&ts.session, &score, support::media("scale_g_major.m4a"));
     report::finish(&ts.session, &take);
@@ -759,7 +758,9 @@ fn dialog_responses() {
     dialog_reachable(fx, &quit, 2);
     escape(fx, &quit);
     assert!(fx.window.window().is_visible(), "Escape keeps the window");
-    let loss = hindsight_app::present::loss::loss_summary(&fx.session.session.engine, 0).unwrap();
+    let loss =
+        hindsight_app::present::loss::loss_summary(Some(&fx.session.session.engine().unwrap()), 0)
+            .unwrap();
     assert_responses(&QuitDialog::new(&loss).dialog, "cancel", "cancel");
 
     // Errors.
@@ -921,7 +922,7 @@ fn names_and_roles() {
         assert!(missing.is_empty(), "{screen}: {missing:?}");
     });
 
-    // The canvas is one labelled image, the Notes table a labelled table with titled columns.
+    // The canvas is one labelled image, and each tile of the panel is a labelled group.
     let take_page = open_take(&s);
     let canvas = take_page.canvas();
     assert!(has_label_property(canvas));
@@ -929,14 +930,18 @@ fn names_and_roles() {
         canvas,
         gtk::AccessibleRole::Img
     ));
-    let table = take_page.notes_table().column_view();
-    assert!(has_label_property(table));
-    let titles = crate::ui::notes_table::NotesTable::column_titles();
-    assert!(titles.iter().all(|t| !t.is_empty()));
-    assert_eq!(table.columns().n_items() as usize, titles.len());
+    for tile in [
+        panel_names::TILE_PITCH,
+        panel_names::TILE_TEMPO,
+        panel_names::TILE_ACCURACY,
+    ] {
+        let widget = report::find_named(take_page.panel().widget().upcast_ref(), tile)
+            .unwrap_or_else(|| panic!("{tile}"));
+        assert!(has_label_property(&widget), "{tile} has no label");
+    }
 
     // Banners and issue rows of an inconsistent score.
-    fx.open_with_defaults(&support::score("bad_measure.musicxml"));
+    fx.open_replacing(&support::score("bad_measure.musicxml"));
     assert!(support::wait_for(|| fx
         .window
         .score_page()

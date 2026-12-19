@@ -155,9 +155,9 @@ impl Audit {
                     self.data(section.label.clone());
                 }
             }
-            for take in session.engine.takes(&score.id).unwrap() {
+            for take in session.engine().unwrap().takes(&score.id).unwrap() {
                 self.data(take.label.unwrap_or_default());
-                for analysis in session.engine.analyses(&take.id).unwrap() {
+                for analysis in session.engine().unwrap().analyses(&take.id).unwrap() {
                     self.engine_reason(analysis.outcome_reason);
                     self.engine_reason(analysis.error);
                 }
@@ -446,17 +446,17 @@ fn main_screens_and_import_dialogs() {
     fx.open_with_defaults(&support::score("bad_measure.musicxml"));
     scan_window(&mut audit, "inconsistent score", &fx);
 
-    // Duplicate (toast) and a name clash (banner).
+    // Already loaded (toast) and a changed file with the same title.
     fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
     fx.window
         .open_score_path(support::score("scale_g_major.musicxml"));
     click(&wait_for_dialog(&fx.window), &i18n::tr("Import"));
     fx.finish();
-    scan_window(&mut audit, "duplicate toast", &fx);
+    scan_window(&mut audit, "already loaded toast", &fx);
     fx.open_with_defaults(&support::score("scale_g_major_edited.musicxml"));
     for view in [views::SCORE, views::TAKES, views::OVERVIEW] {
         show_view(&fx, view);
-        scan_window(&mut audit, &format!("clashing score, {view}"), &fx);
+        scan_window(&mut audit, &format!("changed score, {view}"), &fx);
     }
 
     // The repeats score has a longer playing order.
@@ -477,7 +477,6 @@ fn main_screens_and_import_dialogs() {
         "Where does this score come from?",
         "Which part should be used?",
         "Change Review Status",
-        "Inconsistent",
         "Written by hand",
     ]);
     audit.assert_clean();
@@ -489,7 +488,6 @@ fn takes_and_take_page() {
     let mut audit = Audit::default();
     let fx = Fixture::new();
     let score = fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
-    fx.window.score_list().select(&score.id);
     show_view(&fx, views::TAKES);
     scan_window(&mut audit, "takes, none yet", &fx);
 
@@ -522,7 +520,13 @@ fn takes_and_take_page() {
             })
     });
     assert!(done, "the takes did not settle");
-    if let Ok(aggregate) = fx.session.session.engine.aggregate_report(&score.id) {
+    if let Ok(aggregate) = fx
+        .session
+        .session
+        .engine()
+        .unwrap()
+        .aggregate_report(&score.id)
+    {
         audit.engine_findings(&aggregate);
     }
     scan_window(&mut audit, "takes settled", &fx);
@@ -531,7 +535,7 @@ fn takes_and_take_page() {
         scan_window(&mut audit, view, &fx);
     }
 
-    // The analysed take's page, pushed on the window, in every view.
+    // The analysed take's page, pushed on the window, with its panel open and hidden.
     show_view(&fx, views::TAKES);
     let row = fx.window.score_page().take_rows()[0].clone();
     ActionRowExt::activate(row.widget());
@@ -541,24 +545,19 @@ fn takes_and_take_page() {
             .is_some_and(|p| p.content() == Content::Report)
     }));
     let page = fx.window.take_page().unwrap();
-    for view in [
-        take_page::views::NOTATION,
-        take_page::views::SUMMARY,
-        take_page::views::NOTES,
-    ] {
-        page.view_stack().set_visible_child_name(view);
+    for open in [true, false] {
+        page.split_view().set_show_sidebar(open);
         support::settle();
-        scan_window(&mut audit, &format!("take page, {view}"), &fx);
+        let state = if open { "open" } else { "hidden" };
+        scan_window(&mut audit, &format!("take page, panel {state}"), &fx);
     }
     audit.assert_saw(&[
         "Recording not usable",
         "This score is unreviewed: its notes have not been checked against the printed score, so some of the deviations below may come from mistakes in the score and not from the performance.",
         "Analysed",
-        "Notation",
-        "Summary",
-        "Notes",
-        "Pitch",
-        "Correct notes",
+        "Your concert pitch. The marks are measured against it.",
+        "About this analysis",
+        "Select a note to see how it was played",
         "Takes included",
         "By pitch",
     ]);
@@ -596,6 +595,11 @@ fn take_states_and_banners() {
     s.page.show_earlier_report(&records[0].report_id);
     support::settle();
     audit.scan("earlier report", s.page.page());
+    let about = crate::ui::glance_panel::about_dialog(&s.page.about_data(), |_| {});
+    audit.scan(
+        "about this analysis",
+        &about.child().expect("the dialog content"),
+    );
     s.page.show_latest_report();
 
     // The recording changed: the failure banner over the kept report.
@@ -616,7 +620,14 @@ fn take_states_and_banners() {
     // A score the recording does not match: low confidence, with its banner.
     let low = analysed("other_piece.musicxml", "scale_g_major.m4a");
     audit.data_of(&low.ts);
-    for analysis in low.ts.session.engine.analyses(&low.take).unwrap() {
+    for analysis in low
+        .ts
+        .session
+        .engine()
+        .unwrap()
+        .analyses(&low.take)
+        .unwrap()
+    {
         for reason in [analysis.outcome_reason, analysis.error]
             .into_iter()
             .flatten()
@@ -690,12 +701,7 @@ fn awaiting_rating_prompt() {
     let _pseudo = Pseudo::on();
     let mut audit = Audit::default();
     let ts = TestSession::new();
-    ts.session
-        .engine
-        .set_settings(hindsight_core::SettingsUpdate {
-            ear_training_enabled: Some(true),
-        })
-        .unwrap();
+    ts.session.set_ear_training(true).unwrap();
     let score = import(&ts.session, "scale_g_major.musicxml");
     let take = add_take(&ts.session, &score, support::media("scale_g_major.m4a"));
     finish(&ts.session, &take);
@@ -784,7 +790,7 @@ fn dialogs_and_windows() {
     dialogs::show_error(
         fx.window.window(),
         &tr("The score could not be opened"),
-        &tr("Select a score first."),
+        &tr("Open a score first."),
     );
     let error = wait_for_dialog(&fx.window);
     audit.scan("error dialog", &error);
@@ -809,7 +815,7 @@ fn dialogs_and_windows() {
     about.close();
     support::settle();
 
-    let prefs = preferences::present(window, &fx.session.session.engine);
+    let prefs = preferences::present(window, &fx.session.session);
     support::settle();
     audit.check("preferences", "dialog title", &prefs.title());
     audit.scan("preferences", &prefs.visible_page().expect("the page"));
@@ -940,7 +946,14 @@ fn walk_finds_bare_text() {
 /// anyone read back. So every such call in the widgets must take a translated string, or one of
 /// the two sentences made of strings the walk above has already checked.
 fn accessible_names_are_translated() {
-    const DERIVED: [&str; 2] = ["&summary_words(", "&lines.join("];
+    // The cell's words and the details line are made by `present::symbols` from translated strings.
+    const DERIVED: [&str; 5] = [
+        "&summary_words(",
+        "&lines.join(",
+        "cell.spoken()",
+        "&cell.words",
+        "&line)",
+    ];
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ui");
     let mut found = 0;
     for entry in fs::read_dir(dir).unwrap() {

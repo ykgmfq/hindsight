@@ -14,7 +14,7 @@ pub enum ImportState {
     /// The Choose Part dialog is open.
     NeedsPart,
     Imported,
-    Duplicate,
+    AlreadyLoaded,
     Failed,
     Cancelled,
 }
@@ -23,7 +23,7 @@ pub enum ImportState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImportOutcome {
     Imported,
-    Duplicate,
+    AlreadyLoaded,
     NeedsPart,
     Failed,
 }
@@ -33,7 +33,6 @@ impl ImportOutcome {
     pub fn from_error_kind(kind: ErrorKind) -> ImportOutcome {
         match kind {
             ErrorKind::AmbiguousPart => ImportOutcome::NeedsPart,
-            ErrorKind::DuplicateScore => ImportOutcome::Duplicate,
             _ => ImportOutcome::Failed,
         }
     }
@@ -109,7 +108,7 @@ impl PendingImport {
         }
         self.state = match outcome {
             ImportOutcome::Imported => ImportState::Imported,
-            ImportOutcome::Duplicate => ImportState::Duplicate,
+            ImportOutcome::AlreadyLoaded => ImportState::AlreadyLoaded,
             ImportOutcome::NeedsPart => ImportState::NeedsPart,
             ImportOutcome::Failed => ImportState::Failed,
         };

@@ -12,7 +12,11 @@ const TAKE: &str = "tak_00000000000000000000000000000001";
 const ANALYSIS: &str = "ana_00000000000000000000000000000001";
 const REPORT: &str = "rep_00000000000000000000000000000001";
 
-/// A played note with the given figures and fixed values for the rest.
+/// Milliseconds in one quarter note of the tempo the helpers assume, 120 qpm.
+pub const MS_PER_BEAT: f64 = 500.0;
+
+/// A played note with the given figures and fixed values for the rest. The onset in beats is the
+/// milliseconds at 120 qpm, and absent exactly when they are, as the engine gives them.
 pub fn note(
     id: &str,
     measure: &str,
@@ -35,10 +39,15 @@ pub fn note(
         status,
         deviation_cents: cents,
         onset_deviation_ms: ms,
-        onset_deviation_beats: None,
+        onset_deviation_beats: ms.map(|ms| ms / MS_PER_BEAT),
         after_shift: false,
         attempt,
     }
+}
+
+/// A correct note whose onset is `beats` quarter notes off, first pass and attempt.
+pub fn correct_beats(id: &str, cents: f64, beats: f64) -> ReportNote {
+    correct(id, cents, beats * MS_PER_BEAT)
 }
 
 /// A correct note, first pass and attempt.

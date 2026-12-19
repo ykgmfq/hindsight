@@ -1,6 +1,6 @@
-//! `present::loss`: the counts and the sentence of the Quit? dialog.
+//! `present::loss`: the counts and the sentence of the Quit? and Replace Score? dialogs.
 
-use hindsight_app::present::loss::LossSummary;
+use hindsight_app::present::loss::{LossSummary, loss_summary, replace_button, replace_heading};
 use hindsight_core::{
     Analysis, AnalysisState, Progress, Rating, ReferenceVersion, ReviewStatus, SelfRating, Stage,
     Take, TakeState, Timestamp, Versions,
@@ -112,4 +112,22 @@ fn zero_ratings_and_reports_are_left_out() {
         summary(2, 0, 1, 0).sentence(),
         "2 takes and 1 report will be lost."
     );
+}
+
+#[test]
+fn replace_score_shares_the_quit_sentence() {
+    let loss = summary(3, 2, 4, 1);
+    assert_eq!(replace_heading(), "Replace Score?");
+    assert_eq!(replace_button(), "Replace");
+    assert_eq!(
+        loss.sentence(),
+        "3 takes, 2 ratings and 4 reports will be lost. 1 analysis is still running and will stop."
+    );
+}
+
+#[test]
+fn nothing_is_lost_without_a_loaded_score() {
+    let loss = loss_summary(None, 5).unwrap();
+    assert_eq!(loss, summary(0, 0, 0, 0));
+    assert!(!loss.needs_dialog());
 }

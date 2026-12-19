@@ -15,7 +15,6 @@ use crate::import::{Fixture, click, descendants, wait_for_dialog, wait_for_no_di
 use crate::support::{self, TempDir};
 use crate::ui::score_canvas::ScoreCanvas;
 use crate::ui::score_page::{ScorePage, views};
-use crate::ui::take_page::{TakePage, views as take_views};
 use crate::ui::window::{MIN_WIDTH, Window};
 
 /// Analyses run on a worker thread, so waits for them are long.
@@ -30,12 +29,11 @@ pub fn tests() -> Vec<Test> {
     vec![
         Test::new("adaptive::the_empty_state_fits", empty_state),
         Test::new("adaptive::the_score_page_fits_and_is_reachable", score_page),
-        Test::new("adaptive::the_take_page_fits_in_every_view", take_page),
         Test::new("adaptive::dialogs_and_the_menu_fit", dialogs),
     ]
 }
 
-/// Narrows the window to the minimum width and waits until the split view has collapsed.
+/// Narrows the window to the minimum width.
 fn narrow(window: &Window) {
     // The compositor sometimes drops the first resize.
     let mut tries = 0;
@@ -44,7 +42,7 @@ fn narrow(window: &Window) {
         if tries % 20 == 1 {
             window.window().set_default_size(MIN_WIDTH, 700);
         }
-        window.window().width() <= MIN_WIDTH && window.split_view().is_collapsed()
+        window.window().width() <= MIN_WIDTH
     });
     assert!(
         narrowed,
@@ -190,7 +188,6 @@ fn empty_state() {
 fn with_takes() -> (Fixture, TempDir) {
     let fx = Fixture::new();
     let score = fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
-    fx.window.score_list().select(&score.id);
     let dir = TempDir::new("adaptive");
     let paths: Vec<_> = ["first.m4a", "second.m4a"]
         .iter()
@@ -203,13 +200,14 @@ fn with_takes() -> (Fixture, TempDir) {
     fx.window.add_takes_paths(&paths);
     let session = &fx.session.session;
     let done = support::run_until(ANALYSIS, || {
-        let takes = session.engine.takes(&score.id).unwrap();
+        let takes = session.engine().unwrap().takes(&score.id).unwrap();
         takes.len() == 2
             && !session.attaching()
             && session.polling.borrow().is_none()
             && takes.iter().all(|t| {
                 session
-                    .engine
+                    .engine()
+                    .unwrap()
                     .analyses(&t.id)
                     .unwrap()
                     .last()
@@ -237,12 +235,11 @@ fn show(page: &ScorePage, view: &str) {
     support::settle();
 }
 
-/// Every view of the score page, and the score list, fit and stay reachable.
+/// Every view of the score page fits and stays reachable, with Open Score… and the menu.
 fn score_page() {
     let (fx, _dir) = with_takes();
     narrow(&fx.window);
     let page = fx.window.score_page();
-    assert!(fx.window.split_view().is_collapsed());
     assert!(
         support::wait_for(|| page.page().is_mapped()),
         "the score page is not shown"
@@ -263,16 +260,25 @@ fn score_page() {
 
     // The actions of the page are mapped and inside the window.
     assert!(page.add_takes_button().is_mapped(), "Add Takes is hidden");
-    page.name_clash_banner().set_title(LONG);
-    page.name_clash_banner().set_revealed(true);
     long_banner(page.consistency_banner());
     page.consistency_banner().set_revealed(true);
     page.overview().unreviewed_banner().set_revealed(true);
     long_banner(page.overview().unreviewed_banner());
     long_banner(page.overview().low_sample_banner());
 
+    // This narrow, the score facts overlay the notation behind a header toggle.
     show(page, views::SCORE);
-    assert!(page.review_row().is_mapped(), "the review status is hidden");
+    assert!(page.canvas().is_mapped());
+    assert!(
+        support::wait_for(|| page.facts_toggle().is_mapped()),
+        "the facts toggle is hidden"
+    );
+    assert!(!page.review_row().is_mapped());
+    page.facts_toggle().set_active(true);
+    assert!(
+        support::wait_for(|| page.review_row().is_mapped()),
+        "the review status is hidden"
+    );
     assert!(page.review_row().is_activatable());
     assert!(page.canvas().is_mapped());
     assert_fits(&fx.window, fx.window.window(), "score view");
@@ -290,57 +296,10 @@ fn score_page() {
     assert!(page.overview().shows_report(), "the overview has no report");
     assert_fits(&fx.window, fx.window.window(), "overview");
 
-    // The sidebar is the other page of the collapsed split view, with Open Score and the menu.
-    fx.window.split_view().set_show_content(false);
-    assert!(support::wait_for(|| fx
-        .window
-        .sidebar_open_button()
-        .is_mapped()));
+    // Open Score… and the menu sit in the page's own header.
+    assert!(page.open_button().is_mapped(), "Open Score… is hidden");
     assert!(fx.window.menu_buttons()[1].is_mapped());
-    assert!(fx.window.score_list().widget().is_mapped());
-    assert_fits(&fx.window, fx.window.window(), "score list");
-}
-
-/// Every view of the take page fits, with long banners revealed.
-fn take_page() {
-    let (fx, _dir) = with_takes();
-    narrow(&fx.window);
-    let rows = fx.window.score_page().take_rows();
-    fx.window.score_page().show_view(views::TAKES);
-    support::settle();
-    ActionRowExt::activate(rows[0].widget());
-    let page: TakePage = fx.window.take_page().expect("the take page is pushed");
-    assert!(support::wait_for(|| page.page().is_mapped()));
-    assert_eq!(
-        page.content(),
-        crate::ui::take_page::Content::Report,
-        "the take is not analysed"
-    );
-    assert!(
-        page.analyse_again_button().is_mapped(),
-        "Analyse Again is hidden"
-    );
-
-    for banner in [
-        page.unreviewed_banner(),
-        page.outcome_banner(),
-        page.failure_banner(),
-        page.earlier_banner(),
-    ] {
-        long_banner(banner);
-    }
-
-    for view in [take_views::NOTATION, take_views::SUMMARY, take_views::NOTES] {
-        page.view_stack().set_visible_child_name(view);
-        support::settle();
-        assert!(
-            page.view_stack()
-                .visible_child()
-                .is_some_and(|c| c.is_mapped()),
-            "{view} is not shown"
-        );
-        assert_fits(&fx.window, fx.window.window(), &format!("take page {view}"));
-    }
+    assert_fits(&fx.window, fx.window.window(), "score page header");
 }
 
 /// The dialogs and the main menu fit the narrow window.
@@ -358,8 +317,6 @@ fn dialogs() {
     click(&dialog, &tr("Import"));
     fx.finish();
 
-    let score = fx.scores().remove(0);
-    fx.window.score_list().select(&score.id);
     support::settle();
     ActionRowExt::activate(fx.window.score_page().review_row());
     let dialog = wait_for_dialog(&fx.window);
@@ -386,7 +343,6 @@ fn dialogs() {
     wait_for_no_dialog(&fx.window);
 
     // The menu is a popover: it must fit as well.
-    fx.window.split_view().set_show_content(false);
     support::settle();
     let button = &fx.window.menu_buttons()[1];
     button.popup();

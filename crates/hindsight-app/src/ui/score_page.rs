@@ -1,5 +1,5 @@
-//! The content page of one score: a header with its title and review status, and an
-//! `AdwViewStack` with the Score, Takes and Overview pages.
+//! The page of the loaded score: a header with its title, review status, **Open Score…** and the
+//! main menu, and an `AdwViewStack` with the Score, Takes and Overview pages.
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
@@ -15,8 +15,9 @@ use libadwaita::prelude::*;
 use crate::i18n::{ntr, tr};
 use crate::ui::dialogs;
 use crate::ui::overview::Overview;
-use crate::ui::score_canvas::{CANVAS_INSET, ScoreCanvas};
-use crate::ui::score_list::{provenance_words, review_status_words};
+use crate::ui::score_canvas::{CANVAS_INSET, ScoreCanvas, scroll_within};
+use crate::ui::score_words::{provenance_words, review_status_words};
+use crate::ui::window::open_button;
 use hindsight_app::present::errors::{ErrorContext, reason_sentence};
 use hindsight_app::present::format;
 use hindsight_app::present::gate::{Visibility, gate};
@@ -25,6 +26,9 @@ use hindsight_app::session::{Session, takes_refusal};
 
 /// Narrower than this the view switcher moves from the header to the bottom bar.
 const SWITCHER_BAR_BELOW: &str = "max-width: 480sp";
+
+/// Narrower than this the score facts overlay the notation instead of sitting beside it.
+const FACTS_OVERLAY_BELOW: &str = "max-width: 720sp";
 
 /// Widget names, so tests can find widgets by name.
 pub mod names {
@@ -35,7 +39,8 @@ pub mod names {
     pub const HEADER_TITLE: &str = "score-title";
     pub const HEADER_BADGE: &str = "score-status-badge";
     pub const ADD_TAKES: &str = "add-takes";
-    pub const CLASH_BANNER: &str = "name-clash-banner";
+    pub const OPEN_BUTTON: &str = "score-open-score";
+    pub const FULL_SCREEN_BUTTON: &str = "score-full-screen";
     pub const CONSISTENCY_BANNER: &str = "consistency-banner";
     pub const ISSUE_LIST: &str = "consistency-issues";
     pub const ORIGIN_ROW: &str = "origin-row";
@@ -43,6 +48,8 @@ pub mod names {
     pub const STRUCTURE_ROW: &str = "written-structure-row";
     pub const ORDER_ROW: &str = "playing-order-row";
     pub const CANVAS: &str = "score-canvas";
+    pub const SPLIT: &str = "score-split";
+    pub const FACTS_TOGGLE: &str = "score-facts-toggle";
     pub const TAKE_LIST: &str = "take-list";
 }
 
@@ -351,11 +358,15 @@ struct Inner {
     title: gtk::Label,
     badge: gtk::Label,
     add_takes: gtk::Button,
+    open_button: gtk::Button,
+    full_screen: gtk::Button,
+    facts_toggle: gtk::ToggleButton,
+    score_scroller: gtk::ScrolledWindow,
+    score_column: gtk::Box,
     stack: adw::ViewStack,
     switcher: adw::ViewSwitcher,
     switcher_bar: adw::ViewSwitcherBar,
 
-    clash: adw::Banner,
     consistency: adw::Banner,
     issues: gtk::ListBox,
     issues_box: gtk::Box,
@@ -375,13 +386,13 @@ struct Inner {
 
     score: RefCell<Option<ScoreId>>,
     notation_of: RefCell<Option<ScoreId>>,
-    overview_report: RefCell<Option<ReportId>>,
+    overview_report: RefCell<Option<(ReportId, bool)>>,
     refusal: RefCell<Option<String>>,
     on_take: RefCell<Vec<TakeListener>>,
     on_choose: RefCell<Vec<TakeListener>>,
 }
 
-/// The page of the selected score. Clones share the widgets.
+/// The page of the loaded score. Clones share the widgets.
 #[derive(Clone)]
 pub struct ScorePage {
     inner: Rc<Inner>,
@@ -389,7 +400,8 @@ pub struct ScorePage {
 
 impl ScorePage {
     /// An empty page over `session`; call [`set_score`](ScorePage::set_score) to fill it.
-    pub fn new(session: Rc<Session>) -> ScorePage {
+    /// `menu_button` is the main menu in the page's header.
+    pub fn new(session: Rc<Session>, menu_button: &gtk::MenuButton) -> ScorePage {
         let stack = adw::ViewStack::builder().name(names::VIEW_STACK).build();
         let switcher = adw::ViewSwitcher::builder()
             .name(names::VIEW_SWITCHER)
@@ -419,15 +431,40 @@ impl ScorePage {
             .can_shrink(true)
             .action_name("win.add-takes")
             .build();
+        // The header is too narrow for the label, which would shrink to an ellipsis.
+        let open_button = open_button(names::OPEN_BUTTON);
+        open_button.set_icon_name("document-open-symbolic");
+        open_button.update_property(&[gtk::accessible::Property::Label(&tr("Open Score…"))]);
+        let full_screen = gtk::Button::builder()
+            .name(names::FULL_SCREEN_BUTTON)
+            .icon_name("view-fullscreen-symbolic")
+            .tooltip_text(tr("Full Screen (F11)"))
+            .action_name("win.fullscreen-score")
+            .visible(false)
+            .build();
+        full_screen.update_property(&[gtk::accessible::Property::Label(&tr("Full Screen"))]);
+        let facts_toggle = gtk::ToggleButton::builder()
+            .name(names::FACTS_TOGGLE)
+            .icon_name("sidebar-show-symbolic")
+            .tooltip_text(tr("Show or Hide the Score Details"))
+            .visible(false)
+            .build();
+        facts_toggle.update_property(&[gtk::accessible::Property::Label(&tr(
+            "Show or Hide the Score Details",
+        ))]);
         let header = adw::HeaderBar::new();
         header.set_title_widget(Some(&switcher));
+        header.pack_start(&open_button);
+        header.pack_start(&facts_toggle);
         header.pack_start(&title_box);
+        header.pack_end(menu_button);
         header.pack_end(&add_takes);
+        // In its own box, so the narrow layout can drop it whatever the view says: the header
+        // has no room for it at the minimum width, and F11 still works.
+        let full_screen_slot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        full_screen_slot.append(&full_screen);
+        header.pack_end(&full_screen_slot);
 
-        let clash = adw::Banner::builder()
-            .name(names::CLASH_BANNER)
-            .use_markup(false)
-            .build();
         let consistency = adw::Banner::builder()
             .name(names::CONSISTENCY_BANNER)
             .use_markup(false)
@@ -476,13 +513,23 @@ impl ScorePage {
             .css_classes(["card"])
             .build();
 
+        // The facts sit in a sidebar, so the notation gets the width and the height.
+        let facts_column = gtk::Box::new(gtk::Orientation::Vertical, 12);
+        facts_column.set_margin_top(12);
+        facts_column.set_margin_bottom(12);
+        facts_column.set_margin_start(12);
+        facts_column.set_margin_end(12);
+        facts_column.append(&issues_box);
+        facts_column.append(&facts);
+        let facts_sidebar = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .child(&facts_column)
+            .build();
         let score_column = gtk::Box::new(gtk::Orientation::Vertical, 12);
         score_column.set_margin_top(12);
         score_column.set_margin_bottom(12);
         score_column.set_margin_start(12);
         score_column.set_margin_end(12);
-        score_column.append(&issues_box);
-        score_column.append(&facts);
         score_column.append(&canvas_scroller);
         // The viewport allocates the natural height, so the canvas card shows the whole layout and
         // the page, not the card, scrolls.
@@ -495,9 +542,46 @@ impl ScorePage {
             .vexpand(true)
             .child(&score_viewport)
             .build();
-        let score_tab = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        score_tab.append(&clash);
-        score_tab.append(&score_scroller);
+        let score_scroller_handle = score_scroller.clone();
+        let score_column_handle = score_column.clone();
+        let split = adw::OverlaySplitView::builder()
+            .name(names::SPLIT)
+            .sidebar_position(gtk::PackType::Start)
+            .min_sidebar_width(280.0)
+            .max_sidebar_width(380.0)
+            .sidebar(&facts_sidebar)
+            .content(&score_scroller)
+            .build();
+        let score_tab = split.clone();
+        split
+            .bind_property("show-sidebar", &facts_toggle, "active")
+            .bidirectional()
+            .sync_create()
+            .build();
+        // The toggle only matters while the facts overlay the notation on the Score view.
+        let sync_toggle = {
+            let (split, stack, toggle) = (split.clone(), stack.clone(), facts_toggle.clone());
+            move || {
+                toggle.set_visible(
+                    split.is_collapsed()
+                        && stack.visible_child_name().as_deref() == Some(views::SCORE),
+                );
+            }
+        };
+        {
+            let sync = sync_toggle.clone();
+            split.connect_collapsed_notify(move |_| sync());
+            stack.connect_visible_child_name_notify(move |_| sync_toggle());
+        }
+        // Only the Score view can go full screen.
+        {
+            let button = full_screen.clone();
+            let sync = move |stack: &adw::ViewStack| {
+                button.set_visible(stack.visible_child_name().as_deref() == Some(views::SCORE));
+            };
+            sync(&stack);
+            stack.connect_visible_child_name_notify(sync);
+        }
 
         let takes_list = gtk::ListBox::builder()
             .name(names::TAKE_LIST)
@@ -554,12 +638,27 @@ impl ScorePage {
             .height_request(300)
             .child(&toolbar)
             .build();
+        // Only the last matching breakpoint applies, so the narrower one comes last and repeats
+        // the setters of the wider one.
+        let overlay = adw::Breakpoint::new(
+            adw::BreakpointCondition::parse(FACTS_OVERLAY_BELOW)
+                .expect("valid breakpoint condition"),
+        );
+        overlay.add_setter(&split, "collapsed", Some(&true.to_value()));
+        overlay.add_setter(&split, "show-sidebar", Some(&false.to_value()));
+        bin.add_breakpoint(overlay);
         let breakpoint = adw::Breakpoint::new(
             adw::BreakpointCondition::parse(SWITCHER_BAR_BELOW)
                 .expect("valid breakpoint condition"),
         );
+        breakpoint.add_setter(&split, "collapsed", Some(&true.to_value()));
+        breakpoint.add_setter(&split, "show-sidebar", Some(&false.to_value()));
         breakpoint.add_setter(&switcher_bar, "reveal", Some(&true.to_value()));
         breakpoint.add_setter(&switcher, "visible", Some(&false.to_value()));
+        breakpoint.add_setter(&full_screen_slot, "visible", Some(&false.to_value()));
+        // The badge cannot shrink and the header has no room left for it once the window
+        // controls or the theme take more; the review row and the banners still say it.
+        breakpoint.add_setter(&header_badge, "visible", Some(&false.to_value()));
         bin.add_breakpoint(breakpoint);
 
         let page = adw::NavigationPage::builder()
@@ -574,10 +673,14 @@ impl ScorePage {
             title,
             badge: header_badge,
             add_takes,
+            open_button,
+            full_screen,
+            facts_toggle,
+            score_scroller: score_scroller_handle,
+            score_column: score_column_handle,
             stack,
             switcher,
             switcher_bar,
-            clash,
             consistency,
             issues,
             issues_box,
@@ -659,6 +762,55 @@ impl ScorePage {
         &self.inner.switcher_bar
     }
 
+    /// The **Full Screen** button of the header.
+    pub fn full_screen_button(&self) -> &gtk::Button {
+        &self.inner.full_screen
+    }
+
+    /// The header toggle that shows the score facts while they overlay the notation.
+    pub fn facts_toggle(&self) -> &gtk::ToggleButton {
+        &self.inner.facts_toggle
+    }
+
+    /// The scrolled window that moves the Score view's notation.
+    pub fn score_scroller(&self) -> &gtk::ScrolledWindow {
+        &self.inner.score_scroller
+    }
+
+    /// Where the canvas starts in the scrolled content, vertically.
+    fn canvas_top(&self) -> f64 {
+        let inner = &self.inner;
+        inner
+            .canvas
+            .compute_point(&inner.score_column, &gtk::graphene::Point::new(0.0, 0.0))
+            .map_or(0.0, |p| f64::from(p.y()))
+    }
+
+    /// The first measure of the first system whose bottom is below the top edge of what the
+    /// Score view shows, 0 without a layout. The card may scroll inside the page, the page may
+    /// scroll past the card, or both.
+    pub fn first_visible_measure(&self) -> usize {
+        let inner = &self.inner;
+        let past_card = (inner.score_scroller.vadjustment().value() - self.canvas_top()).max(0.0);
+        inner
+            .canvas
+            .measure_below(inner.canvas.vertical_offset() + past_card)
+    }
+
+    /// Scrolls the Score view so the system that holds `measure` is at the top, within what the
+    /// card and the page can scroll.
+    pub fn scroll_to_measure(&self, measure: usize) {
+        let inner = &self.inner;
+        let Some(top) = inner.canvas.system_top(measure) else {
+            return;
+        };
+        inner.canvas.scroll_to_measure(measure);
+        scroll_within(
+            &inner.score_scroller.vadjustment(),
+            self.canvas_top() + top - inner.canvas.vertical_offset(),
+        );
+    }
+
     /// The name of the visible page of the view stack.
     pub fn visible_view(&self) -> Option<String> {
         self.inner.stack.visible_child_name().map(|n| n.to_string())
@@ -713,9 +865,9 @@ impl ScorePage {
         &self.inner.badge
     }
 
-    /// The banner that warns about another score with the same title.
-    pub fn name_clash_banner(&self) -> &adw::Banner {
-        &self.inner.clash
+    /// The **Open Score…** button in the header.
+    pub fn open_button(&self) -> &gtk::Button {
+        &self.inner.open_button
     }
 
     /// The banner that says the score failed the time-signature check.
@@ -822,15 +974,6 @@ impl ScorePage {
         inner.review_row.set_subtitle(&words);
         inner.origin_row.set_subtitle(&origin_words(summary));
 
-        let clash = summary.warnings.iter().any(|w| w.code == "name_conflict");
-        if clash {
-            inner.clash.set_title(
-                &tr("Another score titled “{title}” is open with different content.")
-                    .replace("{title}", &summary.title),
-            );
-        }
-        inner.clash.set_revealed(clash);
-
         let refusal = takes_refusal(summary);
         match &refusal {
             Some(reason) => {
@@ -890,11 +1033,11 @@ impl ScorePage {
     /// Rebuilds the take rows when the takes changed, then updates each row.
     fn refresh_takes(&self, summary: &ScoreSummary) {
         let inner = &self.inner;
-        let engine = &inner.session.engine;
+        let Ok(engine) = inner.session.engine() else {
+            return;
+        };
         let takes = engine.takes(&summary.id).unwrap_or_default();
-        let settings = engine.settings().unwrap_or(Settings {
-            ear_training_enabled: false,
-        });
+        let settings = inner.session.settings();
 
         let same = {
             let rows = inner.take_rows.borrow();
@@ -942,7 +1085,10 @@ impl ScorePage {
     /// Shows a take's status and the detail lines under it.
     fn update_row(&self, row: &TakeRow, take: &Take, settings: &Settings) {
         let session = &self.inner.session;
-        let analyses = session.engine.analyses(&take.id).unwrap_or_default();
+        let analyses = session
+            .engine()
+            .and_then(|e| e.analyses(&take.id))
+            .unwrap_or_default();
         let earlier = session.earlier_report(&take.id);
         let visibility = gate(settings, take, !session.report_records(&take.id).is_empty());
         // A report that was returned stays shown after ear training is switched on.
@@ -1015,13 +1161,22 @@ impl ScorePage {
     fn refresh_overview(&self, summary: &ScoreSummary) {
         let inner = &self.inner;
         let report = (summary.take_count > 0)
-            .then(|| inner.session.engine.aggregate_report(&summary.id).ok())
+            .then(|| {
+                inner
+                    .session
+                    .engine()
+                    .ok()?
+                    .aggregate_report(&summary.id)
+                    .ok()
+            })
             .flatten();
         match report {
             Some(report) => {
-                if inner.overview_report.borrow().as_ref() != Some(&report.common.id) {
+                let shown = (report.common.id.clone(), inner.session.show_milliseconds());
+                if inner.overview_report.borrow().as_ref() != Some(&shown) {
+                    inner.overview.set_show_milliseconds(shown.1);
                     inner.overview.set_aggregate(&report);
-                    *inner.overview_report.borrow_mut() = Some(report.common.id.clone());
+                    *inner.overview_report.borrow_mut() = Some(shown);
                 }
             }
             None => {

@@ -44,7 +44,8 @@ impl Rgba {
 /// The colour of `role` in `style`. Direction is also carried by shape, never by colour alone.
 pub fn colour(style: Style, role: Role) -> Rgba {
     // GNOME palette hues (orange, blue, purple, green, red), lightened on dark and darkened
-    // for high contrast until each reaches its contrast target on the canvas.
+    // for high contrast until each reaches its contrast target on the canvas and on the card of
+    // the details rows. The dark purple is lightened beyond the GNOME hue for the card.
     let rgb = match (style, role) {
         (Style::Light, Role::Ink) => 0x241f31,
         (Style::Light, Role::Sharp) => 0xc64600,
@@ -56,7 +57,7 @@ pub fn colour(style: Style, role: Role) -> Rgba {
         (Style::Dark, Role::Ink) => 0xffffff,
         (Style::Dark, Role::Sharp) => 0xffa348,
         (Style::Dark, Role::Flat) => 0x62a0ea,
-        (Style::Dark, Role::Early) => 0xc061cb,
+        (Style::Dark, Role::Early) => 0xc874d2,
         (Style::Dark, Role::Late) => 0x57e389,
         (Style::Dark, Role::Attention) => 0xf66151,
 
@@ -75,5 +76,14 @@ pub fn canvas(style: Style) -> Rgba {
     Rgba::from_hex(match style {
         Style::Light | Style::HighContrast => 0xffffff,
         Style::Dark => 0x242424,
+    })
+}
+
+/// The boxed-list row colour of each style, Adwaita's card colour: what the symbols of the note
+/// details are drawn on.
+pub fn card(style: Style) -> Rgba {
+    Rgba::from_hex(match style {
+        Style::Light | Style::HighContrast => 0xffffff,
+        Style::Dark => 0x3d3d3d,
     })
 }

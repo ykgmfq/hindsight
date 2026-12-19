@@ -63,14 +63,17 @@ pub fn tests() -> Vec<Test> {
             "takes::an_incomplete_take_page_shows_only_its_state",
             incomplete_take_page,
         ),
+        Test::new(
+            "takes::replacing_the_score_leaves_no_stale_attach_or_analysis",
+            replace_while_attaching,
+        ),
     ]
 }
 
-/// Opens the scale fixture through the window and selects it.
+/// Opens the scale fixture through the window.
 fn good_score(fx: &Fixture) -> ScoreId {
-    let score = fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
-    fx.window.score_list().select(&score.id);
-    score.id
+    fx.open_with_defaults(&support::score("scale_g_major.musicxml"))
+        .id
 }
 
 /// The take rows of the score page.
@@ -136,7 +139,7 @@ fn two_files() {
     assert_eq!(page.visible_view().as_deref(), Some(views::TAKES));
     let found = support::wait_for(|| rows(&fx).len() == 2);
     assert!(found, "two takes were not created");
-    let takes = fx.session.session.engine.takes(&score).unwrap();
+    let takes = fx.session.session.engine().unwrap().takes(&score).unwrap();
     assert_eq!(
         takes
             .iter()
@@ -197,7 +200,14 @@ fn track_and_reason() {
     let row = wait_row(&fx, 0, "the track used", |r| {
         r.text().contains("Audio track used")
     });
-    let take = fx.session.session.engine.takes(&score).unwrap().remove(0);
+    let take = fx
+        .session
+        .session
+        .engine()
+        .unwrap()
+        .takes(&score)
+        .unwrap()
+        .remove(0);
     let track = take.media.unwrap().audio_track.unwrap();
     let text = row.text();
     assert!(
@@ -247,12 +257,12 @@ fn rejected_files() {
         );
         assert!(row.choose_button().is_visible());
     }
-    let takes = session.engine.takes(&score).unwrap();
+    let takes = session.engine().unwrap().takes(&score).unwrap();
     assert!(takes.iter().all(|t| t.state == TakeState::Receiving));
 
     // The button asks its listener for a file; the chooser itself is the window's.
     let asked: Rc<RefCell<Vec<TakeId>>> = Rc::default();
-    let standalone = ScorePage::new(session.clone());
+    let standalone = ScorePage::new(session.clone(), &gtk::MenuButton::new());
     let log = asked.clone();
     standalone.connect_choose_another(move |take| log.borrow_mut().push(take));
     standalone.set_score(Some(score.clone()));
@@ -264,11 +274,11 @@ fn rejected_files() {
     wait_row(&fx, 0, "a new attempt", |r| !r.text().contains(&bad));
     assert!(
         support::run_until(ANALYSIS, || {
-            session.engine.take(&takes[0].id).unwrap().state == TakeState::Complete
+            session.engine().unwrap().take(&takes[0].id).unwrap().state == TakeState::Complete
         }),
         "the retry did not complete the take"
     );
-    let retried = session.engine.takes(&score).unwrap();
+    let retried = session.engine().unwrap().takes(&score).unwrap();
     assert_eq!(retried.len(), 2, "the retry reuses the take");
     assert_eq!(retried[0].id, takes[0].id);
     assert!(!rows(&fx)[0].choose_button().is_visible());
@@ -300,7 +310,6 @@ fn incomplete_take() {
 fn inconsistent_score() {
     let fx = Fixture::new();
     let score = fx.open_with_defaults(&support::score("bad_measure.musicxml"));
-    fx.window.score_list().select(&score.id);
     let reason = takes_refusal(&score).unwrap();
 
     assert!(!fx.window.score_page().add_takes_button().is_sensitive());
@@ -323,7 +332,8 @@ fn inconsistent_score() {
     assert!(
         fx.session
             .session
-            .engine
+            .engine()
+            .unwrap()
             .takes(&score.id)
             .unwrap()
             .is_empty()
@@ -348,7 +358,16 @@ fn short_recording() {
         lines.len() >= 2 && !lines[1].is_empty(),
         "the reason is shown: {lines:?}"
     );
-    assert_eq!(fx.session.session.engine.takes(&score).unwrap().len(), 1);
+    assert_eq!(
+        fx.session
+            .session
+            .engine()
+            .unwrap()
+            .takes(&score)
+            .unwrap()
+            .len(),
+        1
+    );
 }
 
 /// The recording is only read: same sha256, same mtime, no new files.
@@ -391,7 +410,8 @@ fn quit_dialog() {
     assert_eq!(dialog.heading().unwrap(), tr("Quit?"));
     assert_eq!(dialog.default_response().as_deref(), Some("cancel"));
     assert_eq!(dialog.close_response(), "cancel");
-    let loss = hindsight_app::present::loss::loss_summary(&session.engine, 0).unwrap();
+    let loss =
+        hindsight_app::present::loss::loss_summary(Some(&session.engine().unwrap()), 0).unwrap();
     assert_eq!(
         loss,
         LossSummary {
@@ -412,7 +432,7 @@ fn quit_dialog() {
     wait_for_no_dialog(&fx.window);
     assert!(win.is_visible());
     assert_eq!(
-        session.engine.takes(&score).unwrap().len(),
+        session.engine().unwrap().takes(&score).unwrap().len(),
         1,
         "Cancel keeps everything"
     );
@@ -442,7 +462,14 @@ fn row_activation() {
     fx.window.add_takes_paths(&[support::media("corrupt.m4a")]);
     let row = wait_row(&fx, 0, "a row", |_| true);
     ActionRowExt::activate(row.widget());
-    let take = fx.session.session.engine.takes(&score).unwrap().remove(0);
+    let take = fx
+        .session
+        .session
+        .engine()
+        .unwrap()
+        .takes(&score)
+        .unwrap()
+        .remove(0);
     assert_eq!(*heard.borrow(), [take.id]);
 }
 
@@ -453,7 +480,14 @@ fn row_opens_take_page() {
     fx.window
         .add_takes_paths(&[support::media("scale_g_major.m4a")]);
     wait_analysed(&fx, 0);
-    let take = fx.session.session.engine.takes(&score).unwrap().remove(0);
+    let take = fx
+        .session
+        .session
+        .engine()
+        .unwrap()
+        .takes(&score)
+        .unwrap()
+        .remove(0);
     let score_page = fx.window.score_page().page().clone();
     assert!(fx.window.take_page().is_none());
 
@@ -477,24 +511,18 @@ fn row_opens_take_page() {
         .iter::<glib::Object>()
         .filter_map(Result::ok)
         .filter_map(|c| c.downcast::<gtk::ShortcutController>().ok())
-        .any(|c| c.scope() == gtk::ShortcutScope::Global && c.n_items() == 1);
-    assert!(global, "no window-wide Ctrl+R shortcut");
+        .any(|c| c.scope() == gtk::ShortcutScope::Global && c.n_items() == 2);
+    assert!(global, "no window-wide Ctrl+R and F9 shortcuts");
 
-    // Alt+1 to Alt+3 switch the views of the pushed page.
-    for (action, view) in [
-        ("view-2", crate::ui::take_page::views::SUMMARY),
-        ("view-3", crate::ui::take_page::views::NOTES),
-        ("view-1", crate::ui::take_page::views::NOTATION),
-    ] {
+    // Alt+1 to Alt+3 belong to the score page: the pushed take page has one view.
+    let below = fx.window.score_page().visible_view();
+    for action in ["view-2", "view-3", "view-1"] {
         gio::prelude::ActionGroupExt::activate_action(fx.window.window(), action, None);
-        assert_eq!(
-            page.view_stack().visible_child_name().as_deref(),
-            Some(view)
-        );
+        assert_eq!(fx.window.score_page().visible_view(), below);
     }
 
     // Analyse Again from the pushed page, and the page follows the session until it is done.
-    let engine = &fx.session.session.engine;
+    let engine = &fx.session.session.engine().unwrap();
     assert_eq!(engine.analyses(&take.id).unwrap().len(), 1);
     page.page()
         .activate_action("take.analyse-again", None)
@@ -536,11 +564,63 @@ fn incomplete_take_page() {
     assert!(page.shown_report().is_none());
     assert_eq!(page.mark_count(), 0);
     assert!(!page.analyse_again_button().is_sensitive());
-    let take = fx.session.session.engine.takes(&score).unwrap().remove(0);
+    let take = fx
+        .session
+        .session
+        .engine()
+        .unwrap()
+        .takes(&score)
+        .unwrap()
+        .remove(0);
     assert!(fx.session.session.report_records(&take.id).is_empty());
 
     // Another score closes the page.
-    let other = fx.open_with_defaults(&support::score("other_piece.musicxml"));
-    fx.window.score_list().select(&other.id);
+    fx.open_replacing(&support::score("other_piece.musicxml"));
     assert!(support::wait_for(|| fx.window.take_page().is_none()));
+}
+
+/// Copies and analyses that are on their way when the score is replaced report nothing into the
+/// new score, and the new score takes its own takes as usual.
+fn replace_while_attaching() {
+    let fx = Fixture::new();
+    let session = fx.session.session.clone();
+    let first = good_score(&fx);
+    fx.window.add_takes_paths(&[
+        support::media("scale_g_major.m4a"),
+        support::media("scale_g_major_restart.webm"),
+        support::media("corrupt.m4a"),
+    ]);
+    let old = session.engine().unwrap().takes(&first).unwrap();
+    assert_eq!(old.len(), 3);
+    assert!(session.attaching(), "the copies are still on their way");
+    let toast = fx.window.last_toast();
+
+    let second = fx.open_replacing(&support::score("other_piece.musicxml"));
+    assert!(support::wait_for(|| !session.attaching()));
+    support::settle();
+
+    for take in &old {
+        assert!(session.media_failure(&take.id).is_none(), "a stale failure");
+        assert!(
+            session.report_records(&take.id).is_empty(),
+            "a stale report"
+        );
+    }
+    assert!(session.attach_queue.borrow().is_empty());
+    assert!(session.polling.borrow().is_none());
+    assert!(session.report_history.borrow().is_empty());
+    assert_eq!(fx.window.last_toast(), toast);
+    assert!(fx.window.window().visible_dialog().is_none());
+    assert!(rows(&fx).is_empty());
+    assert_eq!(session.loaded().unwrap().id, second.id);
+    assert_eq!(session.loaded().unwrap().take_count, 0);
+
+    fx.window
+        .add_takes_paths(&[support::media("scale_g_major.m4a")]);
+    wait_analysed(&fx, 0);
+    assert_eq!(rows(&fx).len(), 1);
+    assert_eq!(
+        session.engine().unwrap().takes(&second.id).unwrap().len(),
+        1
+    );
 }

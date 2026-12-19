@@ -3,12 +3,15 @@
 #![allow(dead_code)]
 
 pub mod dialogs;
-pub mod notes_table;
+pub mod fullscreen_score;
+pub mod glance_panel;
 pub mod overview;
 pub mod preferences;
+pub mod scale_gauge;
 pub mod score_canvas;
-pub mod score_list;
 pub mod score_page;
+pub mod score_words;
+pub mod symbol_icon;
 pub mod take_page;
 pub mod window;
 

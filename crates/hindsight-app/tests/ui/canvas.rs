@@ -9,16 +9,17 @@ use gtk4 as gtk;
 use gtk4::{gdk, gio, gsk};
 use libadwaita as adw;
 
-use hindsight_core::{DeclaredProvenance, ImportScore, Notation};
+use hindsight_core::Notation;
 use hindsight_notation::{
     AboveShape, BelowShape, DEFAULT_STAFF_SPACE, HeadShape, Mark, Role, Tier,
 };
 
+use hindsight_app::present::pages::{SystemSpan, page_of_measure, paginate};
 use hindsight_app::present::palette::{self, Style};
 
 use crate::Test;
 use crate::support::{self, TestSession};
-use crate::ui::score_canvas::ScoreCanvas;
+use crate::ui::score_canvas::{ScoreCanvas, Turn};
 
 /// The tests of this module.
 pub fn tests() -> Vec<Test> {
@@ -50,6 +51,22 @@ pub fn tests() -> Vec<Test> {
         Test::new(
             "canvas::follows_light_dark_and_high_contrast",
             follows_style,
+        ),
+        Test::new("canvas::paged_count_follows_the_height", paged_count),
+        Test::new(
+            "canvas::paged_paints_exactly_the_current_page",
+            paged_paints_the_page,
+        ),
+        Test::new("canvas::paged_is_inert", paged_inert),
+        Test::new("canvas::paged_turn_stops_at_both_ends", paged_turns),
+        Test::new("canvas::paged_reports_page_changes", paged_signal),
+        Test::new(
+            "canvas::paged_keeps_the_anchor_across_a_resize",
+            paged_anchor,
+        ),
+        Test::new(
+            "canvas::first_visible_measure_and_scroll_to_measure_agree",
+            visible_measure,
         ),
     ]
 }
@@ -95,18 +112,12 @@ impl Drop for SchemeGuard {
 
 /// The notation of a score fixture imported into the session.
 fn notation(session: &TestSession, file: &str) -> Notation {
-    let mut request = ImportScore::new(support::score(file));
-    request.provenance = Some(DeclaredProvenance::HandAuthored);
-    let summary = session
+    let id = crate::report::import(&session.session, file);
+    (*session
         .session
-        .engine
-        .import_score(request)
-        .expect("import the score");
-    session
-        .session
-        .engine
-        .notation(&summary.id)
-        .expect("notation of the score")
+        .notation(&id)
+        .expect("notation of the score"))
+    .clone()
 }
 
 /// A canvas in a scrolled window of a fixed size.
@@ -744,4 +755,317 @@ fn follows_style() {
             .unwrap()
     };
     assert_ne!(ink(Style::Light), ink(Style::Dark), "dark changes the ink");
+}
+
+/// A paged canvas of a fixed size, in a plain frame.
+struct Paged {
+    _window: gtk::Window,
+    frame: gtk::Fixed,
+    canvas: ScoreCanvas,
+    _session: TestSession,
+}
+
+/// Shows a score fixture on a paged canvas of the given size and waits for its first layout.
+fn open_paged(file: &str, width: i32, height: i32) -> Paged {
+    let session = TestSession::new();
+    let canvas = ScoreCanvas::new();
+    canvas.set_reserve_mark_room(false);
+    canvas.set_paged(true);
+    canvas.set_notation(Some(notation(&session, file)));
+    canvas.set_size_request(width, height);
+    let frame = gtk::Fixed::new();
+    frame.put(&canvas, 0.0, 0.0);
+    let window = gtk::Window::builder()
+        .default_width(1100)
+        .default_height(760)
+        .child(&frame)
+        .build();
+    window.present();
+    assert!(
+        support::wait_for(|| canvas.is_mapped()
+            && canvas.layout().is_some()
+            && canvas.height() == height
+            && canvas.page_count() > 0),
+        "the paged canvas did not lay out"
+    );
+    support::settle();
+    Paged {
+        _window: window,
+        frame,
+        canvas,
+        _session: session,
+    }
+}
+
+impl Paged {
+    /// Changes the size of the canvas and waits until it has it and has cut its pages.
+    fn resize(&self, width: i32, height: i32) {
+        self.canvas.set_size_request(width, height);
+        assert!(
+            support::wait_for(|| self.canvas.width() == width && self.canvas.height() == height),
+            "the canvas did not resize"
+        );
+        support::settle();
+    }
+}
+
+/// The spans of a canvas's layout, as the pagination sees them.
+fn spans(canvas: &ScoreCanvas) -> Vec<SystemSpan> {
+    canvas
+        .layout()
+        .unwrap()
+        .systems
+        .iter()
+        .map(|s| SystemSpan {
+            first_measure: s.measures.start,
+            top: s.bounds.y,
+            bottom: s.bounds.y + s.bounds.height,
+        })
+        .collect()
+}
+
+/// The page count follows the height the canvas is given.
+fn paged_count() {
+    let _scale = TextScale::set(1.0);
+    let f = open_paged("suite_prelude.musicxml", 420, 220);
+    let systems = f.canvas.layout().unwrap().systems.len();
+    assert!(systems >= 4, "the fixture needs several systems");
+    let short = f.canvas.page_count();
+    assert!(short >= 2, "{short} pages of {systems} systems at 220");
+    assert!(short <= systems);
+
+    f.resize(420, 5000);
+    assert_eq!(f.canvas.page_count(), 1, "everything fits one tall page");
+
+    f.resize(420, 60);
+    assert_eq!(
+        f.canvas.page_count(),
+        systems,
+        "a page too short for any system holds one system"
+    );
+    assert_eq!(
+        f.canvas.page_count(),
+        paginate(&spans(&f.canvas), 60.0).len()
+    );
+}
+
+/// A snapshot draws the systems of the current page and no others.
+fn paged_paints_the_page() {
+    let _scale = TextScale::set(1.0);
+    let f = open_paged("suite_prelude.musicxml", 420, 260);
+    let pages = paginate(&spans(&f.canvas), f.canvas.height() as f32);
+    assert!(pages.len() >= 2);
+
+    paint(&f.canvas);
+    let first: Vec<usize> = pages.ranges[0].clone().collect();
+    assert_eq!(f.canvas.painted_systems(), first);
+
+    assert!(f.canvas.turn(Turn::Next));
+    paint(&f.canvas);
+    let second: Vec<usize> = pages.ranges[1].clone().collect();
+    assert_eq!(f.canvas.painted_systems(), second);
+
+    assert!(f.canvas.turn(Turn::Last));
+    paint(&f.canvas);
+    let last: Vec<usize> = pages.ranges[pages.len() - 1].clone().collect();
+    assert_eq!(f.canvas.painted_systems(), last);
+}
+
+/// A paged canvas selects nothing, handles no key, takes no focus and shows no marks.
+fn paged_inert() {
+    let _scale = TextScale::set(1.0);
+    let f = open_paged("scale_g_major.musicxml", 700, 400);
+    assert!(f.canvas.is_paged());
+    assert!(!f.canvas.is_focusable(), "a page cannot take the focus");
+
+    let layout = f.canvas.layout().unwrap();
+    let head = layout.notes().next().unwrap().head;
+    click(
+        &f.canvas,
+        f64::from(head.x + head.width / 2.0),
+        f64::from(head.y + head.height / 2.0),
+    );
+    assert_eq!(f.canvas.selected_order(), None, "a click selects nothing");
+
+    for key in [
+        gdk::Key::Left,
+        gdk::Key::Right,
+        gdk::Key::Up,
+        gdk::Key::Down,
+        gdk::Key::Home,
+        gdk::Key::End,
+        gdk::Key::Page_Down,
+        gdk::Key::Return,
+        gdk::Key::Escape,
+    ] {
+        assert!(!press(&f.canvas, key), "{key:?} is not the canvas's");
+    }
+    assert_eq!(f.canvas.selected_order(), None);
+
+    let id = layout.notes().next().unwrap().note_id.clone();
+    f.canvas.select_note(Some(&id));
+    assert_eq!(f.canvas.selected_note_id(), None, "nothing can be selected");
+
+    let nodes = f.canvas.nodes_built();
+    f.canvas.set_marks(sample_marks(&f.canvas));
+    paint(&f.canvas);
+    let sharp = rgba(palette::colour(Style::Light, Role::Sharp));
+    assert!(
+        !has(&painted_colours(&f.canvas), sharp),
+        "marks are never drawn on a page"
+    );
+    assert!(f.canvas.nodes_built() >= nodes);
+}
+
+/// `turn` stops at both ends and says whether the page changed.
+fn paged_turns() {
+    let _scale = TextScale::set(1.0);
+    let f = open_paged("suite_prelude.musicxml", 420, 260);
+    let count = f.canvas.page_count();
+    assert!(count >= 3, "{count} pages");
+    assert_eq!(f.canvas.current_page(), 0);
+
+    assert!(!f.canvas.turn(Turn::Previous), "no page before the first");
+    assert!(!f.canvas.turn(Turn::First), "already on the first");
+    assert_eq!(f.canvas.current_page(), 0);
+
+    assert!(f.canvas.turn(Turn::Next));
+    assert_eq!(f.canvas.current_page(), 1);
+    assert!(f.canvas.turn(Turn::Previous));
+    assert_eq!(f.canvas.current_page(), 0);
+
+    assert!(f.canvas.turn(Turn::Last));
+    assert_eq!(f.canvas.current_page(), count - 1);
+    assert!(!f.canvas.turn(Turn::Next), "no page after the last");
+    assert!(!f.canvas.turn(Turn::Last));
+    assert_eq!(f.canvas.current_page(), count - 1);
+
+    assert!(f.canvas.turn(Turn::First));
+    assert_eq!(f.canvas.current_page(), 0);
+
+    let layout_spans = spans(&f.canvas);
+    let pages = paginate(&layout_spans, f.canvas.height() as f32);
+    assert!(f.canvas.turn(Turn::Next));
+    assert_eq!(
+        f.canvas.anchor_measure(),
+        layout_spans[pages.ranges[1].start].first_measure,
+        "a turn moves the anchor to the first measure of the new page"
+    );
+}
+
+/// `page-changed` carries the zero-based page and the count, when either changes.
+fn paged_signal() {
+    let _scale = TextScale::set(1.0);
+    let f = open_paged("suite_prelude.musicxml", 420, 260);
+    let seen = Rc::new(RefCell::new(Vec::<(usize, usize)>::new()));
+    {
+        let seen = seen.clone();
+        f.canvas
+            .connect_page_changed(move |_, page, count| seen.borrow_mut().push((page, count)));
+    }
+    let count = f.canvas.page_count();
+
+    assert!(f.canvas.turn(Turn::Next));
+    assert_eq!(seen.borrow().as_slice(), &[(1, count)]);
+    assert!(!f.canvas.turn(Turn::First) || f.canvas.current_page() == 0);
+    f.canvas.turn(Turn::First);
+    seen.borrow_mut().clear();
+    f.canvas.turn(Turn::Previous);
+    assert!(seen.borrow().is_empty(), "no signal when nothing turned");
+
+    f.resize(420, 5000);
+    assert_eq!(
+        seen.borrow().last().copied(),
+        Some((0, 1)),
+        "a re-cut reports the new count"
+    );
+}
+
+/// After a width change the page that holds the anchor measure is shown.
+fn paged_anchor() {
+    let _scale = TextScale::set(1.0);
+    let f = open_paged("suite_prelude.musicxml", 600, 260);
+    let before = spans(&f.canvas);
+    let target = before[before.len() - 1].first_measure;
+    f.canvas.set_anchor_measure(target);
+    let pages = paginate(&before, f.canvas.height() as f32);
+    assert_eq!(
+        f.canvas.current_page(),
+        page_of_measure(&pages, &before, target),
+        "setting the anchor shows its page"
+    );
+    assert_eq!(f.canvas.current_page(), pages.len() - 1);
+
+    f.resize(300, 260);
+    let after = spans(&f.canvas);
+    assert_ne!(after.len(), before.len(), "the width changed the systems");
+    let pages = paginate(&after, f.canvas.height() as f32);
+    let page = f.canvas.current_page();
+    assert_eq!(page, page_of_measure(&pages, &after, target));
+    let held: Vec<usize> = pages.ranges[page]
+        .clone()
+        .map(|i| after[i].first_measure)
+        .collect();
+    let system = after
+        .iter()
+        .rposition(|s| s.first_measure <= target)
+        .unwrap();
+    assert!(
+        pages.ranges[page].contains(&system),
+        "the anchor's system is on page {page} with {held:?}"
+    );
+    assert_eq!(
+        f.canvas.anchor_measure(),
+        target,
+        "a re-cut keeps the anchor"
+    );
+
+    f.resize(600, 260);
+    assert_eq!(f.canvas.anchor_measure(), target);
+    assert_eq!(
+        f.canvas.current_page(),
+        page_of_measure(
+            &paginate(&spans(&f.canvas), 260.0),
+            &spans(&f.canvas),
+            target
+        )
+    );
+    let _ = &f.frame;
+}
+
+/// The first visible measure and the scroll to a measure are each other's inverse by system.
+fn visible_measure() {
+    let _scale = TextScale::set(1.0);
+    let f = open("suite_prelude.musicxml", 420, 220, false);
+    let layout = f.canvas.layout().unwrap();
+    let systems = &layout.systems;
+    assert!(systems.len() >= 4);
+    assert_eq!(
+        f.canvas.first_visible_measure(),
+        0,
+        "unscrolled shows the start"
+    );
+
+    let v = f.scrolled.vadjustment();
+    v.set_value(f64::from(systems[2].bounds.y));
+    assert_eq!(f.canvas.first_visible_measure(), systems[2].measures.start);
+
+    v.set_value(0.0);
+    f.canvas.scroll_to_measure(systems[3].measures.end - 1);
+    let wanted = f64::from(systems[3].bounds.y).min(v.upper() - v.page_size());
+    assert!(
+        (v.value() - wanted).abs() < 1.0,
+        "{} vs {wanted}",
+        v.value()
+    );
+
+    v.set_value(0.0);
+    f.canvas.scroll_to_measure(1_000_000);
+    let last = systems.len() - 1;
+    let wanted = f64::from(systems[last].bounds.y).min(v.upper() - v.page_size());
+    assert!(
+        (v.value() - wanted).abs() < 1.0,
+        "beyond the end is the last system"
+    );
+    assert!(f.canvas.first_visible_measure() <= systems[last].measures.start);
 }

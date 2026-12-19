@@ -1,6 +1,6 @@
 # 0022. A Notes table, not per-note accessibles, is the screen-reader view of the notation
 
-- Status: Accepted
+- Status: Superseded by [0027](0027-take-page-is-one-view-with-a-side-panel.md)
 - Date: 2026-12-15
 - Feature: 002-desktop-app
 

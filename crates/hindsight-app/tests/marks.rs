@@ -6,7 +6,9 @@ mod reports;
 use hindsight_app::present::marks::{OccurrenceChoice, marks};
 use hindsight_core::{JumpKind, MatchStatus};
 use hindsight_notation::{AboveShape, BelowShape, HeadShape, JumpEnd, Mark, Role, Tier};
-use reports::{analysed, correct, extra, jump, low_confidence, missed, notation, note};
+use reports::{
+    analysed, correct, correct_beats, extra, jump, low_confidence, missed, notation, note,
+};
 
 /// The tier with number `n`.
 fn tier(n: u8) -> Tier {
@@ -54,20 +56,27 @@ fn zero_cents_counts_as_sharp() {
 
 #[test]
 fn early_gets_a_chevron_left_and_late_a_chevron_right_below() {
-    let got = marks_of(vec![correct("n1", 0.0, -60.0), correct("n2", 0.0, 60.0)]);
+    let got = marks_of(vec![
+        correct_beats("n1", 0.0, -0.5),
+        correct_beats("n2", 0.0, 0.5),
+    ]);
     assert!(got.contains(&below("n1", BelowShape::ChevronLeft, 3, Role::Early)));
     assert!(got.contains(&below("n2", BelowShape::ChevronRight, 3, Role::Late)));
 }
 
 #[test]
-fn zero_ms_counts_as_late() {
-    let got = marks_of(vec![correct("n1", 0.0, 0.0)]);
+fn on_the_beat_keeps_the_smallest_chevron_and_counts_as_late() {
+    let got = marks_of(vec![
+        correct_beats("n1", 0.0, 0.0),
+        correct_beats("n2", 0.0, -0.01),
+    ]);
+    assert!(got.contains(&below("n2", BelowShape::ChevronLeft, 1, Role::Early)));
     assert!(got.contains(&below("n1", BelowShape::ChevronRight, 1, Role::Late)));
 }
 
 #[test]
 fn a_note_has_one_mark_above_and_one_below() {
-    let got = marks_of(vec![correct("n1", 20.0, -20.0)]);
+    let got = marks_of(vec![correct_beats("n1", 20.0, -0.25)]);
     assert_eq!(
         got,
         vec![
@@ -79,7 +88,7 @@ fn a_note_has_one_mark_above_and_one_below() {
 
 #[test]
 fn missing_figures_give_no_mark_for_that_figure() {
-    let n = note("n1", "1", 1, 1, MatchStatus::Correct, None, Some(25.0));
+    let n = note("n1", "1", 1, 1, MatchStatus::Correct, None, Some(125.0));
     assert_eq!(
         marks_of(vec![n]),
         vec![below("n1", BelowShape::ChevronRight, 2, Role::Late)]
@@ -100,7 +109,7 @@ fn wrong_pitch_gets_a_ring_and_no_intonation_mark() {
         1,
         MatchStatus::WrongPitch,
         Some(80.0),
-        Some(-60.0),
+        Some(-250.0),
     );
     let got = marks_of(vec![n]);
     assert!(got.contains(&Mark::Head {
@@ -248,40 +257,47 @@ fn cent_tiers_change_at_5_15_and_30() {
 }
 
 #[test]
-fn millisecond_tiers_change_at_20_50_and_100() {
+fn onset_tiers_follow_the_note_fractions_in_beats() {
+    // Quarter-note beats: 4 beats are a whole note, so 1/64 is 0.0625, 3/64 is 0.1875, 3/32 is
+    // 0.375 and 3/16 is 0.75.
     let cases = [
-        (19.9, 1),
-        (20.0, 2),
-        (49.9, 2),
-        (50.0, 3),
-        (99.9, 3),
-        (100.0, 4),
-        (-19.9, 1),
-        (-20.0, 2),
-        (-49.9, 2),
-        (-50.0, 3),
-        (-99.9, 3),
-        (-100.0, 4),
+        (0.0, 1),
+        (0.06, 1),
+        (0.0625, 1),
+        (0.18, 1),
+        (0.1875, 2),
+        (0.37, 2),
+        (0.375, 3),
+        (0.74, 3),
+        (0.75, 4),
+        (1.0, 4),
+        (1.5, 4),
     ];
-    for (ms, expected) in cases {
-        let got = marks_of(vec![note(
-            "n1",
-            "1",
-            1,
-            1,
-            MatchStatus::Correct,
-            None,
-            Some(ms),
-        )]);
-        let tiers: Vec<Tier> = got
-            .iter()
-            .filter_map(|m| match m {
-                Mark::Below { tier, .. } => Some(*tier),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(tiers, vec![tier(expected)], "{ms} ms");
+    for (beats, expected) in cases {
+        for signed in [beats, -beats] {
+            let got = marks_of(vec![correct_beats("n1", 0.0, signed)]);
+            let (shape, role) = if signed < 0.0 {
+                (BelowShape::ChevronLeft, Role::Early)
+            } else {
+                (BelowShape::ChevronRight, Role::Late)
+            };
+            assert!(
+                got.contains(&below("n1", shape, expected, role)),
+                "{signed} beats: {got:?}"
+            );
+        }
     }
+}
+
+#[test]
+fn a_note_without_a_beats_figure_gets_no_onset_mark() {
+    let mut n = correct("n1", 0.0, 80.0);
+    n.onset_deviation_beats = None;
+    assert!(
+        !marks_of(vec![n])
+            .iter()
+            .any(|m| matches!(m, Mark::Below { .. }))
+    );
 }
 
 #[test]
@@ -323,7 +339,7 @@ fn repeated() -> hindsight_core::TakeReport {
         vec![
             note("n1", "1", 1, 1, MatchStatus::Correct, Some(10.0), None),
             note("n1", "1", 2, 1, MatchStatus::Correct, Some(-10.0), None),
-            note("n1", "1", 2, 2, MatchStatus::Correct, None, Some(60.0)),
+            note("n1", "1", 2, 2, MatchStatus::Correct, None, Some(250.0)),
             note("n2", "2", 1, 1, MatchStatus::Correct, Some(40.0), None),
         ],
         vec![],

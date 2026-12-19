@@ -10,14 +10,15 @@ use libadwaita::prelude::*;
 
 use crate::i18n::tr;
 use crate::session::PartChoice;
-use crate::ui::score_list::review_status_words;
-use hindsight_app::present::loss::LossSummary;
+use crate::ui::score_words::review_status_words;
+use hindsight_app::present::loss::{LossSummary, replace_button, replace_heading};
 
 const IMPORT: &str = "import";
 const CANCEL: &str = "cancel";
 const SIDECAR: &str = "sidecar";
 const APPLY: &str = "apply";
 const QUIT: &str = "quit";
+const REPLACE: &str = "replace";
 const CLOSE: &str = "close";
 
 const STATUSES: [ReviewStatus; 3] = [
@@ -335,6 +336,18 @@ pub async fn confirm_quit(parent: &impl IsA<gtk::Widget>, loss: &LossSummary) ->
     dialog.answer(&response)
 }
 
+/// Shows Replace Score? over `parent`; true when the player chose **Replace**. **Cancel** is the
+/// default.
+pub async fn confirm_replace(parent: &impl IsA<gtk::Widget>, loss: &LossSummary) -> bool {
+    let dialog = adw::AlertDialog::new(Some(&replace_heading()), Some(&loss.sentence()));
+    dialog.add_response(CANCEL, &tr("Cancel"));
+    dialog.add_response(REPLACE, &replace_button());
+    dialog.set_response_appearance(REPLACE, adw::ResponseAppearance::Destructive);
+    dialog.set_default_response(Some(CANCEL));
+    dialog.set_close_response(CANCEL);
+    dialog.choose_future(Some(parent)).await == REPLACE
+}
+
 /// Tells the player what went wrong, in a sentence. The dialog does not wait for an answer.
 pub fn show_error(parent: &impl IsA<gtk::Widget>, heading: &str, sentence: &str) {
     let dialog = adw::AlertDialog::new(Some(heading), Some(sentence));
@@ -366,7 +379,7 @@ pub fn shortcuts_window(parent: &impl IsA<gtk::Window>) -> gtk::ShortcutsWindow 
     let general = shortcut_group(
         &tr("General"),
         &[
-            (tr("Open Score…"), "<Control>o"),
+            (tr("Open Score… (replaces the loaded score)"), "<Control>o"),
             (tr("Add Takes…"), "<Control><Shift>o"),
             (tr("Analyse Again"), "<Control>r"),
             (tr("Preferences"), "<Control>comma"),
@@ -374,9 +387,10 @@ pub fn shortcuts_window(parent: &impl IsA<gtk::Window>) -> gtk::ShortcutsWindow 
             (tr("Close Window"), "<Control>w"),
             (tr("Quit"), "<Control>q"),
             (tr("Main Menu"), "F10"),
-            (tr("Show the first view"), "<Alt>1"),
-            (tr("Show the second view"), "<Alt>2"),
-            (tr("Show the third view"), "<Alt>3"),
+            (tr("Enter or leave the full-screen score"), "F11"),
+            (tr("Show the first view of a score"), "<Alt>1"),
+            (tr("Show the second view of a score"), "<Alt>2"),
+            (tr("Show the third view of a score"), "<Alt>3"),
         ],
     );
     let canvas = shortcut_group(
@@ -390,8 +404,22 @@ pub fn shortcuts_window(parent: &impl IsA<gtk::Window>) -> gtk::ShortcutsWindow 
             (tr("Last note"), "End"),
             (tr("Scroll up by a screen"), "Page_Up"),
             (tr("Scroll down by a screen"), "Page_Down"),
-            (tr("Move focus to the note details"), "Return"),
+            (
+                tr("Show the side panel and move focus to the note details"),
+                "Return",
+            ),
+            (tr("Show or hide the side panel"), "F9"),
             (tr("Clear the selection"), "Escape"),
+        ],
+    );
+    let pages = shortcut_group(
+        &tr("Full-Screen Score"),
+        &[
+            (tr("Next page"), "Right Page_Down space"),
+            (tr("Previous page"), "Left Page_Up"),
+            (tr("First page"), "Home"),
+            (tr("Last page"), "End"),
+            (tr("Leave the full-screen score"), "Escape"),
         ],
     );
     let section = gtk::ShortcutsSection::builder()
@@ -400,6 +428,7 @@ pub fn shortcuts_window(parent: &impl IsA<gtk::Window>) -> gtk::ShortcutsWindow 
         .build();
     section.add_group(&general);
     section.add_group(&canvas);
+    section.add_group(&pages);
     let window = gtk::ShortcutsWindow::builder()
         .transient_for(parent)
         .modal(true)

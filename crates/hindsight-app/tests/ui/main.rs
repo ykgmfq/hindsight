@@ -16,10 +16,12 @@ mod support;
 mod adaptive;
 mod canvas;
 mod compositor;
+mod fullscreen;
 mod gate;
 mod import;
 mod keyboard;
 mod overview;
+mod preferences;
 mod pseudo;
 mod report;
 #[path = "session.rs"]
@@ -56,6 +58,7 @@ fn all_tests() -> Vec<Test> {
     let mut tests = Vec::new();
     tests.extend(adaptive::tests());
     tests.extend(canvas::tests());
+    tests.extend(fullscreen::tests());
     tests.extend(import::tests());
     tests.extend(keyboard::tests());
     tests.extend(takes::tests());
@@ -65,6 +68,7 @@ fn all_tests() -> Vec<Test> {
     tests.extend(report::tests());
     tests.extend(gate::tests());
     tests.extend(overview::tests());
+    tests.extend(preferences::tests());
     tests.extend(pseudo::tests());
     tests.extend(walkthrough::tests());
     tests

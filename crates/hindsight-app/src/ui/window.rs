@@ -1,27 +1,25 @@
-//! The main window: a split view (sidebar of scores, content) and the empty state. It owns the
-//! flows that start with a file chooser: opening scores and adding takes.
+//! The main window: the loaded score's page, or the empty state while none is loaded. It owns
+//! the flows that start with a file chooser: opening scores and adding takes.
 
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
 
 use gtk4 as gtk;
-use hindsight_core::{ScoreId, ScoreSummary, TakeId};
+use hindsight_core::TakeId;
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
 use crate::i18n::tr;
 use crate::ui::dialogs::{self, OriginAnswer};
+use crate::ui::fullscreen_score::FullscreenScore;
 use crate::ui::preferences;
-use crate::ui::score_list::ScoreList;
-use crate::ui::score_page::ScorePage;
+use crate::ui::score_page::{ScorePage, views};
 use crate::ui::take_page::TakePage;
 use hindsight_app::present::import::{ImportState, PendingImport};
 use hindsight_app::present::loss::{LossSummary, loss_summary};
 use hindsight_app::session::{ImportReply, Session};
 
-/// Narrower than this the split view shows one page at a time.
-const COLLAPSE_BELOW: &str = "max-width: 600sp";
 /// Narrowest supported window width.
 pub const MIN_WIDTH: i32 = 360;
 /// Least window height: the take page's header, facts, banner, notation and bottom bar fit it.
@@ -31,13 +29,9 @@ pub const MIN_HEIGHT: i32 = 400;
 pub mod names {
     pub const WINDOW: &str = "main-window";
     pub const ROOT_STACK: &str = "root-stack";
-    pub const SPLIT_VIEW: &str = "split-view";
-    pub const SCORE_LIST: &str = "score-list";
     pub const EMPTY_STATE: &str = "empty-state";
     pub const EMPTY_OPEN_BUTTON: &str = "empty-open-score";
-    pub const SIDEBAR_OPEN_BUTTON: &str = "sidebar-open-score";
     pub const MENU_BUTTON: &str = "main-menu";
-    pub const CONTENT_STACK: &str = "content-stack";
     pub const NAV_VIEW: &str = "content-navigation";
 }
 
@@ -45,12 +39,7 @@ pub mod names {
 pub mod pages {
     pub const EMPTY: &str = "empty";
     pub const SCORES: &str = "scores";
-}
-
-/// Page names of the content stack.
-mod content {
-    pub const NONE: &str = "none";
-    pub const SCORE: &str = "score";
+    pub const FULLSCREEN: &str = "fullscreen";
 }
 
 /// Actions in the `win` group; the main menu and the buttons refer to them by name.
@@ -62,6 +51,7 @@ pub mod actions {
     pub const ABOUT: &str = "about";
     pub const CLOSE: &str = "close";
     pub const MAIN_MENU: &str = "main-menu";
+    pub const FULLSCREEN_SCORE: &str = "fullscreen-score";
     /// `view-1` to `view-3`.
     pub const VIEW: [&str; 3] = ["view-1", "view-2", "view-3"];
 }
@@ -76,23 +66,33 @@ struct Inner {
     session: Rc<Session>,
     toasts: adw::ToastOverlay,
     root_stack: gtk::Stack,
-    split_view: adw::NavigationSplitView,
-    score_list: ScoreList,
-    content_stack: gtk::Stack,
     nav_view: adw::NavigationView,
     score_page: ScorePage,
+    fullscreen: FullscreenScore,
     empty_state: adw::StatusPage,
     empty_open_button: gtk::Button,
-    sidebar_open_button: gtk::Button,
     menu_buttons: [gtk::MenuButton; 2],
 
-    listed: RefCell<Option<Rc<Vec<ScoreSummary>>>>,
+    /// The session's generation the pages were built for.
+    shown_generation: Cell<u64>,
     last_toast: RefCell<Option<String>>,
     imports_running: Cell<usize>,
     quit_confirmed: Cell<bool>,
     quit_asking: Cell<bool>,
     on_take: RefCell<Vec<TakeHook>>,
     take_page: RefCell<Option<TakePage>>,
+
+    /// The full-screen score is shown.
+    fullscreen_active: Cell<bool>,
+    /// Whether the window was fullscreen before the mode started.
+    was_fullscreen: Cell<bool>,
+    /// The window has become fullscreen since the mode started.
+    seen_fullscreen: Cell<bool>,
+    /// What the window asked the compositor for and has no answer to yet. The compositor answers
+    /// a moment later, and the answer to an earlier request must not pass for a later change.
+    fullscreen_request: Cell<Option<bool>>,
+    /// The cookie of the idle hold that keeps the screen on while reading.
+    idle_cookie: Cell<Option<u32>>,
 }
 
 /// The main window and handles to the widgets later code and tests reach into. Clones share the
@@ -119,20 +119,21 @@ impl Window {
         let menu_buttons = [menu_button(&menu), menu_button(&menu)];
 
         let (empty_page, empty_state, empty_open_button) = empty_page(&menu_buttons[0]);
-        let score_list = ScoreList::new();
-        let score_page = ScorePage::new(session.clone());
+        let score_page = ScorePage::new(session.clone(), &menu_buttons[1]);
         let nav_view = adw::NavigationView::builder().name(names::NAV_VIEW).build();
         nav_view.push(score_page.page());
-        let content_stack = gtk::Stack::builder().name(names::CONTENT_STACK).build();
-        content_stack.add_named(&nothing_selected(), Some(content::NONE));
-        content_stack.add_named(&nav_view, Some(content::SCORE));
-        content_stack.set_visible_child_name(content::NONE);
-        let (split_view, sidebar_open_button) =
-            split_view(&menu_buttons[1], &score_list, &content_stack);
+        let fullscreen = FullscreenScore::new();
 
-        let root_stack = gtk::Stack::builder().name(names::ROOT_STACK).build();
+        // Not homogeneous: the full-screen page, hidden most of the time, must not set the
+        // window's least size.
+        let root_stack = gtk::Stack::builder()
+            .name(names::ROOT_STACK)
+            .hhomogeneous(false)
+            .vhomogeneous(false)
+            .build();
         root_stack.add_named(&empty_page, Some(pages::EMPTY));
-        root_stack.add_named(&split_view, Some(pages::SCORES));
+        root_stack.add_named(&nav_view, Some(pages::SCORES));
+        root_stack.add_named(fullscreen.widget(), Some(pages::FULLSCREEN));
         root_stack.set_visible_child_name(pages::EMPTY);
         let toasts = adw::ToastOverlay::new();
         toasts.set_child(Some(&root_stack));
@@ -148,12 +149,6 @@ impl Window {
             .content(&toasts)
             .build();
 
-        let breakpoint = adw::Breakpoint::new(
-            adw::BreakpointCondition::parse(COLLAPSE_BELOW).expect("valid breakpoint condition"),
-        );
-        breakpoint.add_setter(&split_view, "collapsed", Some(&true.to_value()));
-        window.add_breakpoint(breakpoint);
-
         let this = Window {
             inner: Rc::new(Inner {
                 window,
@@ -161,22 +156,24 @@ impl Window {
                 session,
                 toasts,
                 root_stack,
-                split_view,
-                score_list,
-                content_stack,
                 nav_view,
                 score_page,
+                fullscreen,
                 empty_state,
                 empty_open_button,
-                sidebar_open_button,
                 menu_buttons,
-                listed: RefCell::new(None),
+                shown_generation: Cell::new(0),
                 last_toast: RefCell::new(None),
                 imports_running: Cell::new(0),
                 quit_confirmed: Cell::new(false),
                 quit_asking: Cell::new(false),
                 on_take: RefCell::new(Vec::new()),
                 take_page: RefCell::new(None),
+                fullscreen_active: Cell::new(false),
+                was_fullscreen: Cell::new(false),
+                seen_fullscreen: Cell::new(false),
+                fullscreen_request: Cell::new(None),
+                idle_cookie: Cell::new(None),
             }),
         };
         this.add_actions();
@@ -186,7 +183,9 @@ impl Window {
         // keeps itself alive until it is destroyed.
         let keep = Rc::new(RefCell::new(Some(this.clone())));
         this.inner.window.connect_destroy(move |_| {
-            keep.borrow_mut().take();
+            if let Some(window) = keep.borrow_mut().take() {
+                window.release_idle_hold();
+            }
         });
         this
     }
@@ -216,17 +215,7 @@ impl Window {
         &self.inner.root_stack
     }
 
-    /// The split view of the score sidebar and the content.
-    pub fn split_view(&self) -> &adw::NavigationSplitView {
-        &self.inner.split_view
-    }
-
-    /// The sidebar list of scores.
-    pub fn score_list(&self) -> &ScoreList {
-        &self.inner.score_list
-    }
-
-    /// The page of the selected score.
+    /// The page of the loaded score.
     pub fn score_page(&self) -> &ScorePage {
         &self.inner.score_page
     }
@@ -234,6 +223,30 @@ impl Window {
     /// The navigation view of the content: the score page, with a take page pushed over it.
     pub fn nav_view(&self) -> &adw::NavigationView {
         &self.inner.nav_view
+    }
+
+    /// The page of the full-screen score.
+    pub fn fullscreen_score(&self) -> &FullscreenScore {
+        &self.inner.fullscreen
+    }
+
+    /// Whether the full-screen score is on.
+    pub fn is_fullscreen_score(&self) -> bool {
+        self.inner.fullscreen_active.get()
+    }
+
+    /// Whether the window asked the compositor for fullscreen (the request, not the answer).
+    pub fn is_fullscreen_requested(&self) -> bool {
+        let inner = &self.inner;
+        inner
+            .fullscreen_request
+            .get()
+            .unwrap_or_else(|| inner.window.is_fullscreen())
+    }
+
+    /// Whether the idle hold is on.
+    pub fn idle_hold(&self) -> bool {
+        self.inner.idle_cookie.get().is_some()
     }
 
     /// The take page that is pushed now.
@@ -251,12 +264,12 @@ impl Window {
         &self.inner.empty_open_button
     }
 
-    /// The **Open Score…** button in the sidebar header.
-    pub fn sidebar_open_button(&self) -> &gtk::Button {
-        &self.inner.sidebar_open_button
+    /// The **Open Score…** button of the score page's header.
+    pub fn score_open_button(&self) -> &gtk::Button {
+        self.inner.score_page.open_button()
     }
 
-    /// The main menu buttons: the empty state's header first, the sidebar's second.
+    /// The main menu buttons: the empty state's header first, the score page's second.
     pub fn menu_buttons(&self) -> &[gtk::MenuButton; 2] {
         &self.inner.menu_buttons
     }
@@ -307,7 +320,7 @@ impl Window {
         self.add_action(actions::ADD_TAKES, |w| w.choose_takes());
         self.add_action(actions::PREFERENCES, |w| {
             let session = w.inner.session.clone();
-            preferences::present_with(&w.inner.window, &w.inner.session.engine, move || {
+            preferences::present_with(&w.inner.window, &w.inner.session.clone(), move || {
                 session.refresh();
             });
         });
@@ -317,12 +330,14 @@ impl Window {
         self.add_action(actions::ABOUT, |w| w.show_about());
         self.add_action(actions::CLOSE, |w| w.inner.window.close());
         self.add_action(actions::MAIN_MENU, |w| w.open_main_menu());
+        self.add_action(actions::FULLSCREEN_SCORE, |w| w.toggle_fullscreen());
         for (index, name) in actions::VIEW.iter().enumerate() {
             self.add_action(name, move |w| w.show_view(index));
         }
         if let Some(action) = self.add_takes_action() {
             action.set_enabled(false);
         }
+        self.update_fullscreen_action();
 
         let quit = gio::SimpleAction::new("quit", None);
         let weak = self.weak();
@@ -339,13 +354,14 @@ impl Window {
         app.set_accels_for_action("win.shortcuts", &["<Control>question"]);
         app.set_accels_for_action("win.close", &["<Control>w"]);
         app.set_accels_for_action("win.main-menu", &["F10"]);
+        app.set_accels_for_action("win.fullscreen-score", &["F11"]);
         app.set_accels_for_action("app.quit", &["<Control>q"]);
         for (name, keys) in actions::VIEW.iter().zip(["<Alt>1", "<Alt>2", "<Alt>3"]) {
             app.set_accels_for_action(&format!("win.{name}"), &[keys]);
         }
     }
 
-    /// The **Add Takes** action, which is enabled only while the selected score accepts takes.
+    /// The **Add Takes** action, which is enabled only while the loaded score accepts takes.
     fn add_takes_action(&self) -> Option<gio::SimpleAction> {
         self.inner
             .window
@@ -353,20 +369,13 @@ impl Window {
             .and_then(|a| a.downcast::<gio::SimpleAction>().ok())
     }
 
-    /// Wires the session, the sidebar, the pages and the close request to the window.
+    /// Wires the session, the pages and the close request to the window.
     fn connect_signals(&self) {
         let inner = &self.inner;
         let weak = self.weak();
         inner.session.connect_changed(move || {
             if let Some(window) = weak.upgrade() {
                 window.refresh();
-            }
-        });
-
-        let weak = self.weak();
-        inner.score_list.connect_selected(move |id| {
-            if let Some(window) = weak.upgrade() {
-                window.show_score(id);
             }
         });
 
@@ -390,6 +399,52 @@ impl Window {
         });
 
         let weak = self.weak();
+        inner.nav_view.connect_visible_page_notify(move |_| {
+            if let Some(window) = weak.upgrade() {
+                window.update_fullscreen_action();
+            }
+        });
+
+        let weak = self.weak();
+        inner
+            .score_page
+            .view_stack()
+            .connect_visible_child_name_notify(move |_| {
+                if let Some(window) = weak.upgrade() {
+                    window.update_fullscreen_action();
+                }
+            });
+
+        let weak = self.weak();
+        inner.fullscreen.connect_leave(move || {
+            if let Some(window) = weak.upgrade() {
+                window.leave_fullscreen(true);
+            }
+        });
+
+        let weak = self.weak();
+        inner.window.connect_fullscreened_notify(move |w| {
+            let Some(window) = weak.upgrade() else { return };
+            let inner = &window.inner;
+            match inner.fullscreen_request.get() {
+                // The answer to the request, which is now settled.
+                Some(asked) if asked == w.is_fullscreen() => inner.fullscreen_request.set(None),
+                // The answer to an earlier request.
+                Some(_) => return,
+                None => {}
+            }
+            if !inner.fullscreen_active.get() {
+                return;
+            }
+            if w.is_fullscreen() {
+                inner.seen_fullscreen.set(true);
+            } else if inner.seen_fullscreen.get() {
+                // The window manager ended fullscreen: the mode ends with it.
+                window.leave_fullscreen(false);
+            }
+        });
+
+        let weak = self.weak();
         inner.score_page.connect_choose_another(move |take| {
             if let Some(window) = weak.upgrade() {
                 window.choose_another_file(take);
@@ -409,40 +464,46 @@ impl Window {
         });
     }
 
-    /// Brings the sidebar, the page and the actions up to date with the session.
+    /// Brings the page and the actions up to date with the session.
     fn refresh(&self) {
         let inner = &self.inner;
-        if let Ok(scores) = inner.session.scores() {
-            let unchanged = inner
-                .listed
-                .borrow()
-                .as_ref()
-                .is_some_and(|last| Rc::ptr_eq(last, &scores));
-            if !unchanged {
-                inner.score_list.set_scores(&scores);
-                *inner.listed.borrow_mut() = Some(scores.clone());
-            }
+        let loaded = inner.session.loaded();
+        let generation = inner.session.generation();
+        if inner.fullscreen_active.get()
+            && (loaded.is_none() || inner.shown_generation.get() != generation)
+        {
+            self.leave_fullscreen(true);
+        }
+        // The full-screen score stays on screen while it is on, however often the session
+        // changes (the analysis progress alone refreshes the window).
+        if !inner.fullscreen_active.get() {
             inner
                 .root_stack
-                .set_visible_child_name(if scores.is_empty() {
-                    pages::EMPTY
-                } else {
+                .set_visible_child_name(if loaded.is_some() {
                     pages::SCORES
+                } else {
+                    pages::EMPTY
                 });
         }
-        inner.score_page.refresh();
+        if inner.shown_generation.replace(generation) != generation {
+            // Another score: nothing of the old pages may stay.
+            inner.nav_view.pop_to_page(inner.score_page.page());
+            inner.score_page.set_score(None);
+        }
+        inner.score_page.set_score(loaded.map(|s| s.id));
         // Cloned out first: a refresh may rate the take and start another one.
         let open = inner.take_page.borrow().clone();
         if let Some(page) = open {
             page.refresh();
         }
         self.update_add_takes();
+        self.update_fullscreen_action();
     }
 
     /// Pushes the page of `take` over the score page, and keeps it up to date until it is popped.
     fn open_take(&self, take: &TakeId) {
         let inner = &self.inner;
-        let Some(score) = inner.score_list.selected() else {
+        let Some(score) = inner.score_page.score() else {
             return;
         };
         inner.nav_view.pop_to_page(inner.score_page.page());
@@ -451,44 +512,180 @@ impl Window {
         *inner.take_page.borrow_mut() = Some(page);
     }
 
-    /// Enables **Add Takes** only while the selected score accepts takes.
+    /// Enables **Add Takes** only while the loaded score accepts takes.
     fn update_add_takes(&self) {
         if let Some(action) = self.add_takes_action() {
             action.set_enabled(self.inner.score_page.accepts_takes());
         }
     }
 
-    /// Shows the selected score, or the "Select a score" page for `None`.
-    fn show_score(&self, id: Option<ScoreId>) {
-        let inner = &self.inner;
-        let shown = id.is_some();
-        inner.score_page.set_score(id);
-        inner.content_stack.set_visible_child_name(if shown {
-            content::SCORE
-        } else {
-            content::NONE
-        });
-        inner.nav_view.pop_to_page(inner.score_page.page());
-        if shown {
-            inner.split_view.set_show_content(true);
-        }
-        self.update_add_takes();
-    }
-
-    /// Switches the visible page's view stack to its `index`th view.
+    /// Switches the score page to its `index`th view; the take page has one view only.
     fn show_view(&self, index: usize) {
-        let Some(page) = self.inner.nav_view.visible_page() else {
+        let inner = &self.inner;
+        if inner.fullscreen_active.get() {
             return;
-        };
-        let Some(stack) = find_view_stack(page.upcast_ref()) else {
+        }
+        if inner.nav_view.visible_page().as_ref() != Some(inner.score_page.page()) {
             return;
-        };
+        }
+        let stack = inner.score_page.view_stack();
         let target = stack
             .pages()
             .item(index as u32)
             .and_then(|p| p.downcast::<adw::ViewStackPage>().ok());
         if let Some(target) = target {
             stack.set_visible_child(&target.child());
+        }
+    }
+
+    /// The `win.fullscreen-score` action.
+    fn fullscreen_action(&self) -> Option<gio::SimpleAction> {
+        self.inner
+            .window
+            .lookup_action(actions::FULLSCREEN_SCORE)
+            .and_then(|a| a.downcast::<gio::SimpleAction>().ok())
+    }
+
+    /// Enables the full-screen action by the conditions of FR-037: a score is loaded, the
+    /// Score view is shown on the Score page, and no import is running. Inside the mode it is
+    /// always enabled, since it is the way out.
+    fn update_fullscreen_action(&self) {
+        let inner = &self.inner;
+        let Some(action) = self.fullscreen_action() else {
+            return;
+        };
+        let on_score_view = inner.nav_view.visible_page().as_ref() == Some(inner.score_page.page())
+            && inner.score_page.visible_view().as_deref() == Some(views::SCORE);
+        action.set_enabled(
+            inner.fullscreen_active.get()
+                || (inner.session.loaded().is_some()
+                    && on_score_view
+                    && inner.imports_running.get() == 0),
+        );
+    }
+
+    /// Enters the full-screen score, or leaves it.
+    fn toggle_fullscreen(&self) {
+        if self.inner.fullscreen_active.get() {
+            self.leave_fullscreen(true);
+        } else {
+            self.enter_fullscreen();
+        }
+    }
+
+    /// The actions that do nothing while the full-screen score is on.
+    fn disabled_in_fullscreen() -> impl Iterator<Item = &'static str> {
+        [
+            actions::OPEN_SCORE,
+            actions::ADD_TAKES,
+            actions::PREFERENCES,
+            actions::SHORTCUTS,
+            actions::ABOUT,
+            actions::MAIN_MENU,
+        ]
+        .into_iter()
+        .chain(actions::VIEW)
+    }
+
+    /// Switches to the full-screen score at the page that holds the Score view's first visible
+    /// measure.
+    fn enter_fullscreen(&self) {
+        let inner = &self.inner;
+        let enabled = self.fullscreen_action().is_some_and(|a| a.is_enabled());
+        if inner.fullscreen_active.get() || !enabled {
+            return;
+        }
+        let Some(summary) = inner.session.loaded() else {
+            return;
+        };
+        let Ok(notation) = inner.session.notation(&summary.id) else {
+            return;
+        };
+        let anchor = inner.score_page.first_visible_measure();
+        inner.fullscreen_active.set(true);
+        let was = self.is_fullscreen_requested();
+        inner.was_fullscreen.set(was);
+        inner
+            .seen_fullscreen
+            .set(was && inner.window.is_fullscreen());
+        for name in Self::disabled_in_fullscreen() {
+            if let Some(action) = inner
+                .window
+                .lookup_action(name)
+                .and_then(|a| a.downcast::<gio::SimpleAction>().ok())
+            {
+                action.set_enabled(false);
+            }
+        }
+        inner.fullscreen.show(&summary, (*notation).clone(), anchor);
+        inner.root_stack.set_visible_child_name(pages::FULLSCREEN);
+        if !was {
+            inner.fullscreen_request.set(Some(true));
+            inner.window.set_fullscreened(true);
+        }
+        self.hold_idle();
+        inner.fullscreen.grab_focus();
+    }
+
+    /// Returns to the Score view, scrolled to the system of the page last read. `restore` asks
+    /// the window to leave fullscreen unless it was fullscreen before; the window manager
+    /// ending fullscreen has done that already.
+    fn leave_fullscreen(&self, restore: bool) {
+        let inner = &self.inner;
+        if !inner.fullscreen_active.replace(false) {
+            return;
+        }
+        let anchor = inner.fullscreen.anchor_measure();
+        self.release_idle_hold();
+        if inner.session.loaded().is_some() {
+            inner.root_stack.set_visible_child_name(pages::SCORES);
+        } else {
+            inner.root_stack.set_visible_child_name(pages::EMPTY);
+        }
+        if restore && !inner.was_fullscreen.get() {
+            inner.fullscreen_request.set(Some(false));
+            inner.window.set_fullscreened(false);
+        }
+        for name in Self::disabled_in_fullscreen() {
+            if name == actions::ADD_TAKES {
+                continue;
+            }
+            if let Some(action) = inner
+                .window
+                .lookup_action(name)
+                .and_then(|a| a.downcast::<gio::SimpleAction>().ok())
+            {
+                action.set_enabled(true);
+            }
+        }
+        self.update_add_takes();
+        self.update_fullscreen_action();
+        // Once the Score view has its allocation again, which a hidden page lacks.
+        let weak = self.weak();
+        glib::idle_add_local_once(move || {
+            if let Some(window) = weak.upgrade() {
+                window.inner.score_page.scroll_to_measure(anchor);
+            }
+        });
+        inner.score_page.scroll_to_measure(anchor);
+    }
+
+    /// Keeps the screen from blanking while the player reads.
+    fn hold_idle(&self) {
+        let inner = &self.inner;
+        self.release_idle_hold();
+        let cookie = inner.app.inhibit(
+            Some(&inner.window),
+            gtk::ApplicationInhibitFlags::IDLE,
+            Some(&tr("Reading the score")),
+        );
+        inner.idle_cookie.set((cookie != 0).then_some(cookie));
+    }
+
+    /// Lets the screen blank again.
+    fn release_idle_hold(&self) {
+        if let Some(cookie) = self.inner.idle_cookie.take() {
+            self.inner.app.uninhibit(cookie);
         }
     }
 
@@ -533,10 +730,12 @@ impl Window {
         let window = self.clone();
         let running = &self.inner.imports_running;
         running.set(running.get() + 1);
+        self.update_fullscreen_action();
         glib::spawn_future_local(async move {
             window.import_flow(path).await;
             let running = &window.inner.imports_running;
             running.set(running.get() - 1);
+            window.update_fullscreen_action();
         });
     }
 
@@ -585,20 +784,13 @@ impl Window {
                 .import_with(&mut pending, sidecar.clone())
                 .await
             {
-                ImportReply::Imported(summary) | ImportReply::NameClash(summary) => {
-                    inner.score_list.select(&summary.id);
+                ImportReply::Imported(_) => return,
+                ImportReply::Staged(_) => {
+                    self.replace_loaded().await;
                     return;
                 }
-                ImportReply::Duplicate { existing } => {
-                    let text = match &existing {
-                        Some(score) => tr("This score is already open as “{title}”")
-                            .replace("{title}", &score.title),
-                        None => tr("This score is already open"),
-                    };
-                    self.toast(text);
-                    if let Some(score) = existing {
-                        inner.score_list.select(&score.id);
-                    }
+                ImportReply::AlreadyLoaded => {
+                    self.toast(tr("This score is already loaded"));
                     return;
                 }
                 ImportReply::NeedsPart(parts) => match dialogs::choose_part(parent, &parts).await {
@@ -616,6 +808,20 @@ impl Window {
                 }
             }
         }
+    }
+
+    /// Swaps the staged score in for the loaded one, after asking when that drops takes, ratings
+    /// or reports. Cancel leaves the loaded score as it is.
+    async fn replace_loaded(&self) {
+        let session = &self.inner.session;
+        let loss = self.loss().filter(LossSummary::needs_dialog);
+        if let Some(loss) = loss
+            && !dialogs::confirm_replace(&self.inner.window, &loss).await
+        {
+            session.discard_staged();
+            return;
+        }
+        session.commit_staged();
     }
 
     /// Asks for an OMR sidecar file.
@@ -654,18 +860,18 @@ impl Window {
         });
     }
 
-    /// Adds a take for each file to the selected score, or says why that is not possible.
+    /// Adds a take for each file to the loaded score, or says why that is not possible.
     pub fn add_takes_paths(&self, paths: &[PathBuf]) {
         let inner = &self.inner;
-        let Some(score) = inner.score_list.selected() else {
+        let Some(score) = inner.session.loaded() else {
             dialogs::show_error(
                 &inner.window,
                 &tr("Takes could not be added"),
-                &tr("Select a score first."),
+                &tr("Open a score first."),
             );
             return;
         };
-        match inner.session.add_takes(&score, paths) {
+        match inner.session.add_takes(&score.id, paths) {
             Ok(_) => inner
                 .score_page
                 .show_view(crate::ui::score_page::views::TAKES),
@@ -727,11 +933,11 @@ impl Window {
         false
     }
 
-    /// What quitting would lose, or `None` when the engine cannot say.
+    /// What quitting or replacing the score would lose, or `None` when the engine cannot say.
     fn loss(&self) -> Option<LossSummary> {
         let session = &self.inner.session;
         let reports = session.report_history.borrow().values().map(Vec::len).sum();
-        loss_summary(&session.engine, reports).ok()
+        loss_summary(session.engine().ok().as_ref(), reports).ok()
     }
 }
 
@@ -781,22 +987,6 @@ fn media_filters() -> gio::ListStore {
     filters(&tr("Audio and video"), &[], &["audio/*", "video/*"])
 }
 
-/// The first view stack below `widget`: the pages of the visible navigation page.
-fn find_view_stack(widget: &gtk::Widget) -> Option<adw::ViewStack> {
-    let mut queue = std::collections::VecDeque::from([widget.clone()]);
-    while let Some(current) = queue.pop_front() {
-        if let Ok(stack) = current.clone().downcast::<adw::ViewStack>() {
-            return Some(stack);
-        }
-        let mut child = current.first_child();
-        while let Some(c) = child {
-            queue.push_back(c.clone());
-            child = c.next_sibling();
-        }
-    }
-    None
-}
-
 /// The primary menu: preferences, shortcuts and About.
 fn main_menu() -> gio::Menu {
     let menu = gio::Menu::new();
@@ -821,7 +1011,7 @@ fn menu_button(menu: &gio::Menu) -> gtk::MenuButton {
 }
 
 /// An **Open Score…** button that triggers the `open-score` action.
-fn open_button(name: &str) -> gtk::Button {
+pub fn open_button(name: &str) -> gtk::Button {
     gtk::Button::builder()
         .name(name)
         .label(tr("Open Score…"))
@@ -852,58 +1042,4 @@ fn empty_page(menu_button: &gtk::MenuButton) -> (adw::ToolbarView, adw::StatusPa
     view.add_top_bar(&header);
     view.set_content(Some(&status));
     (view, status, button)
-}
-
-/// What the content shows while no score is selected.
-fn nothing_selected() -> adw::ToolbarView {
-    let status = adw::StatusPage::builder()
-        .icon_name("view-list-symbolic")
-        .title(tr("Select a score"))
-        .vexpand(true)
-        .build();
-    let view = adw::ToolbarView::new();
-    view.add_top_bar(&adw::HeaderBar::new());
-    view.set_content(Some(&status));
-    view
-}
-
-/// The sidebar of scores beside `content`, with the sidebar's open button.
-fn split_view(
-    menu_button: &gtk::MenuButton,
-    list: &ScoreList,
-    content: &gtk::Stack,
-) -> (adw::NavigationSplitView, gtk::Button) {
-    // The sidebar is too narrow for the label, which would shrink to an ellipsis.
-    let open = open_button(names::SIDEBAR_OPEN_BUTTON);
-    open.set_icon_name("document-open-symbolic");
-    open.update_property(&[gtk::accessible::Property::Label(&tr("Open Score…"))]);
-    let header = adw::HeaderBar::new();
-    header.pack_start(&open);
-    header.pack_end(menu_button);
-
-    let scroller = gtk::ScrolledWindow::builder()
-        .hscrollbar_policy(gtk::PolicyType::Never)
-        .child(list.widget())
-        .build();
-    let sidebar_view = adw::ToolbarView::new();
-    sidebar_view.add_top_bar(&header);
-    sidebar_view.set_content(Some(&scroller));
-    let sidebar = adw::NavigationPage::builder()
-        .title(tr("Scores"))
-        .child(&sidebar_view)
-        .build();
-
-    let content = adw::NavigationPage::builder()
-        .title(tr("Hindsight"))
-        .child(content)
-        .build();
-
-    let split = adw::NavigationSplitView::builder()
-        .name(names::SPLIT_VIEW)
-        .sidebar(&sidebar)
-        .content(&content)
-        .min_sidebar_width(240.0)
-        .sidebar_width_fraction(0.3)
-        .build();
-    (split, open)
 }

@@ -8,19 +8,25 @@ use gtk::gdk;
 use gtk4 as gtk;
 use hindsight_app::present::format;
 use hindsight_app::present::gate::{Visibility, gate as ask_gate};
+use hindsight_app::present::glance::{Glance, glance};
+use hindsight_app::present::onset;
+use hindsight_app::present::symbols::{self, CentsRange, OnsetRange};
 use hindsight_app::present::take_status::take_status;
-use hindsight_core::{ErrorKind, Rating, SettingsUpdate, TakeReport};
+use hindsight_core::{ErrorKind, Rating, TakeReport};
 use libadwaita::prelude::*;
 
 use crate::Test;
 use crate::i18n::tr;
 use crate::import::Fixture;
-use crate::report::{add_take, all_text, find_named, finish, has, import, open};
+use crate::report::{add_take, all_text, find_named, finish, gauges, has, import, open};
 use crate::support::{self, TestSession};
+use crate::ui::glance_panel::{self, ROW_CLASS};
 use crate::ui::overview::Overview;
 use crate::ui::preferences;
+use crate::ui::scale_gauge::GaugeSize;
 use crate::ui::score_page::TakeRow;
-use crate::ui::take_page::{self, Content, TakePage};
+use crate::ui::symbol_icon::{self, SymbolIcon};
+use crate::ui::take_page::{self, Content, DetailStyle, TakePage};
 
 /// The tests of this module.
 pub fn tests() -> Vec<Test> {
@@ -45,20 +51,19 @@ pub fn tests() -> Vec<Test> {
             "gate::preferences_switch_reaches_open_pages",
             preferences_reach_pages,
         ),
+        Test::new(
+            "gate::preferences_work_without_a_score_and_survive_replacing_it",
+            preferences_without_a_score,
+        ),
     ]
 }
 
 /// Analyses run on a worker thread, so waits for them are long.
 const ANALYSIS: Duration = Duration::from_secs(180);
 
-/// Switches ear training on or off in the engine.
+/// Switches ear training on or off for the session, whether or not a score is loaded.
 fn ear_training(ts: &TestSession, on: bool) {
-    ts.session
-        .engine
-        .set_settings(SettingsUpdate {
-            ear_training_enabled: Some(on),
-        })
-        .unwrap();
+    ts.session.set_ear_training(on).unwrap();
 }
 
 /// What the engine reports for the fixture take, made with ear training off in a session of
@@ -72,7 +77,7 @@ fn reference() -> TakeReport {
     let score = import(&ts.session, "scale_g_major.musicxml");
     let take = add_take(&ts.session, &score, support::media("scale_g_major.m4a"));
     finish(&ts.session, &take);
-    let report = ts.session.engine.take_report(&take).unwrap();
+    let report = ts.session.engine().unwrap().take_report(&take).unwrap();
     CACHE.with(|c| *c.borrow_mut() = Some(report.clone()));
     report
 }
@@ -90,12 +95,24 @@ fn report_words(report: &TakeReport) -> Vec<String> {
     ]
 }
 
-/// The measured values of the take.
+/// The measured values of the take, with the concert pitch and the tile figures.
 fn values(report: &TakeReport) -> Vec<String> {
+    let tiles = glance(report, Visibility::Shown);
     let mut out = vec![format::cents_text(report.tuning_offset_cents.unwrap())];
+    out.push(tiles.pitch.unwrap().headline);
+    out.extend(tiles.accuracy.map(|a| a.figure));
+    out.extend(tiles.tempo.map(|t| t.word));
     for n in &report.notes {
         out.push(format::cents_text(n.deviation_cents.unwrap()));
-        out.push(format::ms_text(n.onset_deviation_ms.unwrap()));
+        out.push(onset::note_fraction(n.onset_deviation_beats.unwrap()).words);
+        out.push(symbols::cents_cell(n.deviation_cents, CentsRange::default()).words);
+        let onset = symbols::onset_cell(
+            n.onset_deviation_beats,
+            OnsetRange::default(),
+            n.onset_deviation_ms,
+        );
+        out.push(onset.words);
+        out.push(onset::byline(n.onset_deviation_ms.unwrap()));
     }
     if let Some(tempo) = &report.tempo {
         out.extend(tempo.section_passes.iter().map(|p| format::qpm(p.mean_qpm)));
@@ -115,17 +132,105 @@ fn assert_nothing_shown(page: &TakePage, figures: &[String]) {
     for figure in figures {
         assert!(!has(&shown, figure), "{figure:?} is shown: {shown:?}");
     }
+    // No scale, cell or tooltip of the details exists, so nothing can be read from them.
+    assert!(gauges(page.page().upcast_ref()).is_empty());
+    assert!(gauges(page.details_line().upcast_ref()).is_empty());
     assert!(page.shown_report().is_none());
     assert_eq!(page.mark_count(), 0);
-    assert_eq!(page.notes_table().n_rows(), 0);
-    assert!(page.summary_sections().is_empty());
+    assert_eq!(page.glance(), Glance::default());
+    assert!(page.header_title().subtitle().is_empty());
+    assert!(!page.panel_toggle().is_visible());
     assert!(page.detail_rows().is_empty());
     assert!(page.details_text().is_empty());
+    assert_no_details(page);
     assert!(page.announcements().is_empty());
     assert!(!page.unreviewed_banner().is_revealed());
     assert!(!page.outcome_banner().is_revealed());
     assert!(!page.failure_banner().is_revealed());
     assert!(!page.earlier_banner().is_revealed());
+}
+
+/// The widgets at and below `widget`.
+fn descendants(widget: &gtk::Widget) -> Vec<gtk::Widget> {
+    let mut out = vec![widget.clone()];
+    let mut child = widget.first_child();
+    while let Some(c) = child {
+        out.extend(descendants(&c));
+        child = c.next_sibling();
+    }
+    out
+}
+
+/// Asserts that the details hold no slot, figure or tooltip: the host and the one-line version
+/// are empty, and nothing of a figure is anywhere on the page.
+fn assert_no_details(page: &TakePage) {
+    assert!(page.panel().details_host().first_child().is_none());
+    assert!(page.details_line().first_child().is_none());
+    for widget in descendants(page.page().upcast_ref()) {
+        let name = widget.widget_name();
+        assert!(
+            ![
+                symbol_icon::names::CELL,
+                symbol_icon::names::ICON,
+                take_page::names::DETAILS,
+            ]
+            .contains(&name.as_str()),
+            "{name} is on a held-back page"
+        );
+        assert!(!widget.is::<SymbolIcon>());
+    }
+}
+
+/// Asserts that the details of a note hold no figure of an unplayed row: the cells below `root`
+/// are exactly the shown rows' figures, and every row without one is hidden and empty. With
+/// `nothing_selected` no row, heading or figure is shown at all, only the placeholder is, and no
+/// figure of the report or tooltip is anywhere below `root`.
+fn assert_hidden_rows(root: &gtk::Widget, report: &TakeReport, nothing_selected: bool) {
+    let rows: Vec<_> = descendants(root)
+        .into_iter()
+        .filter(|w| w.has_css_class(ROW_CLASS))
+        .collect();
+    assert!(!rows.is_empty(), "no row to check");
+    for row in &rows {
+        let holder = row.last_child().expect("a holder");
+        if !row.is_visible() {
+            assert!(holder.first_child().is_none(), "a hidden row has content");
+            assert!(row.tooltip_text().is_none());
+        } else {
+            assert!(!nothing_selected, "a row is shown with nothing selected");
+        }
+    }
+    if !nothing_selected {
+        return;
+    }
+    let structure = [
+        tr("Deviation (cents)"),
+        tr("Onset"),
+        tr("Status"),
+        tr("Select a note to see how it was played"),
+        String::new(),
+    ];
+    for widget in descendants(root) {
+        assert!(!widget.is::<SymbolIcon>());
+        assert_ne!(widget.widget_name(), symbol_icon::names::CELL);
+        assert!(widget.tooltip_text().is_none(), "a tooltip with no note");
+        assert!(widget.tooltip_markup().is_none());
+        if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+            let text = label.text();
+            assert!(structure.iter().any(|s| *s == text), "label {text:?}");
+            if text != tr("Select a note to see how it was played") {
+                assert!(!label.is_visible(), "label {text:?} is shown");
+            }
+        }
+    }
+    let shown: Vec<String> = descendants(root)
+        .iter()
+        .filter(|w| w.is_visible())
+        .filter_map(|w| w.downcast_ref::<gtk::Label>().map(|l| l.text().to_string()))
+        .collect();
+    for figure in &values(report) {
+        assert!(!has(&shown, figure), "{figure:?} is shown with no note");
+    }
 }
 
 /// The rating button of the prompt with this widget name.
@@ -140,6 +245,8 @@ fn unrated_shows_only_the_prompt() {
     let figures = figures(&reference());
     let ts = TestSession::new();
     ear_training(&ts, true);
+    // The milliseconds are a figure of the report like the fraction: the gate holds both back.
+    ts.session.set_show_milliseconds(true);
     let score = import(&ts.session, "scale_g_major.musicxml");
     let take = add_take(&ts.session, &score, support::media("scale_g_major.m4a"));
     finish(&ts.session, &take);
@@ -148,6 +255,7 @@ fn unrated_shows_only_the_prompt() {
     page.refresh();
 
     assert_eq!(page.content(), Content::Prompt);
+    assert_no_details(&page);
     let prompt = tr("Analysis finished — rate this take to see the report");
     let shown = all_text(page.page());
     assert!(has(&shown, &prompt));
@@ -161,7 +269,7 @@ fn unrated_shows_only_the_prompt() {
     assert_nothing_shown(&page, &figures);
 
     // The row words of the same take, from the pure status function.
-    let engine = &ts.session.engine;
+    let engine = &ts.session.engine().unwrap();
     let current = engine.take(&take).unwrap();
     let analyses = engine.analyses(&take).unwrap();
     let status = take_status(&current, analyses.last(), &engine.settings().unwrap(), None);
@@ -182,7 +290,6 @@ fn unrated_shows_only_the_prompt() {
     let id = reference().notes[0].note_id.clone();
     page.canvas().emit_by_name::<()>("note-selected", &[&id]);
     page.select_note(&id);
-    page.notes_table().select_note(&id);
     let keys: gtk::EventControllerKey = page
         .canvas()
         .observe_controllers()
@@ -216,6 +323,7 @@ fn unrated_shows_only_the_prompt() {
 fn rating_returns_the_report() {
     let ts = TestSession::new();
     ear_training(&ts, true);
+    ts.session.set_show_milliseconds(true);
     let score = import(&ts.session, "scale_g_major.musicxml");
     let takes: Vec<_> = (0..3)
         .map(|_| add_take(&ts.session, &score, support::media("scale_g_major.m4a")))
@@ -254,8 +362,52 @@ fn rating_returns_the_report() {
             &shown,
             &tr("Your rating: {rating}").replace("{rating}", &words)
         ));
-        assert!(has(&shown, &tr("Tuning offset")));
+        let pitch = page.glance().pitch.expect("a pitch tile").headline;
+        assert!(has(&shown, &pitch), "the tile appears once rated");
         assert!(page.mark_count() > 0);
+
+        // The slots exist now, and with no note selected only the placeholder is shown.
+        let host = page.panel().details_host();
+        assert!(
+            host.first_child().is_some(),
+            "the details host holds the slots"
+        );
+        assert!(gauges(host.upcast_ref()).is_empty());
+        assert!(page.details_text().is_empty());
+        assert_hidden_rows(host.upcast_ref(), &report, true);
+        let placeholder = find_named(host.upcast_ref(), glance_panel::names::DETAILS_PLACEHOLDER)
+            .expect("the placeholder");
+        assert!(placeholder.is_visible());
+        assert!(!page.details_line().is_visible());
+        assert_hidden_rows(page.details_line().upcast_ref(), &report, true);
+
+        // The fraction, with the milliseconds in its words, appears with the rest of the report.
+        let note = report.notes[0].clone();
+        page.select_note(&note.note_id);
+        let text = page.details_text();
+        let regular = gauges(page.page().upcast_ref())
+            .into_iter()
+            .filter(|g| g.size() == GaugeSize::Regular)
+            .count();
+        assert_eq!(regular, 2, "cents and onset");
+        let style = DetailStyle::of(&ts.session);
+        let onset_words = take_page::onset_cell(&note, style.onset, style.milliseconds).words;
+        assert!(text.contains(&onset_words), "{text}");
+        let ms = format::ms_magnitude_text(note.onset_deviation_ms.unwrap());
+        assert!(onset_words.contains(&ms), "{onset_words}");
+
+        // A missed note has a status only: its cents and onset rows are hidden.
+        if let Some(missed) = report.missed.first() {
+            page.select_note(&missed.note_id);
+            assert_hidden_rows(page.panel().details_host().upcast_ref(), &report, false);
+        }
+        page.select_note(&note.note_id);
+
+        // The header shows the same pitch while the panel is hidden.
+        assert!(page.header_title().subtitle().is_empty());
+        page.split_view().set_show_sidebar(false);
+        assert_eq!(page.header_title().subtitle(), pitch);
+        page.split_view().set_show_sidebar(true);
 
         // Unchangeable: no way to rate again in the page or in the engine.
         for name in [
@@ -270,13 +422,21 @@ fn rating_returns_the_report() {
         }
         let err = ts
             .session
-            .engine
+            .engine()
+            .unwrap()
             .set_rating(take, "poor")
             .expect_err("rating is locked");
         assert_eq!(err.kind, ErrorKind::RatingLocked);
         assert_eq!(ts.session.report_records(take).len(), 1);
         assert_eq!(
-            ts.session.engine.take(take).unwrap().rating.unwrap().value,
+            ts.session
+                .engine()
+                .unwrap()
+                .take(take)
+                .unwrap()
+                .rating
+                .unwrap()
+                .value,
             rating
         );
     }
@@ -351,11 +511,10 @@ fn wait_row_text(fx: &Fixture, index: usize, words: &str) -> TakeRow {
     row_of(fx, index).unwrap()
 }
 
-/// Imports the scale fixture through the window and selects it.
+/// Imports the scale fixture through the window.
 fn scale_in_window(fx: &Fixture) -> hindsight_core::ScoreId {
-    let score = fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
-    fx.window.score_list().select(&score.id);
-    score.id
+    fx.open_with_defaults(&support::score("scale_g_major.musicxml"))
+        .id
 }
 
 /// The take row and the Overview hold back an unrated take until it is rated.
@@ -389,7 +548,8 @@ fn row_and_overview() {
     assert!(
         fx.session
             .session
-            .engine
+            .engine()
+            .unwrap()
             .take(&row_take(&fx))
             .unwrap()
             .rating
@@ -404,7 +564,13 @@ fn row_and_overview() {
     for value in &values(&reference()) {
         assert!(!has(&shown, value), "{value:?} in the overview");
     }
-    let aggregate = fx.session.session.engine.aggregate_report(&score).unwrap();
+    let aggregate = fx
+        .session
+        .session
+        .engine()
+        .unwrap()
+        .aggregate_report(&score)
+        .unwrap();
     assert!(aggregate.included.is_empty());
     assert_eq!(aggregate.excluded.unrated, 1);
 
@@ -421,7 +587,8 @@ fn row_and_overview() {
     assert_eq!(
         fx.session
             .session
-            .engine
+            .engine()
+            .unwrap()
             .aggregate_report(&score)
             .unwrap()
             .included
@@ -435,7 +602,8 @@ fn row_take(fx: &Fixture) -> hindsight_core::TakeId {
     let score = fx.window.score_page().score().unwrap();
     fx.session
         .session
-        .engine
+        .engine()
+        .unwrap()
         .takes(&score)
         .unwrap()
         .remove(0)
@@ -458,7 +626,7 @@ fn preferences_reach_pages() {
     assert_eq!(page.content(), Content::Prompt);
 
     // The switch in the dialog, as the Preferences action builds it.
-    let dialog = preferences::build_with(&session.engine, {
+    let dialog = preferences::build_with(&session, {
         let session = session.clone();
         move || session.refresh()
     });
@@ -476,7 +644,8 @@ fn preferences_reach_pages() {
     assert!(row_of(&fx, 0).unwrap().text().starts_with(&tr("Analysed")));
     assert_eq!(
         session
-            .engine
+            .engine()
+            .unwrap()
             .aggregate_report(&score)
             .unwrap()
             .included
@@ -489,4 +658,71 @@ fn preferences_reach_pages() {
     support::settle();
     assert_eq!(page.content(), Content::Report);
     assert!(row_of(&fx, 0).unwrap().text().starts_with(&tr("Analysed")));
+}
+
+/// Ear training can be changed with no score loaded, and a replaced score keeps the choice.
+fn preferences_without_a_score() {
+    let fx = Fixture::new();
+    let session = fx.session.session.clone();
+    assert!(fx.window.shows_empty_state());
+    assert!(session.engine().is_err());
+
+    gtk::prelude::WidgetExt::activate_action(fx.window.window(), "win.preferences", None).unwrap();
+    assert!(
+        support::wait_for(|| fx
+            .window
+            .window()
+            .visible_dialog()
+            .is_some_and(|d| d.is::<libadwaita::PreferencesDialog>())),
+        "Preferences does not open without a score"
+    );
+    let shown = fx.window.window().visible_dialog().unwrap();
+    let switch = find_named(&shown.child().unwrap(), preferences::names::EAR_TRAINING)
+        .and_downcast::<libadwaita::SwitchRow>()
+        .expect("the switch");
+    assert!(!switch.is_active());
+    switch.set_active(true);
+    assert!(session.ear_training());
+
+    // The milliseconds switch is off by default, belongs to the session and needs no score.
+    let ms = find_named(&shown.child().unwrap(), preferences::names::MILLISECONDS)
+        .and_downcast::<libadwaita::SwitchRow>()
+        .expect("the milliseconds switch");
+    assert!(!ms.is_active());
+    assert!(!session.show_milliseconds());
+    ms.set_active(true);
+    assert!(session.show_milliseconds());
+    shown.close();
+    support::settle();
+
+    fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
+    assert!(
+        session
+            .engine()
+            .unwrap()
+            .settings()
+            .unwrap()
+            .ear_training_enabled
+    );
+    let reopened = preferences::build(&session);
+    let switch = find_named(&reopened.child().unwrap(), preferences::names::EAR_TRAINING)
+        .and_downcast::<libadwaita::SwitchRow>()
+        .expect("the switch");
+    assert!(switch.is_active());
+    let ms = find_named(&reopened.child().unwrap(), preferences::names::MILLISECONDS)
+        .and_downcast::<libadwaita::SwitchRow>()
+        .expect("the milliseconds switch");
+    assert!(ms.is_active(), "the setting survives replacing the score");
+
+    fx.open_with_defaults(&support::score("bad_measure.musicxml"));
+    assert!(session.ear_training());
+    assert!(session.show_milliseconds());
+    assert!(
+        session
+            .engine()
+            .unwrap()
+            .settings()
+            .unwrap()
+            .ear_training_enabled
+    );
 }

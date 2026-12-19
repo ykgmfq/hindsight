@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use gtk4 as gtk;
 use hindsight_app::session::{ImportReply, takes_refusal};
-use hindsight_core::{AnalysisState, DeclaredProvenance, ReviewStatus, ScoreId, ScoreSummary};
+use hindsight_core::{AnalysisState, DeclaredProvenance, ReviewStatus, ScoreSummary};
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
@@ -41,8 +41,20 @@ pub fn tests() -> Vec<Test> {
             playing_order,
         ),
         Test::new(
-            "import::duplicate_toasts_and_name_clash_banners",
-            duplicate_and_clash,
+            "import::already_loaded_toasts_and_a_changed_file_replaces",
+            already_loaded_and_changed,
+        ),
+        Test::new(
+            "import::replace_score_dialog_guards_takes_and_cancel_keeps_the_page",
+            replace_dialog,
+        ),
+        Test::new(
+            "import::replace_score_dialog_names_a_running_analysis",
+            replace_names_running_analysis,
+        ),
+        Test::new(
+            "import::a_failed_open_leaves_the_loaded_score_and_its_takes",
+            failed_open_keeps_page,
         ),
         Test::new(
             "import::review_status_changes_everywhere_but_earlier_reports",
@@ -85,19 +97,42 @@ impl Fixture {
         Fixture { window, session }
     }
 
-    /// Opens a score with the Score Origin dialog confirmed as it stands.
+    /// Opens a score with the Score Origin dialog confirmed as it stands. A loaded score that has
+    /// takes would ask first, so tests of that use [`Fixture::open_replacing`].
     pub fn open_with_defaults(&self, path: &Path) -> ScoreSummary {
-        let before = self.scores().len();
+        let before = self.session.session.loaded();
         self.window.open_score_path(path.to_path_buf());
         let dialog = wait_for_dialog(&self.window);
         click(&dialog, &tr("Import"));
         self.finish();
-        let scores = self.scores();
-        assert_eq!(scores.len(), before + 1, "the score was not added");
-        scores.last().cloned().unwrap()
+        let loaded = self
+            .session
+            .session
+            .loaded()
+            .expect("the score was not loaded");
+        if let Some(before) = before {
+            assert_ne!(before.id, loaded.id, "the score was not replaced");
+        }
+        loaded
     }
 
-    /// The scores the session holds.
+    /// Opens a score over one that has takes and confirms Replace Score?.
+    pub fn open_replacing(&self, path: &Path) -> ScoreSummary {
+        let before = self.session.session.loaded().expect("a loaded score");
+        self.window.open_score_path(path.to_path_buf());
+        click(&wait_for_dialog(&self.window), &tr("Import"));
+        click(&wait_for_dialog(&self.window), &tr("Replace"));
+        self.finish();
+        let loaded = self
+            .session
+            .session
+            .loaded()
+            .expect("the score was not loaded");
+        assert_ne!(before.id, loaded.id, "the score was not replaced");
+        loaded
+    }
+
+    /// The score the session holds: none or one.
     pub fn scores(&self) -> Vec<ScoreSummary> {
         self.session.session.scores().unwrap().to_vec()
     }
@@ -125,17 +160,6 @@ pub fn descendants(root: &gtk::Widget) -> Vec<gtk::Widget> {
         }
     }
     out
-}
-
-/// The text of every label below `root`.
-pub fn labels(root: &impl IsA<gtk::Widget>) -> Vec<String> {
-    descendants(root.upcast_ref())
-        .iter()
-        .filter_map(|w| {
-            w.downcast_ref::<gtk::Label>()
-                .map(|l| l.label().to_string())
-        })
-        .collect()
 }
 
 /// The alert dialog the window shows, once there is one.
@@ -189,14 +213,6 @@ fn copy_into(dir: &TempDir, from: &Path, name: &str) -> PathBuf {
     to
 }
 
-/// Selects the score in the list and waits until the score page shows it.
-fn select(fx: &Fixture, id: &ScoreId) {
-    fx.window.score_list().select(id);
-    assert!(support::wait_for(|| {
-        fx.window.score_page().score().as_ref() == Some(id)
-    }));
-}
-
 /// The Score Origin dialog opens with its defaults, and importing then adds the score.
 fn origin_defaults_then_import() {
     let fx = Fixture::new();
@@ -232,20 +248,24 @@ fn origin_defaults_then_import() {
     assert_eq!(score.review_status, ReviewStatus::Unreviewed);
 
     assert!(!fx.window.shows_empty_state());
-    assert_eq!(fx.window.score_list().selected(), Some(score.id.clone()));
     let page = fx.window.score_page();
+    assert_eq!(page.score(), Some(score.id.clone()));
     assert_eq!(page.header_title().label(), score.title);
     assert_eq!(page.header_badge().label(), tr("Unreviewed"));
     assert_eq!(page.review_badge().label(), tr("Unreviewed"));
     assert_eq!(page.origin_row().subtitle().unwrap(), tr("Written by hand"));
-    assert!(!page.name_clash_banner().is_revealed());
     assert!(
         support::wait_for(|| page.canvas().layout().is_some()),
         "the notation was not laid out"
     );
-    let row = fx.window.score_list().widget().row_at_index(0).unwrap();
-    let words = labels(&row);
-    assert!(words.contains(&tr("Unreviewed")) && words.contains(&tr("Written by hand")));
+    assert_eq!(
+        page.open_button().action_name().as_deref(),
+        Some("win.open-score")
+    );
+    assert!(
+        page.open_button().is_mapped(),
+        "Open Score… is in the page's header"
+    );
 }
 
 /// Cancelling the Score Origin dialog adds nothing.
@@ -294,7 +314,7 @@ fn sidecar_skips_dialog() {
     assert_eq!(page.header_badge().label(), tr("Unreviewed"));
 }
 
-/// An inconsistent score lists its issues and refuses takes until another score is selected.
+/// An inconsistent score lists its issues and refuses takes until another score is opened.
 fn inconsistent_score() {
     let fx = Fixture::new();
     let score = fx.open_with_defaults(&support::score("bad_measure.musicxml"));
@@ -323,11 +343,9 @@ fn inconsistent_score() {
     assert!(!button.is_sensitive(), "Add Takes… must be disabled");
     assert_eq!(button.tooltip_text().unwrap(), reason);
     assert!(!page.accepts_takes());
-    let row = fx.window.score_list().widget().row_at_index(0).unwrap();
-    assert!(labels(&row).contains(&tr("Inconsistent")));
 
     let good = fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
-    select(&fx, &good.id);
+    assert_eq!(page.score(), Some(good.id.clone()));
     assert!(page.add_takes_button().is_sensitive());
     assert!(!page.consistency_banner().is_revealed());
     assert!(page.issue_rows().is_empty());
@@ -336,10 +354,15 @@ fn inconsistent_score() {
 /// The playing order differs from the written structure for a score with repeats.
 fn playing_order() {
     let fx = Fixture::new();
-    let plain = fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
-    let repeats = fx.open_with_defaults(&support::score("repeats_endings.musicxml"));
     let page = fx.window.score_page();
-    select(&fx, &repeats.id);
+    fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
+    assert_eq!(
+        page.playing_order_row().subtitle().unwrap(),
+        tr("As written, with no repeats or jumps")
+    );
+
+    let repeats = fx.open_with_defaults(&support::score("repeats_endings.musicxml"));
+    assert_eq!(page.score(), Some(repeats.id.clone()));
 
     let score = fx.session.session.score(&repeats.id).unwrap();
     let unfolded = score.unfolded.as_ref().unwrap();
@@ -358,16 +381,11 @@ fn playing_order() {
         "{written}"
     );
     assert_ne!(order, written);
-
-    select(&fx, &plain.id);
-    assert_eq!(
-        page.playing_order_row().subtitle().unwrap(),
-        tr("As written, with no repeats or jumps")
-    );
 }
 
-/// A duplicate import toasts and adds nothing, and a score with a clashing name gets a banner.
-fn duplicate_and_clash() {
+/// The loaded file says so and changes nothing; a changed file with the same title replaces it,
+/// with no question while there are no takes and no name-clash warning.
+fn already_loaded_and_changed() {
     let fx = Fixture::new();
     let first = fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
 
@@ -375,22 +393,148 @@ fn duplicate_and_clash() {
         .open_score_path(support::score("scale_g_major.musicxml"));
     click(&wait_for_dialog(&fx.window), &tr("Import"));
     fx.finish();
-    let expected = tr("This score is already open as “{title}”").replace("{title}", &first.title);
-    assert_eq!(fx.window.last_toast(), Some(expected));
-    assert_eq!(fx.scores().len(), 1, "a duplicate is not added");
+    assert_eq!(
+        fx.window.last_toast(),
+        Some(tr("This score is already loaded"))
+    );
+    assert_eq!(fx.session.session.loaded().unwrap().id, first.id);
+    assert_eq!(fx.session.session.generation(), 1);
 
     let edited = fx.open_with_defaults(&support::score("scale_g_major_edited.musicxml"));
-    assert_eq!(fx.scores().len(), 2);
-    assert_eq!(fx.window.score_list().selected(), Some(edited.id.clone()));
-    let banner = fx.window.score_page().name_clash_banner();
-    assert!(banner.is_revealed());
-    assert!(banner.title().contains(&edited.title));
-
-    select(&fx, &first.id);
-    assert!(
-        !fx.window.score_page().name_clash_banner().is_revealed(),
-        "only the score added later carries the warning"
+    assert_eq!(
+        fx.scores().len(),
+        1,
+        "there is one loaded score, never a list"
     );
+    assert_eq!(edited.title, first.title);
+    assert_eq!(fx.window.score_page().score(), Some(edited.id.clone()));
+    assert!(edited.warnings.iter().all(|w| w.code != "name_conflict"));
+}
+
+/// Opens `path` over a loaded score that has one analysed take, and answers Replace Score? by
+/// pressing `answer`. Returns the dialog's body.
+fn replace_answered(fx: &Fixture, path: &Path, answer: &str) -> String {
+    fx.window.open_score_path(path.to_path_buf());
+    click(&wait_for_dialog(&fx.window), &tr("Import"));
+    let dialog = wait_for_dialog(&fx.window);
+    assert_eq!(dialog.heading().unwrap(), tr("Replace Score?"));
+    assert_eq!(dialog.default_response().as_deref(), Some("cancel"));
+    assert_eq!(dialog.close_response(), "cancel");
+    let body = dialog.body().to_string();
+    click(&dialog, &tr(answer));
+    fx.finish();
+    body
+}
+
+/// Replace Score? names what is lost, Cancel keeps the page as it was and Replace swaps it.
+fn replace_dialog() {
+    let fx = Fixture::new();
+    let session = &fx.session.session;
+    let first = fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
+    let take = session
+        .add_takes(&first.id, &[support::media("scale_g_major.m4a")])
+        .unwrap()
+        .remove(0);
+    assert!(
+        support::run_until(Duration::from_secs(120), || {
+            session
+                .engine()
+                .unwrap()
+                .analyses(&take.id)
+                .unwrap()
+                .last()
+                .is_some_and(|a| a.state == AnalysisState::Succeeded)
+        }),
+        "the analysis did not finish"
+    );
+    support::wait_for(|| session.polling.borrow().is_none());
+    session.refresh();
+    assert_eq!(session.report_records(&take.id).len(), 1);
+    let generation = session.generation();
+    let page = fx.window.score_page();
+    assert_eq!(page.take_rows().len(), 1);
+
+    let body = replace_answered(&fx, &support::score("bad_measure.musicxml"), "Cancel");
+    assert_eq!(body, "1 take and 1 report will be lost.");
+    assert_eq!(session.loaded().unwrap().id, first.id);
+    assert_eq!(session.generation(), generation);
+    assert_eq!(page.score(), Some(first.id.clone()));
+    assert_eq!(page.take_rows().len(), 1);
+    assert_eq!(session.report_records(&take.id).len(), 1);
+    assert!(session.engine().unwrap().take(&take.id).is_ok());
+
+    replace_answered(&fx, &support::score("bad_measure.musicxml"), "Replace");
+    let new = session.loaded().unwrap();
+    assert_ne!(new.id, first.id);
+    assert_eq!(session.generation(), generation + 1);
+    assert_eq!(page.score(), Some(new.id.clone()));
+    assert_eq!(page.header_title().label(), new.title);
+    assert!(page.take_rows().is_empty());
+    assert!(session.report_records(&take.id).is_empty());
+    assert!(session.engine().unwrap().take(&take.id).is_err());
+    assert!(fx.window.take_page().is_none());
+}
+
+/// A running analysis is named in the dialog, and nothing of it shows after Replace.
+fn replace_names_running_analysis() {
+    let fx = Fixture::new();
+    let session = &fx.session.session;
+    let first = fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
+    fx.window
+        .add_takes_paths(&[support::media("scale_g_major.m4a")]);
+    assert!(
+        support::run_until(Duration::from_secs(120), || {
+            fx.window
+                .score_page()
+                .take_rows()
+                .first()
+                .is_some_and(|r| r.progress_visible())
+        }),
+        "the analysis never showed progress"
+    );
+
+    fx.window
+        .open_score_path(support::score("bad_measure.musicxml"));
+    click(&wait_for_dialog(&fx.window), &tr("Import"));
+    let dialog = wait_for_dialog(&fx.window);
+    let running = tr("{n} analysis is still running and will stop.").replace("{n}", "1");
+    assert!(dialog.body().contains(&running), "{}", dialog.body());
+    click(&dialog, &tr("Replace"));
+    fx.finish();
+
+    let new = session.loaded().unwrap();
+    assert_ne!(new.id, first.id);
+    support::settle();
+    assert!(
+        session.polling.borrow().is_none(),
+        "the old analysis is not polled"
+    );
+    assert!(fx.window.score_page().take_rows().is_empty());
+    assert_eq!(session.loaded().unwrap().take_count, 0);
+}
+
+/// A file that cannot be opened leaves the loaded score, its page and its takes alone.
+fn failed_open_keeps_page() {
+    let fx = Fixture::new();
+    let session = &fx.session.session;
+    let first = fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
+    fx.window
+        .add_takes_paths(&[support::media("scale_g_major.m4a")]);
+    let generation = session.generation();
+
+    let dir = TempDir::new("broken-open");
+    let broken = dir.path().join("broken.musicxml");
+    fs::write(&broken, "this is not xml").unwrap();
+    fx.window.open_score_path(broken);
+    click(&wait_for_dialog(&fx.window), &tr("Import"));
+    let error = wait_for_error(&fx);
+    assert!(error.contains("broken.musicxml"), "{error}");
+
+    assert_eq!(session.loaded().unwrap().id, first.id);
+    assert_eq!(session.generation(), generation);
+    assert_eq!(fx.window.score_page().score(), Some(first.id.clone()));
+    assert_eq!(fx.window.score_page().take_rows().len(), 1);
+    assert_eq!(session.engine().unwrap().takes(&first.id).unwrap().len(), 1);
 }
 
 /// Changing the review status updates every place that shows it, but not earlier reports.
@@ -406,7 +550,8 @@ fn review_status() {
     assert!(
         support::run_until(Duration::from_secs(120), || {
             session
-                .engine
+                .engine()
+                .unwrap()
                 .analyses(&take.id)
                 .unwrap()
                 .last()
@@ -437,8 +582,6 @@ fn review_status() {
     );
     assert_eq!(page.header_badge().label(), tr("Checked"));
     assert_eq!(page.review_badge().label(), tr("Checked"));
-    let row = fx.window.score_list().widget().row_at_index(0).unwrap();
-    assert!(labels(&row).contains(&tr("Checked")));
 
     let kept = session.report_by_id(&earlier.common.id).unwrap();
     assert_eq!(kept.common.score_review_status, ReviewStatus::Unreviewed);
@@ -566,7 +709,7 @@ fn score_files_untouched() {
     fx.open_with_defaults(&plain);
     fx.window.open_score_path(omr.clone());
     fx.finish();
-    assert_eq!(fx.scores().len(), 2);
+    assert_eq!(fx.scores().len(), 1, "the second score replaced the first");
 
     watch.assert_unchanged("opening the scores");
 }
@@ -614,20 +757,8 @@ fn switcher_placement() {
         support::wait_for(|| page.switcher_bar().reveals() && !page.view_switcher().is_visible()),
         "narrow: the bottom bar holds the switcher"
     );
-    assert!(fx.window.split_view().is_collapsed());
     assert!(
         support::wait_for(|| page.switcher_bar().is_mapped()),
         "the bottom bar shows"
-    );
-    let back = || {
-        descendants(page.page().upcast_ref()).into_iter().any(|w| {
-            w.downcast_ref::<gtk::Button>().is_some_and(|b| {
-                b.icon_name().as_deref() == Some("go-previous-symbolic") && b.is_mapped()
-            })
-        })
-    };
-    assert!(
-        support::wait_for(back),
-        "the score page can go back to the list when collapsed"
     );
 }

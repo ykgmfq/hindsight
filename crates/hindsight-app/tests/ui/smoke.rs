@@ -11,7 +11,10 @@ use crate::{Test, test_app};
 pub fn tests() -> Vec<Test> {
     vec![
         Test::new("smoke::empty_window_shows_empty_state", empty_window),
-        Test::new("smoke::narrow_window_collapses", narrow_window),
+        Test::new(
+            "smoke::narrow_window_keeps_the_empty_state_usable",
+            narrow_window,
+        ),
     ]
 }
 
@@ -41,7 +44,6 @@ fn empty_window() {
         tr("Open Score…")
     );
     assert!(window.empty_open_button().is_mapped());
-    assert!(!window.split_view().is_collapsed());
 
     for name in [
         actions::OPEN_SCORE,
@@ -56,10 +58,11 @@ fn empty_window() {
     }
 }
 
-/// A window of the minimum width collapses the split view.
+/// A window of the minimum width still shows the empty state and its button.
 fn narrow_window() {
     let (window, _session) = open(MIN_WIDTH, 700);
     assert_eq!(window.window().width_request(), MIN_WIDTH);
     assert!(window.window().width() <= 400);
-    assert!(support::wait_for(|| window.split_view().is_collapsed()));
+    assert!(support::wait_for(|| window.empty_open_button().is_mapped()));
+    assert!(window.shows_empty_state());
 }

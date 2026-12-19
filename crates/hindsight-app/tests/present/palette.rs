@@ -1,6 +1,6 @@
 //! `present::palette`: contrast and distinctness of the mark colours.
 
-use hindsight_app::present::palette::{ROLES, Rgba, Style, canvas, colour};
+use hindsight_app::present::palette::{ROLES, Rgba, Style, canvas, card, colour};
 use hindsight_notation::Role;
 
 const STYLES: [Style; 3] = [Style::Light, Style::Dark, Style::HighContrast];
@@ -37,6 +37,24 @@ fn every_role_has_contrast_of_three_to_one_against_the_canvas_in_every_style() {
             assert!(ratio >= 3.0, "{style:?} {role:?}: {ratio:.2}");
         }
     }
+}
+
+#[test]
+fn every_role_has_contrast_of_three_to_one_against_the_card_of_the_details_in_every_style() {
+    for style in STYLES {
+        for role in ROLES {
+            let ratio = contrast(colour(style, role), card(style));
+            assert!(ratio >= 3.0, "{style:?} {role:?}: {ratio:.2}");
+        }
+    }
+}
+
+#[test]
+fn the_card_is_light_in_light_and_high_contrast_and_dark_in_dark() {
+    assert!(luminance(card(Style::Light)) > 0.5);
+    assert!(luminance(card(Style::HighContrast)) > 0.5);
+    assert!(luminance(card(Style::Dark)) < 0.1);
+    assert_eq!(card(Style::Dark).a, 1.0);
 }
 
 #[test]

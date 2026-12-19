@@ -1,25 +1,24 @@
-//! Numbers as the player reads them: the shown value is the rounded value, so a figure that
-//! rounds to zero never carries a sign and two figures that look equal are equal.
+//! Numbers as the player reads them: whole cents, milliseconds to the nearest 10 and whole
+//! percent. The shown value is the rounded value, so a figure that rounds to zero never carries a
+//! sign and two figures that look equal are equal.
 
 use crate::i18n::{ptr, tr};
 
 const MISSING: &str = "\u{2013}";
 
-/// `v` scaled and rounded to a whole number, or `None` for a value that is not finite.
-fn fixed(v: f64, scale: f64) -> Option<i64> {
-    v.is_finite().then(|| (v * scale).round() as i64)
-}
+/// The finest step cents are shown in.
+pub const CENTS_STEP: f64 = 1.0;
 
-/// Tenths as a decimal; a zero never carries a sign.
-fn tenths_text(t: i64, signed: bool) -> String {
-    let sign = if t < 0 {
-        "-"
-    } else if t > 0 && signed {
-        "+"
-    } else {
-        ""
-    };
-    format!("{sign}{}.{}", t.abs() / 10, t.abs() % 10)
+/// The finest step milliseconds are shown in: the onset detection works on frames of about 10 ms.
+pub const MS_STEP: f64 = 10.0;
+
+/// The finest step percentages are shown in.
+pub const PERCENT_STEP: f64 = 1.0;
+
+/// `v` as a number of `step`s, rounded half away from zero, or `None` for a value that is not
+/// finite.
+fn steps(v: f64, step: f64) -> Option<i64> {
+    v.is_finite().then(|| (v / step).round() as i64)
 }
 
 /// A whole number; a zero never carries a sign.
@@ -32,79 +31,86 @@ fn whole_text(n: i64, signed: bool) -> String {
     }
 }
 
+/// `v` in `step`s as text, or the dash.
+fn text(v: f64, step: f64, signed: bool) -> String {
+    steps(v, step).map_or_else(
+        || MISSING.to_string(),
+        |n| whole_text(n * step as i64, signed),
+    )
+}
+
+/// `v` in `step`s as text with a unit template, or the dash.
+fn text_with_unit(v: f64, step: f64, signed: bool, template: String) -> String {
+    match steps(v, step) {
+        Some(n) => with_unit(whole_text(n * step as i64, signed), template),
+        None => MISSING.to_string(),
+    }
+}
+
 /// Puts `text` into the `{value}` placeholder of a translated unit template.
 fn with_unit(text: String, template: String) -> String {
     template.replace("{value}", &text)
 }
 
-/// Cents at the displayed precision of 0.1, as tenths of a cent.
-pub fn cents_tenths(v: f64) -> i64 {
-    fixed(v, 10.0).unwrap_or(0)
+/// Cents as shown, in whole cents. Zero for a value that is not finite.
+pub fn cents_step(v: f64) -> i64 {
+    steps(v, CENTS_STEP).unwrap_or(0) * CENTS_STEP as i64
 }
 
-/// Milliseconds at the displayed precision of 1.
-pub fn ms_whole(v: f64) -> i64 {
-    fixed(v, 1.0).unwrap_or(0)
+/// Milliseconds as shown, to the nearest 10. Zero for a value that is not finite.
+pub fn ms_step(v: f64) -> i64 {
+    steps(v, MS_STEP).unwrap_or(0) * MS_STEP as i64
 }
 
-/// A deviation in cents with its sign: `+12.3`, `-4.0`, `0.0`.
+/// A deviation in cents with its sign: `+12`, `-4`, `0`.
 pub fn cents(v: f64) -> String {
-    fixed(v, 10.0).map_or_else(|| MISSING.to_string(), |t| tenths_text(t, true))
+    text(v, CENTS_STEP, true)
 }
 
-/// A magnitude in cents, such as a spread: `4.2`.
+/// A magnitude in cents, such as a spread: `4`.
 pub fn cents_unsigned(v: f64) -> String {
-    fixed(v, 10.0).map_or_else(|| MISSING.to_string(), |t| tenths_text(t, false))
+    text(v, CENTS_STEP, false)
 }
 
-/// A deviation in cents with its unit: `-18.0 cents`.
+/// A deviation in cents with its unit: `-18 cents`.
 pub fn cents_text(v: f64) -> String {
-    match fixed(v, 10.0) {
-        Some(t) => with_unit(tenths_text(t, true), tr("{value} cents")),
-        None => MISSING.to_string(),
-    }
+    text_with_unit(v, CENTS_STEP, true, tr("{value} cents"))
 }
 
-/// An onset deviation in milliseconds with its sign: `+12`, `-5`, `0`.
+/// An onset deviation in milliseconds with its sign, to the nearest 10: `+10`, `-20`, `0`.
 pub fn ms(v: f64) -> String {
-    fixed(v, 1.0).map_or_else(|| MISSING.to_string(), |n| whole_text(n, true))
+    text(v, MS_STEP, true)
 }
 
-/// A magnitude in milliseconds: `13`.
+/// A magnitude in milliseconds, to the nearest 10: `20`.
 pub fn ms_unsigned(v: f64) -> String {
-    fixed(v, 1.0).map_or_else(|| MISSING.to_string(), |n| whole_text(n, false))
+    text(v, MS_STEP, false)
 }
 
-/// An onset deviation in milliseconds with its unit: `+31 ms`.
+/// An onset deviation in milliseconds with its unit, to the nearest 10: `+30 ms`.
 pub fn ms_text(v: f64) -> String {
-    match fixed(v, 1.0) {
-        Some(n) => with_unit(whole_text(n, true), tr("{value} ms")),
-        None => MISSING.to_string(),
-    }
+    text_with_unit(v, MS_STEP, true, tr("{value} ms"))
+}
+
+/// A magnitude in milliseconds with its unit, to the nearest 10: `20 ms`. The direction is
+/// already in the words it joins.
+pub fn ms_magnitude_text(v: f64) -> String {
+    text_with_unit(v.abs(), MS_STEP, false, tr("{value} ms"))
 }
 
 /// A tempo in quarter notes per minute, whole: `72 qpm`.
 pub fn qpm(v: f64) -> String {
-    match fixed(v, 1.0) {
-        Some(n) => with_unit(whole_text(n, false), tr("{value} qpm")),
-        None => MISSING.to_string(),
-    }
+    text_with_unit(v, 1.0, false, tr("{value} qpm"))
 }
 
-/// A share in percent: `12.3%`.
+/// A share in percent, whole: `12%`.
 pub fn percent(v: f64) -> String {
-    match fixed(v, 10.0) {
-        Some(t) => with_unit(tenths_text(t, false), tr("{value}%")),
-        None => MISSING.to_string(),
-    }
+    text_with_unit(v, PERCENT_STEP, false, tr("{value}%"))
 }
 
-/// A change in percent with its sign, such as tempo drift: `+3.2%`.
+/// A change in percent with its sign, such as tempo drift: `+3%`.
 pub fn percent_signed(v: f64) -> String {
-    match fixed(v, 10.0) {
-        Some(t) => with_unit(tenths_text(t, true), tr("{value}%")),
-        None => MISSING.to_string(),
-    }
+    text_with_unit(v, PERCENT_STEP, true, tr("{value}%"))
 }
 
 /// The sample size beside a figure: `n = 34`.

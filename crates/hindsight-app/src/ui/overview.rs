@@ -2,7 +2,7 @@
 //! It needs no gate of its own, because the engine leaves unrated takes out and counts them
 //! under `excluded.unrated`.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use gtk4 as gtk;
 use gtk4::prelude::*;
@@ -13,6 +13,7 @@ use libadwaita::prelude::*;
 use crate::i18n::{ntr, tr};
 use hindsight_app::present::errors::unreviewed_notice_words;
 use hindsight_app::present::format;
+use hindsight_app::present::onset::{byline, note_fraction, spread_fraction};
 
 /// Widget names, so tests can find widgets by name.
 pub mod names {
@@ -45,6 +46,8 @@ pub struct Overview {
     low_sample: adw::Banner,
     page: adw::PreferencesPage,
     groups: std::rc::Rc<RefCell<Vec<adw::PreferencesGroup>>>,
+    /// Whether each group's rhythm line gets its milliseconds underneath.
+    milliseconds: std::rc::Rc<Cell<bool>>,
 }
 
 impl Default for Overview {
@@ -89,12 +92,19 @@ impl Overview {
             low_sample,
             page,
             groups: Default::default(),
+            milliseconds: Default::default(),
         }
     }
 
     /// The stack to put into a container.
     pub fn widget(&self) -> &gtk::Stack {
         &self.root
+    }
+
+    /// Sets whether the milliseconds show under the rhythm line; it applies to the next
+    /// [`set_aggregate`](Overview::set_aggregate).
+    pub fn set_show_milliseconds(&self, show: bool) {
+        self.milliseconds.set(show);
     }
 
     /// The banner that carries the engine's unreviewed-score notice.
@@ -149,7 +159,7 @@ impl Overview {
             ),
         ] {
             if !stats.is_empty() {
-                self.add_group(stats_group(&title, stats, key));
+                self.add_group(stats_group(&title, stats, key, self.milliseconds.get()));
             }
         }
         self.add_group(left_out_group(report));
@@ -243,23 +253,45 @@ fn stat_text(label: &str, stat: &Stat, mean: fn(f64) -> String, sd: fn(f64) -> S
         .replace("{n}", &format::n_label(stat.n))
 }
 
-/// The two lines under a group's key: intonation, then rhythm.
-fn group_subtitle(stat: &GroupStat) -> String {
-    [
+/// The lines under a group's key: intonation, then rhythm against the written music, then the
+/// rhythm in milliseconds when `milliseconds` is on.
+fn group_subtitle(stat: &GroupStat, milliseconds: bool) -> String {
+    let mut lines = vec![
         stat_text(
             &tr("Intonation: mean {mean}, sd {sd}, {n}"),
             &stat.intonation_cents,
             format::cents_text,
             format::cents_unsigned,
         ),
-        stat_text(
-            &tr("Rhythm: mean {mean}, sd {sd}, {n}"),
+        rhythm_text(&stat.rhythm_beats),
+    ];
+    if milliseconds && stat.rhythm_ms.n > 0 {
+        lines.push(stat_text(
+            &tr("In milliseconds: mean {mean}, sd {sd}"),
             &stat.rhythm_ms,
-            format::ms_text,
+            byline,
             format::ms_unsigned,
-        ),
-    ]
-    .join("\n")
+        ));
+    }
+    lines.join("\n")
+}
+
+/// The rhythm line: the mean and spread as fractions of a note, a dash where the engine gave
+/// none.
+fn rhythm_text(stat: &Stat) -> String {
+    let dash = format::cents_unsigned(f64::NAN);
+    tr("Rhythm: mean {mean}, sd {sd}, {n}")
+        .replace(
+            "{mean}",
+            &stat
+                .mean
+                .map_or_else(|| dash.clone(), |beats| note_fraction(beats).words),
+        )
+        .replace(
+            "{sd}",
+            &stat.sd.map_or(dash, |beats| spread_fraction(beats).words),
+        )
+        .replace("{n}", &format::n_label(stat.n))
 }
 
 /// The key of a group that needs no translation.
@@ -268,10 +300,15 @@ fn key_as_is(key: &str) -> String {
 }
 
 /// One row per key of a grouping, such as by pitch; `key` words the key.
-fn stats_group(title: &str, stats: &[GroupStat], key: fn(&str) -> String) -> adw::PreferencesGroup {
+fn stats_group(
+    title: &str,
+    stats: &[GroupStat],
+    key: fn(&str) -> String,
+    milliseconds: bool,
+) -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::builder().title(title).build();
     for stat in stats {
-        group.add(&row(&key(&stat.key), &group_subtitle(stat)));
+        group.add(&row(&key(&stat.key), &group_subtitle(stat, milliseconds)));
     }
     group
 }
