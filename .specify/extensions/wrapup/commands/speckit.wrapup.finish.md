@@ -37,6 +37,8 @@ End state of `<feature_dir>/`:
   Nothing else.
 - Everything else: deleted.
 
+Tests that no longer trace to the living spec are pruned too, so the suite describes the delivered feature.
+
 Plus new files under `<adr_dir>/`.
 
 ## Steps
@@ -143,6 +145,7 @@ After rewriting, diff old vs new and list anything dropped in the final report.
 - Every machine-consumed file still exists and is not on the delete list.
 - The new `spec.md` links resolve (ADRs, kept schemas).
 - Re-run `test_command` if any non-feature file will change in step 6.
+- Step 7 may delete tests; nothing in the new `spec.md` may rely on a test that is about to go.
 
 ### 6. Delete supporting files
 
@@ -151,7 +154,30 @@ Delete every file inventoried as source material and not machine-consumed or kep
 Then delete `.specify/feature.json` with plain `rm -f` (it is gitignored), so the next feature cannot inherit a stale pointer to this one.
 Do not touch anything else in `.specify/`, `specs/` of other features, or the constitution.
 
-### 7. Repair dangling references
+### 7. Prune tests that no longer deliver value
+
+The suite grew while the feature was built, and iterations left tests that still pass but assert incidental behaviour the delivered feature never promised.
+Judge each test against the **final** `spec.md`, the ADRs and the code as it stands, not against the plan it was written for.
+Scope: tests added or changed on the feature branch (`git diff --name-only $(git merge-base HEAD <default branch>)..HEAD` over the test directories, plus manual test docs); leave older tests alone.
+
+A test is a **deletion candidate** when it:
+
+- pins incidental behaviour (an earlier iteration's wording, layout, threshold, internal structure or call order) that no FR, SC, scenario, edge case or ADR consequence asks for,
+- is fully subsumed by another test that checks the same requirement at least as strongly.
+
+**Keep** a test when it guards a requirement, scenario or edge case in the living spec, a "must stay true" consequence of an ADR, or a bug that was actually fixed.
+When in doubt, keep it and mention it in the report.
+
+Procedure:
+
+1. List the candidates, each with the reason and the spec item (or lack of one) it was judged against.
+2. If deleting a candidate would leave a requirement or scenario with no other test, keep it.
+3. Only delete **atomic** tests: a whole test function, case or file that stands alone.
+   Never edit, rewrite or loosen a test, and never touch shared helpers, fixtures or other tests.
+   If removing a test would orphan something or needs any further edit, keep it and mention it in the report.
+   Because removal leaves nothing else changed, this step needs no extra test run (step 8 runs the suite anyway).
+
+### 8. Repair dangling references
 
 Search the repo (excluding build output and `.git/`) for references to every deleted file, e.g.
 `grep -rnE "plan\.md|tasks\.md|research\.md|data-model\.md|quickstart\.md|checklists/" . --exclude-dir=.git -I`
@@ -164,12 +190,13 @@ plus the names of any deleted contract files.
 - Run `post_edit_command`, since string literals in asserts may have changed.
 - Re-run `test_command`.
 
-### 8. Report
+### 9. Report
 
 Output, briefly:
 
 - ADRs created (number, title), or "none warranted".
 - Files deleted; files kept and why.
+- Tests removed, each with the reason; tests that were questionable but kept.
 - Requirements/scenarios dropped or merged during the rewrite.
 - References repaired.
 - Test result.
