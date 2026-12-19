@@ -201,7 +201,7 @@ fn many_pages(fs: &FullscreenScore) -> usize {
     count
 }
 
-/// The action follows the contract's four conditions, and the header button the Score view.
+/// The action follows the conditions of FR-037, and the header button the Score view.
 fn action_states() {
     let fx = Fixture::new();
     assert!(!enabled(&fx, actions::FULLSCREEN_SCORE), "no score loaded");

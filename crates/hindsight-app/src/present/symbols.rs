@@ -1,7 +1,7 @@
 //! What each figure of a note's details shows: a scale with a marker or a status symbol with its
 //! word, and the plain words that are its tooltip and its announced text. Widget-free;
 //! `ui::scale_gauge` and `ui::symbol_icon` draw what they are given. The rules and the wording are
-//! those of the detail-symbols contract.
+//! those of FR-038 and FR-039 of the desktop app spec.
 
 use hindsight_core::MatchStatus;
 use hindsight_notation::Role;

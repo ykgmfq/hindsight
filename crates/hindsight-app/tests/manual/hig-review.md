@@ -29,7 +29,7 @@ Reviewer: ____  Date: ____  Build: ____  GNOME / libadwaita: ____
 - [ ] Toasts and banners carry only information that is safe to miss, and nothing the player must act on disappears by itself.
 
 ### File choosers
-- [ ] Choosers are `GtkFileDialog` and so portal-aware, with the filters named in the contract.
+- [ ] Choosers are `GtkFileDialog` and so portal-aware, with the filters named in the spec.
 - [ ] Takes allow multiple selection, and scores allow one file.
 - [ ] No path or file name is typed into the app.
 
@@ -51,7 +51,7 @@ Reviewer: ____  Date: ____  Build: ____  GNOME / libadwaita: ____
 - [ ] With ear training on and the take unrated, neither the panel nor the header shows any figure.
 
 ### Keyboard (FR-030)
-- [ ] Every function can be done with the keyboard alone, using the shortcuts in the contract.
+- [ ] Every function can be done with the keyboard alone, using the shortcuts in the spec.
 - [ ] Tab and Shift+Tab visit every control in reading order, and focus is always visible.
 - [ ] No keyboard trap, in the canvas or any dialog.
 - [ ] Ctrl+? shows a shortcuts window that lists every shortcut.
@@ -130,7 +130,7 @@ Record the final cut-offs in the spec (`specs/002-desktop-app/spec.md`, Deviatio
 ## 4. Full-screen score on a real desktop (FR-037)
 
 The headless test compositor cannot show these.
-Run on GNOME with the fixture score `suite_prelude.musicxml` (several pages at the window size), and walk through steps 2 to 8 of section 3b of `specs/002-desktop-app/quickstart.md`.
+Run on GNOME with the fixture score `suite_prelude.musicxml` (several pages at the window size), and check each item below.
 
 - [ ] F11 and the **Full Screen** header button fill the screen with one page and a one-line status (title, review status, "Page n of m"); nothing else is on screen, and the page does not move by itself over a minute.
 - [ ] The page keys, the click zones and a touch tap all turn the page, and the first and last pages stop quietly.
@@ -144,7 +144,7 @@ Run on GNOME with the fixture score `suite_prelude.musicxml` (several pages at t
 ## 5. Symbols in the note details (FR-038, FR-039)
 
 The headless test compositor cannot show these.
-Run on an analysed take with a flat or sharp note, an early or late note, a wrong-pitch note and a missed note, and walk through section 3c of `specs/002-desktop-app/quickstart.md`.
+Run on an analysed take with a flat or sharp note, an early or late note, a wrong-pitch note and a missed note, and check each item below.
 
 - [ ] Hovering a figure in the details shows its words as a tooltip ("17 cents flat", "1/16 note early", "Wrong pitch"), and so does pressing Tab until the figure has focus.
 - [ ] Orca reads the words of each figure and not the scales or the names of the symbols (no "scale", "triangle", "chevron", "dot" or "ring"), in the panel and in the line under the notation; blank slots are not read and take no focus.
@@ -153,7 +153,7 @@ Run on an analysed take with a flat or sharp note, an early or late note, a wron
 - [ ] The scales and the symbols follow the text scale (try 150 % and 200 %), and no row is cut off; at the largest scale the target ring and the marker still tell apart.
 - [ ] At 360 px wide the line under the notation shows both small scales, wrapping onto a second row rather than dropping one or reaching past the window.
 - [ ] A value past an end of the range in use (cents beyond the span, an onset past 1/8 note on the narrow range or past 1/4 note on the normal one) puts the marker on that end with the heavier end-stop, and the tooltip keeps the true amount.
-- [ ] Clicking quickly through notes at a real frame rate moves nothing: the side panel and the line under the notation keep their size, and every scale and status keeps its place, whether the note was played once, several times or missed, and with nothing selected.
+- [ ] Clicking quickly through notes at a real frame rate moves nothing but the details area: the tiles and the notation keep their place, and the details show one block per playing of the selected note, whether it was played once, several times or missed, and the prompt with nothing selected.
 - [ ] Resizing the window by hand from wide to 360 px moves the label and the status word onto the next line before any scale is shortened, and the break falls at the same width for every note.
 - [ ] The three cents ranges (narrow, normal, wide) and the two onset ranges (narrow, normal) in Preferences change only the tick spacing; the scales keep their length and stay readable at a large text scale and in the dark and high-contrast styles.
 - [ ] With the milliseconds switch on, the tooltip of an onset on keyboard focus reads the fraction and the milliseconds, and nothing visible changes size.

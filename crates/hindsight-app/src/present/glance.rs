@@ -1,5 +1,5 @@
 //! A take report in three tiles: concert pitch, tempo and accuracy. Reads only the report; the
-//! rules and wording are those of the glance contract.
+//! rules and wording are those of FR-034 and FR-035 of the desktop app spec.
 
 use hindsight_core::{Outcome, SectionPassTempo, TakeReport};
 

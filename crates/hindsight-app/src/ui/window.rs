@@ -546,7 +546,7 @@ impl Window {
             .and_then(|a| a.downcast::<gio::SimpleAction>().ok())
     }
 
-    /// Enables the full-screen action by the contract's four conditions: a score is loaded, the
+    /// Enables the full-screen action by the conditions of FR-037: a score is loaded, the
     /// Score view is shown on the Score page, and no import is running. Inside the mode it is
     /// always enabled, since it is the way out.
     fn update_fullscreen_action(&self) {

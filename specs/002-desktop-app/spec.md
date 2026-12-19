@@ -1,8 +1,7 @@
 # Desktop App
 
-**Status**: Living spec (delivered 2026-12-15)
+**Status**: Living spec (delivered 2026-12-19)
 **Origin**: 002-desktop-app
-**Revision**: 2026-12-18, one loaded score instead of a score list, no Notes view, a take page that is one view with an at-a-glance panel instead of a stack of figures. This text leads; the code follows.
 
 ## Overview
 
@@ -16,40 +15,6 @@ The app presents it.
 The app does not record: the player records with a tool of their choice and gives the app the finished audio or video file.
 
 The app is a native executable built from source for the GNOME desktop on Linux.
-
-## Clarifications
-
-### Session 2026-12-18
-
-- Q: Should a selected note's onset deviation be shown as a note fraction beside the milliseconds, or instead of them? → A: As a note fraction only, with a Preferences switch that adds the milliseconds as a byline.
-- Q: How finely should the note fraction be rounded, and what is shown below that? → A: Nearest of 1/4, 1/8, 1/16 and 1/32 note; under 1/64 note reads "on the beat".
-- Q: Should the onset chevron's size follow the same note fractions as the details text? → A: Yes; tiers 1/32 or on the beat, 1/16, 1/8, 1/4 or over.
-- Q: Should the overall report show its onset figures as note fractions too? → A: Group means and spread, yes (milliseconds as a byline when the preference is on); the engine's findings keep the engine's wording.
-- Q: How should the Overview show a group's onset mean and spread as note fractions? → A: The mean uses the single-note wording and rounding, with direction; the spread is a size, written with "±" on the same rounding grid.
-
-### Session 2026-12-19
-
-- Q: While the full-screen score is shown, should the screen still carry a small line with the score's review status and the page number? → A: Yes; a thin, quiet line at the bottom edge shows the title, the review status (all three states) and "Page n of m", and nothing else.
-- Q: How should the player turn pages in the full-screen score? → A: By keys (→, Page Down or Space for next; ← or Page Up for previous; Home and End for first and last) and by a click or tap on the right or left part of the screen; the first and last pages stop, nothing wraps around.
-- Q: How should the player enter and leave the full-screen score? → A: Enter with a **Full Screen** header button or F11 from the Score view of a loaded score; leave with Escape or F11, back to the window as it was.
-- Q: Which page or place in the score should be shown when the player enters or leaves the full-screen score? → A: Entering opens the page holding the first system visible in the window; leaving returns the Score view to the first system of the page last shown.
-- Q: On a wide screen, should the full-screen score show one page at a time or two pages side by side? → A: Always one page at a time; the systems wrap to the full screen width and the page holds as many systems as fit the screen height.
-- Q: In which places should direction symbols and status symbols appear in the note details? → A: Only in the selected note's details (the side panel and the one-line version under the notation); the Overview, take states, outcomes and review status stay as they are.
-- Q: What should the direction symbols in the details look like? → A: The notation's shapes and hues at one fixed size (▲ sharp, ▼ flat, ◀ early, ▶ late, a neutral dot for "on the beat"), before the value; and the onset's note fraction is written as the note symbol of that value instead of "1/16". (Superseded: the direction symbols by the scales, and the note symbol by the tooltip, in the later answers of this session.)
-- Q: What symbols should the three match statuses get in the details? → A: The notation's marks: ✓ Correct, a solid ring ○ Wrong pitch, a dashed ring ◌ Missed, before the word.
-- Q: Should the status words also leave the visible details? → A: No; the status keeps its word beside its symbol (the two rings look alike), and the word is the tooltip too.
-- Q: How precise should numbers be across the app? → A: Only as fine as a cellist can use and the analysis can support: whole cents, milliseconds to the nearest 10, whole qpm, whole percent, whole Hz; a figure that rounds to zero shows no sign or direction (FR-039).
-- Q: Should the direction words (early, late, sharp, flat, on the beat) stay in the visible details? → A: No; the symbol carries the direction, and the plain words are the value's tooltip on hover and keyboard focus.
-- Q: Should the onset wording keep the "about" qualifier ("about 1/16 note early")? → A: No; every figure is an approximation, so it reads "1/16 note early" everywhere, in the details, the screen-reader text and the Overview.
-- Q: Where should a scale with a target marker replace the direction symbols (▲ ▼ ◀ ▶ and the neutral dot)? → A: In the selected note's details only (the side panel and the one-line version); the notation keeps its triangle and chevron marks.
-- Q: What range and markings should the two scales have? → A: Cents ±50 with a tick every 10 cents; onset ±1/4 note with ticks at 1/32, 1/16, 1/8 and 1/4 on each side; ticks only, no labels; a value beyond the end sits at the end with an end-stop mark.
-- Q: When the panel is hidden, should the one-line details under the notation show both scales or only the figures? → A: Both scales in small form with the status symbol (the figures were dropped later in this session); the line wraps onto a second row when the window is too narrow.
-- Q: When a note was played more than once, how should the details keep the same height while the player clicks from note to note? → A: The area for the playings is sized once per take for the most playings any note has (up to a named cap, scrolling beyond); unused rows stay blank.
-- Q: Once the text beside the scales is gone, where does the player read a note's exact amounts? → A: Only in the value's tooltip and the screen-reader text; nothing is written beside the scales. The millisecond switch adds milliseconds to those and, in the Overview, as a byline. (This also removes the note symbol written in the details, and the figures beside the scales, of the answers above.)
-- Q: When the window is resized, what gives way first in the details? → A: The details break before the scale: the label and the status word wrap to the next line, and a scale always keeps its full drawn length; the break depends only on the width.
-- Q: How should the logarithmic onset scale be laid out? → A: Each doubling of the onset value is one equal step: the target is 1/64 note or less ("on the beat"), then ticks at 1/32, 1/16, 1/8 and 1/4 per side, evenly spaced; the marker snaps to the tick of the rounded step.
-- Q: Should the scales' range be selectable, and what should the presets change? → A: Yes, in Preferences, as narrow, normal (default) and wide presets for both scales: the drawn length is constant and the outermost value changes (cents ±25, ±50, ±100; onset ±1/8, ±1/4).
-- Q: How should the wide preset treat the onset scale? → A: The onset scale has no wide option: it offers two ranges, narrow (±1/8) and normal (±1/4), set by its own Preferences setting next to the cents scale's three.
 
 ## Screens and navigation
 
@@ -238,7 +203,7 @@ Comparing one's own judgement with the measured result trains the ear; the const
 - **FR-008**: The app MUST show the written structure and the unfolded playing order of a score.
 - **FR-009**: Opening the file that is already loaded MUST say so and change nothing.
 - **FR-033**: The app MUST work on one loaded score at a time and MUST NOT offer a list of scores.
-  The engine session lives exactly as long as that score: opening another score starts a new session and ends the old one, so nothing of a replaced score survives.
+  Nothing of a replaced score survives, neither its takes, ratings and reports nor the stored copies of its recordings, and opening the same file again starts that score afresh ([ADR 0028](../../docs/adr/0028-an-engine-lives-exactly-as-long-as-its-score.md)).
   Opening a score replaces the loaded one, but only after the import has succeeded: a failed or cancelled open MUST leave the loaded score, its takes, ratings and reports untouched.
   When the loaded score has takes, ratings or reports, or an analysis is running, the app MUST first say what would be lost, in the wording of FR-027, and offer Cancel (the default) and a destructive Replace.
 
@@ -272,7 +237,7 @@ Comparing one's own judgement with the measured result trains the ear; the const
   The Hz value is arithmetic on the engine's offset and changes nothing the engine reports.
   With ear training on, it is shown only after the rating (FR-023).
 - **FR-034**: The take page MUST be one view: the notation with a side panel on its start side, holding an at-a-glance panel of three tiles and, below the tiles, the selected note's details.
-  Selecting a note never replaces the tiles, moves the notation or changes the size or position of anything in the panel (FR-038), and in a normal window the notation, the tiles and the details are visible together.
+  Selecting a note never replaces the tiles or moves the notation, and in a normal window the notation, the tiles and the details are visible together.
   The player can hide and show the panel (F9 or a header button), and the panel starts shown in a wide window and hidden in a narrow one, where it opens over the notation.
   While it is hidden, the header MUST show the concert pitch (FR-035) and a selected note's details MUST appear in one line under the notation, so nothing in FR-016 depends on the panel being open.
   Each tile carries one large figure or word and one short phrase, and the at-a-glance panel MUST NOT contain tables or lists of sections, passes, notes or categories.
@@ -283,24 +248,24 @@ Comparing one's own judgement with the measured result trains the ear; the const
 
 - **FR-036**: A note's onset deviation MUST be shown relative to the written music, as a fraction of a whole note with its direction (for example "1/32 note late"), not as milliseconds.
   The wording never says "about": every figure is an approximation, so the qualifier adds nothing.
-  The fraction is the engine's onset deviation in quarter-note beats at the note's local tempo (`onset_deviation_beats`, see Assumptions), divided by 4 into a fraction of a whole note by the app.
+  The fraction comes from the engine's onset deviation measured in beats at the note's own local tempo, so a fast and a slow passage with the same error in milliseconds read differently, as they do in the score ([ADR 0027](../../docs/adr/0027-onset-beats-use-the-fitted-local-tempo.md)).
   A Preferences switch, off by default, adds the milliseconds to the value's tooltip and the screen-reader text (for example "1/16 note early, 20 ms", FR-039) and, in the Overview, as a byline under the fraction; the setting applies at once everywhere it is shown.
   The fraction is rounded to the nearest of 1/4, 1/8, 1/16 and 1/32 note; a deviation under 1/64 note reads "on the beat" with no direction, and one over 1/4 note reads "over 1/4 note early" or "late".
-  These cut-offs are named presentation constants, adjustable from the usability test (SC-008), and change nothing the engine reports.
+  These cut-offs are tuning, adjustable from the usability test (SC-008), and change nothing the engine reports.
   Where the engine gives no fraction for a note, the app shows no onset value for it.
-  In the Overview, a group's mean reads like a note's figure (rounded the same way, with direction, "on the beat" under 1/64 note), and its spread is a size without direction (for example "±1/16 note", "±1/64 note" for anything under 1/64 note, "over ±1/4 note" above 1/4 note), from the engine's `rhythm_beats` statistics.
+  In the Overview, a group's mean reads like a note's figure (rounded the same way, with direction, "on the beat" under 1/64 note), and its spread is a size without direction (for example "±1/16 note", "±1/64 note" for anything under 1/64 note, "over ±1/4 note" above 1/4 note), from the engine's per-group statistics in beats.
 
 - **FR-038**: In the selected note's details (the side panel and the one-line version under the notation, and nowhere else), the cents and the onset MUST each be shown on a simple scale with markings and a target marker in the middle, and the match status (correct, wrong pitch, missed) MUST carry a symbol, so the details can be read at a glance without reading the words.
   The direction words ("early", "late", "sharp", "flat", "on the beat") are not written in the visible details: the scale carries the direction.
   The plain words are the tooltip of the value, shown on hover and on keyboard focus, for example "1/16 note early" on the onset and "17 cents flat" on the cents.
   The text announced to screen readers stays words only, so nothing depends on the tooltip (FR-030).
   The Overview, the take states, the outcomes and the review status are not changed by this requirement.
-  The scale takes the place of the direction symbols (▲ ▼ ◀ ▶ and the neutral dot); the notation's triangle and chevron marks (Deviation marks) are unchanged.
+  The scale carries the direction, so no direction symbols (▲ ▼ ◀ ▶, a neutral dot) are shown; the notation's triangle and chevron marks (Deviation marks) are unchanged.
   Each scale is a horizontal line with ticks and a target marker fixed in the middle: flat and early lie to its left, sharp and late to its right, and the note's value is a second marker placed on the line.
   The cents scale is linear; the onset scale is logarithmic: the target stands for 1/64 note or less ("on the beat"), and ticks follow on each side, each one doubling of the onset value and one equal step further out, so the target and the ticks are evenly spaced.
   Two Preferences settings, **Cents scale range** and **Onset scale range**, set the outermost value of each scale; the drawn length of each scale is the same in every option, so a narrower range spreads the ticks further apart.
   The cents scale offers three options, narrow, normal (the default) and wide; the onset scale offers two, narrow and normal (the default), and no wide option.
-  The values (named presentation constants, adjustable from the usability test, SC-008) are:
+  The values (tuning, adjustable from the usability test, SC-008) are:
 
   | Option | Cents (linear, a tick every fifth of the range) | Onset (logarithmic, ticks at note fractions) |
   |---|---|---|
@@ -315,15 +280,19 @@ Comparing one's own judgement with the measured result trains the ear; the const
   A value beyond an end of its scale sits at that end, with an end-stop mark, and its tooltip still gives the true amount.
   The one-line version under the notation shows both scales in small form and the status symbol, likewise without figures; the line wraps onto a second row where the window is too narrow, so no scale is dropped.
   Where a note was played more than once, each playing has its own pair of scales.
-  The details keep one fixed height while the player clicks from note to note: the area for the playings is sized once per take for the most playings any note of that take has, up to a named cap (a presentation constant) beyond which it scrolls, and rows a note does not need stay blank.
-  Selecting a note changes only the values in the rows, never the number of rows, their height or the position of anything in the panel; a value the engine did not give keeps its place and shows a dash.
-  When the window or the panel is made narrower, the details break before a scale is squeezed: whatever shares a line with a scale (its label, the status word) moves to the next line first, and a scale keeps its full drawn length and is never shortened or clipped.
-  Where the line breaks depends only on the width, so it is the same for every note and the details stay stable while the player clicks through them.
+  The details show only the playings of the selected note, one block each, below the tiles: a note played once shows one block, a note played several times shows one per playing, and with no note selected the area says "Select a note to see how it was played".
+  Selecting a note changes the details area only; the tiles and the notation stay where they are.
+  A value the engine did not give keeps its row and shows a dash.
+  When the window or the panel is made narrower, the details break before a scale is squeezed: whatever shares a line with a scale (its label, the status word) moves to the next line first, and a scale keeps its full drawn length and is never shortened or clipped; in the open panel a scale fills the width of its row.
+  Where the line breaks depends only on the width, so it is the same for every note.
   The cents keep their sign in the tooltip and the screen-reader text.
   A value the engine did not give shows a dash and no scale.
   The match status keeps its word after its symbol: ✓ Correct, ○ Wrong pitch (the notation's circled notehead) and ◌ Missed (its dashed ring), so the three differ in shape and not only in hue.
   Unlike the direction words, the status word stays visible, because the two rings are close in shape at small sizes.
   The screen-reader text and the Overview write the fraction and the milliseconds in words and figures.
+  The details are announced as words only, for example "Deviation (cents): 17 cents flat. Onset: 1/16 note early. Status: Wrong pitch", never as the names of scales or symbols; a value the engine did not give reads "–".
+  The scales and symbols are drawn by the app, so they need no music or symbol font ([ADR 0030](../../docs/adr/0030-note-details-are-drawn-widgets-not-text-or-stock-widgets.md)).
+  The details area, the break before a scale and the logarithmic onset scale with its range presets are recorded in [ADR 0031](../../docs/adr/0031-note-details-show-the-selected-notes-playings.md) and [ADR 0032](../../docs/adr/0032-onset-scale-is-logarithmic-and-ranges-keep-the-drawn-length.md).
 
 - **FR-039**: Every number the app computes for display MUST be rounded to the finest step a cellist can use and the analysis can support, and no finer.
   Cents are shown in whole cents, whatever the source (a note, a group's mean or spread), since a player cannot hear a tenth of a cent and the pitch tracker is not that exact.
@@ -331,7 +300,7 @@ Comparing one's own judgement with the measured result trains the ear; the const
   Tempo is in whole quarter notes per minute, tempo drift and other shares are in whole percent, and the concert pitch is in whole Hz (FR-035).
   Counts and sample sizes (n) are whole numbers already.
   The shown value is the rounded value: a figure that rounds to zero is shown as "0" without a sign and with its marker at the target of the scale (FR-038), and the same rounded text is used on screen, in tooltips and in the screen-reader text.
-  The steps are named presentation constants, adjustable from the usability test (SC-008), and they change neither what the engine reports nor the tier cut-offs of the marks, which use the unrounded values.
+  The steps are tuning, adjustable from the usability test (SC-008), and they change neither what the engine reports nor the tier cut-offs of the marks, which use the unrounded values.
   The engine's findings keep the engine's own wording and figures (Assumptions).
 
 **Full-screen reading**
@@ -339,11 +308,16 @@ Comparing one's own judgement with the measured result trains the ear; the const
 - **FR-037**: The app MUST offer a full-screen mode for the Score view's notation, for reading the score from the screen while playing.
   The notation is shown one page at a time, whatever the screen width: the systems wrap to the full screen width and each page holds the systems that fit the screen height, so nothing is scrolled.
   The pages show the written notation of FR-004 at its usual size, with no deviation marks, and turn only when the player asks (FR-003).
-  The player turns pages with → / Page Down / Space (next), ← / Page Up (previous) and Home / End (first, last), or by a click or tap on the right part of the screen (next) or the left part (previous).
+  A page is made of whole systems, never split: it takes as many consecutive systems as fit the screen height, and a system taller than the screen stands alone and is clipped.
+  The page shown follows the player's place by measure: after the window, the screen or the text size changes, the page holding the first measure of the page last shown is shown, so a resize never jumps to the first page or turns one ([ADR 0029](../../docs/adr/0029-full-screen-score-is-a-paged-second-canvas-on-its-own-page.md)).
+  A score with no systems shows an empty page and no page count.
+  The player turns pages with → / Page Down / Space (next), ← / Page Up (previous) and Home / End (first, last), or by a click or tap on the right part of the screen (next) or on the left 30 % (previous); keys with Ctrl, Alt or Super are left to the window's own shortcuts.
   The first page has no previous page and the last has no next page: turning there does nothing and never wraps around.
-  The player enters the mode with the **Full Screen** button in the header or with F11, only from the Score view of a loaded score, and leaves it with Escape or F11, back to the window as it was.
+  The player enters the mode with the **Full Screen** button in the header or with F11, only from the Score view of a loaded score (not over a Take page, and not while a score is being imported), and leaves it with Escape or F11, or when the window manager ends full screen, back to the window as it was.
+  The button shows only while the Score view is shown.
   Entering opens the page that holds the first system visible in the window, and leaving returns the Score view to the first system of the page last shown, so the player keeps their place both ways.
-  The mode offers no other function of the app: no header, view switcher, score or take actions, and no Takes, Overview or Take page.
+  The mode offers no other function of the app: no header, view switcher, score or take actions, and no Takes, Overview or Take page; Open Score, Add Takes, Preferences, Keyboard Shortcuts, About, the main menu and the view shortcuts do nothing while it is on.
+  Entering and each page turn announce "Page n of m" to screen readers.
   Closing the window and quitting still work, with the Quit? dialog where FR-027 asks for it, so the mode never traps the player.
   While the mode is on, the screen is kept from blanking or locking from idleness, since the player reads while playing; it is released on leaving.
   A thin, quiet status line at the bottom edge MUST show the score's title, its review status (`unreviewed`, `checked` or `corrected`, as FR-005 requires) and "Page n of m", and nothing else.
@@ -402,6 +376,12 @@ Comparing one's own judgement with the measured result trains the ear; the const
   Where a take has fewer notes than a tile needs, that tile says so instead of guessing.
   Left-out notes get one line in **About this analysis** ("3 notes left out: double stops, grace notes") that is absent when there are none.
   Jumps appear on the notation (Deviation marks), not in the panel.
+- The tiles follow these rules, whose thresholds are tuning adjustable from the usability test (SC-013):
+  - **Concert pitch**: A4 is 440 Hz · 2^(tuning offset in cents / 1200), rounded to the nearest whole Hz, so a take 14 cents low reads "A4 ≈ 436 Hz" and one 20 cents high "A4 ≈ 445 Hz"; neither the cents nor "440" appear in the text. The tile is present for analysed and low-confidence takes with a tuning offset, and absent for takes without one.
+  - **Tempo**: "Steady" ("No section sped up or slowed down much.") while no section pass drifts by 3 % or more; otherwise "Rushing" ("Speeding up in the second section.") when the pass with the largest drift sped up, or "Dragging" ("Slowing down in …") when it slowed down, naming that section ("through the piece" for a single-section piece). With fewer than 8 matched notes the tile reads "Not enough notes" ("Too few notes to judge the tempo.").
+  - **Accuracy**: "{correct} of {written}", where written is the correct, wrong-pitch and missed notes, with the phrase "notes played as written" followed by each non-zero count of missed, wrong-pitch and extra notes, largest first. With fewer than 8 written notes the tile reads "Not enough notes".
+  - **Left-out line** (behind **About this analysis**): "{total} notes left out: {reasons}", naming the non-zero reasons among double stops, grace notes, ornaments, harmonics and rhythm not fitted, and absent when none were left out.
+  - A tile never shows a table or list, and with ear training on and no rating the panel and the header show nothing from the report (FR-023).
 - **Analyse Again** shows one sentence under the tiles, and again behind **About this analysis**, either "Same result as before" or "Result changed: concert pitch {a} → {b} Hz, {n} of {m} notes differ".
   The versions behind each report ("Analysis {analysis version} · Reference {name} {version} · Decoder {decoder}") sit behind **About this analysis**, away from the tiles.
   Earlier reports stay reachable from a "Previous reports" list.
@@ -473,12 +453,11 @@ Every control can be reached with Tab and Shift+Tab, and every dialog has a defa
 - The player works on one piece at a time.
   Going back to an earlier score means opening its file again; nothing is kept between scores or sessions anyway.
   A replaced score's takes, ratings and reports are gone for good, and opening the same file again starts that score afresh.
-- The at-a-glance change applies to the take page only.
-  The score's Overview keeps its groups and findings (FR-019), now for the loaded score.
+- The at-a-glance panel applies to the take page only.
+  The score's Overview keeps its groups and findings (FR-019) for the loaded score.
 - The app builds on the engine and does not change what the engine analyses or reports.
   Where the app needs something the engine lacks, that is a separate engine change.
-  FR-036 rests on one such change, now delivered (FR-029 of [001-headless-backend](../001-headless-backend/spec.md), `API_VERSION` 2.1.0): each note's `onset_deviation_beats` and each group's `rhythm_beats` statistics, in quarter notes at the note's local tempo, next to the millisecond ones.
-  The app divides them by 4 to get a fraction of a whole note.
+  FR-036 rests on one such change, delivered in [001-headless-backend](../001-headless-backend/spec.md) (FR-029): per-note and per-group onset figures in beats at the local tempo, next to the millisecond ones.
   Findings keep the engine's own wording, so a finding about timing may still be phrased in milliseconds until the engine changes it.
 - The player records with a tool of their choice and hands over one finished audio or video file per take, as the engine requires.
   Recording inside the app is a later feature and must then keep the silence rule of constitution Principle I.
@@ -500,8 +479,8 @@ Every control can be reached with Tab and Shift+Tab, and every dialog has a defa
 
 - Ending the app with SIGTERM or SIGINT does not shut the engine down, so the stored copies of the player's recordings stay in a `/tmp/hindsight-*` directory.
   This falls short of FR-027 (nothing outlives the session) and needs a signal handler.
-- With the Notes view gone, the announced note details are the only screen-reader route to exact deviations (FR-016), so the manual Orca check below carries more weight.
-- The checks that need a person are not automated: Orca speech output, the portal file chooser inside the sandbox, the HIG review (SC-011) and the usability test (SC-008).
+- With the Notes view gone, the announced note details are the only screen-reader route to exact deviations (FR-016), so the manual Orca check in `crates/hindsight-app/tests/manual/hig-review.md` carries more weight.
+- The checks that need a person are not automated: Orca speech output, the portal file chooser inside the sandbox, a real full-screen run with its idle hold, the HIG review (SC-011) and the usability test (SC-008).
   The file-choosing actions are tested from the paths they hand over, not through the chooser itself.
 
 ## Constitution Check (Principle I)
@@ -514,7 +493,12 @@ The check is repeated in the later feature that adds recording.
 
 - [ADR 0020: GTK 4 with libadwaita, widgets built in code](../../docs/adr/0020-gtk4-libadwaita-gui.md)
 - [ADR 0021: reports only, and polling for progress](../../docs/adr/0021-reports-only-and-polling.md)
-- [ADR 0022: a Notes table is the screen-reader view of the notation](../../docs/adr/0022-notes-table-is-the-screen-reader-view-of-the-notation.md), to be superseded: the Notes view is removed (FR-016)
+- [ADR 0027: the take page is one view with a side panel](../../docs/adr/0027-take-page-is-one-view-with-a-side-panel.md), which supersedes [ADR 0022](../../docs/adr/0022-notes-table-is-the-screen-reader-view-of-the-notation.md)
+- [ADR 0028: an engine lives exactly as long as its score](../../docs/adr/0028-an-engine-lives-exactly-as-long-as-its-score.md)
+- [ADR 0029: the full-screen score is a paged second canvas on its own window page](../../docs/adr/0029-full-screen-score-is-a-paged-second-canvas-on-its-own-page.md)
+- [ADR 0030: the note details are drawn by small widgets](../../docs/adr/0030-note-details-are-drawn-widgets-not-text-or-stock-widgets.md)
+- [ADR 0031: the note details show only the selected note's playings, with no text beside the scales](../../docs/adr/0031-note-details-show-the-selected-notes-playings.md)
+- [ADR 0032: the onset scale is logarithmic, and a range option changes only the outermost value](../../docs/adr/0032-onset-scale-is-logarithmic-and-ranges-keep-the-drawn-length.md)
 - [ADR 0023: sandbox behaviour is verified with a test-only Flatpak](../../docs/adr/0023-sandbox-is-verified-with-a-test-only-flatpak.md), superseded by [ADR 0025](../../docs/adr/0025-one-flatpak-manifest-for-release-and-sandbox-check.md)
 - [ADR 0024: UI tests run against a private headless compositor](../../docs/adr/0024-ui-tests-run-in-a-private-headless-compositor.md)
 - [ADR 0013: a native, GTK-free notation renderer](../../docs/adr/0013-native-notation-renderer.md) and [ADR 0014](../../docs/adr/0014-text-in-renderer-reserved-frames.md)

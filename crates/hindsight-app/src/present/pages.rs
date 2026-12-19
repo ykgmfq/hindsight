@@ -1,5 +1,5 @@
 //! Cutting laid-out systems into pages for the full-screen score, and keeping the player's place
-//! when the pages are cut again. The rules are those of the full-screen contract.
+//! when the pages are cut again. The rules are those of FR-037 of the desktop app spec.
 
 use std::ops::Range;
 

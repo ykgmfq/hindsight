@@ -1,6 +1,6 @@
 //! A note's onset deviation against the written music: the engine's figure in quarter-note beats
 //! becomes a fraction of a whole note with its direction, the tier of its mark, and the spread of
-//! a group. The rules and wording are those of the onset contract.
+//! a group. The rules and wording are those of FR-036 of the desktop app spec.
 
 use hindsight_notation::Tier;
 

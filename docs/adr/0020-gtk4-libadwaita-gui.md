@@ -11,15 +11,15 @@ Three views must also fit one toolkit: the score canvas, the report tables and t
 
 ## Decision
 The app uses GTK 4 and libadwaita through the gtk-rs bindings (`gtk4`, `libadwaita`, with `glib` and `gio` from the same release line).
-The minimum versions are GTK 4.16 and libadwaita 1.6, which bring `AdwBreakpoint`, `AdwNavigationSplitView`, `AdwAlertDialog`, accent colours and `Accessible::announce`.
+The minimum versions are GTK 4.16 and libadwaita 1.6, which bring `AdwBreakpoint`, `AdwOverlaySplitView`, `AdwAlertDialog`, accent colours and `Accessible::announce`.
 
 Widgets are built in code.
 There are no `.ui` files, no Blueprint and no GResource bundle, so there is one way to write a string (`gettext`) and one extraction path for the translation template.
 
 The layout uses the standard adaptive patterns.
-An `AdwNavigationSplitView` holds the score list and the selected score, and collapses below 600 sp through an `AdwBreakpoint`.
 An `AdwViewStack` holds the pages of a score, with a view switcher in the header when wide and a switcher bar when narrow.
-A take opens as a pushed navigation page.
+A take opens as a pushed navigation page, whose side panel is an `AdwOverlaySplitView` that collapses over the notation below 720 sp ([0027](0027-take-page-is-one-view-with-a-side-panel.md)).
+The app holds one loaded score at a time, so there is no score list ([0028](0028-an-engine-lives-exactly-as-long-as-its-score.md)).
 The minimum width is 360 px, and only the score canvas scrolls horizontally.
 
 The canvas takes its ink from the widget's foreground colour and its accent from `AdwStyleManager`, and redraws when the dark, high-contrast or accent property changes.

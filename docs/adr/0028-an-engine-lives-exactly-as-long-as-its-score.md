@@ -6,7 +6,7 @@
 
 ## Context
 The app works on one loaded score at a time, and opening another replaces it (FR-033).
-The engine has no delete operation, and its state is in memory by design ([0008](0008-in-memory-state-private-media-directory-one-analysis-worker.md)).
+The engine has no delete operation, and its state is in memory by design ([0008](0008-in-memory-state-with-single-worker.md)).
 Hiding the old score in the app is not enough: reopening its file would return a duplicate and bring the old takes back.
 
 ## Decision

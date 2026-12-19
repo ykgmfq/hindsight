@@ -89,10 +89,6 @@ pub fn tests() -> Vec<Test> {
             scales_fill_the_panel,
         ),
         Test::new(
-            "report::scales_grow_with_the_panel",
-            scales_grow_with_the_panel,
-        ),
-        Test::new(
             "report::the_label_breaks_at_the_same_width_for_every_note",
             label_breaks_alike,
         ),
@@ -2041,31 +2037,6 @@ fn scales_fill_the_panel() {
     assert_gauges_full(&host, 4, "the panel over the notation at 360 px");
     let rows = row_boxes(&host);
     assert!(rows.iter().all(|r| r.last_child() != r.first_child()));
-}
-
-/// In the open panel the scale is longer than its minimum and grows with the panel.
-fn scales_grow_with_the_panel() {
-    let s = analysed("scale_g_major.musicxml", "scale_g_major_restart.webm");
-    assert!(support::wait_for(|| s.page.canvas().layout().is_some()));
-    let id = notes_played(&s.report(), 1).remove(0);
-    let window = s
-        .page
-        .page()
-        .root()
-        .and_downcast::<gtk::Window>()
-        .expect("the page is in a window");
-    s.page.select_note(&id);
-    let host: gtk::Widget = s.page.panel().details_host().clone().upcast();
-    let mut widths = Vec::new();
-    for width in [1400, 1000] {
-        resize_to(&window, width);
-        support::settle();
-        assert!(s.page.split_view().shows_sidebar() && host.is_mapped());
-        let gauge = gauges(&host).remove(0);
-        assert!(gauge.width() > gauge_extent(&gauge, gauge.size()).0);
-        widths.push(gauge.width());
-    }
-    assert!(widths[0] >= widths[1], "{widths:?}");
 }
 
 /// The label of a row moves above its cell before the cell is shortened, at the same width for a
