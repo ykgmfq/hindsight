@@ -135,10 +135,10 @@ Run on GNOME with the fixture score `suite_prelude.musicxml` (several pages at t
 - [ ] F11 and the **Full Screen** header button fill the screen with one page and a one-line status (title, review status, "Page n of m"); nothing else is on screen, and the page does not move by itself over a minute.
 - [ ] The page keys, the click zones and a touch tap all turn the page, and the first and last pages stop quietly.
 - [ ] The compositor's own full-screen key ends the mode, and leaving by Escape or F11 restores the window as it was.
-- [ ] While the mode is on, `gnome-session-inhibit --list` names Hindsight with the reason "Reading the score", and after leaving the entry is gone.
+- [ ] While the mode is on, `gnome-session-inhibit --list` shows an idle inhibitor (GNOME lists it as `mutter: idle-inhibit`, because GTK asks the compositor over Wayland, so it does not name Hindsight; close other apps that hold one, such as a playing video), and after leaving the list is empty.
 - [ ] A foot pedal or page turner that sends Page Down, Page Up or arrow keys turns the pages.
 - [ ] With Orca on, entering and each turn announce "Page n of m", and nothing else on the page is read.
-- [ ] In the Flatpak build the same idle hold appears (it goes through the Inhibit portal, so the manifest needs no new permission; record the result for [006-delivery](../../../../specs/006-delivery/spec.md)).
+- [X] In the Flatpak build the same idle hold appears (checked 2026-12-19 on GNOME: one idle inhibitor while fullscreen, none after leaving; the Wayland socket is enough, so the manifest needs no new permission; record the result for [006-delivery](../../../../specs/006-delivery/spec.md)).
 - [ ] At 360 px wide the header has no Full Screen button and F11 still works.
 
 ## 5. Symbols in the note details (FR-038, FR-039)
