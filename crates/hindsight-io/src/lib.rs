@@ -1,7 +1,7 @@
-//! Audio sources for the engine: media files through FFmpeg, and the capture interface.
+//! Audio sources for the engine: media files through FFmpeg, and live capture (the interface, and the PipeWire backend on Linux).
 //!
 //! Everything of [`hindsight_audio`] is re-exported, so a client imports from one place.
-//! This is the only crate of the workspace that links a multimedia library.
+//! This is the only crate of the workspace that links a multimedia or audio-device library.
 
 mod capture;
 mod convert;

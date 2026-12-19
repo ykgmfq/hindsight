@@ -1,5 +1,6 @@
-//! The engine links no multimedia or audio-device library, and the one crate that decodes media
-//! links no capture device library.
+//! The engine links no multimedia or audio-device library, the one crate that decodes media and
+//! captures audio links no audio-device library but PipeWire's, and only that crate depends on
+//! PipeWire.
 //!
 //! This module is the single place that lists the denylist.
 //! It reads `cargo metadata`, so it audits what Cargo resolves, not what the sources mention.
@@ -39,6 +40,9 @@ const AUDIO_DEVICE_CRATES: &[&str] = &[
     "rodio",
     "sdl",
 ];
+
+/// The audio-device crates `hindsight-io` may reach: the PipeWire capture backend and its bindings.
+const PIPEWIRE_CRATES: &[&str] = &["pipewire", "pipewire-sys", "libspa", "libspa-sys"];
 
 /// The resolved dependency graph of the workspace, by package name.
 struct Graph {
@@ -102,6 +106,25 @@ impl Graph {
             todo.extend(self.edges[&name].iter().cloned());
         }
         seen
+    }
+
+    /// The workspace members that declare a direct dependency whose name starts with `prefix`.
+    fn declaring(&self, prefix: &str) -> Vec<String> {
+        let members = self.metadata["workspace_members"].as_array().unwrap();
+        self.metadata["packages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|p| members.contains(&p["id"]))
+            .filter(|p| {
+                p["dependencies"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|d| d["name"].as_str().unwrap().starts_with(prefix))
+            })
+            .map(|p| p["name"].as_str().unwrap().to_owned())
+            .collect()
     }
 
     /// The declared dependency of `package` on `dep`, as `cargo metadata` lists it.
@@ -194,17 +217,47 @@ fn the_cli_reaches_ffmpeg_only_through_the_io_crate() {
 }
 
 #[test]
-fn the_io_crate_reaches_no_audio_device_crate() {
+fn the_io_crate_reaches_no_audio_device_crate_except_pipewire() {
     let graph = Graph::get();
     let io = graph.closure("hindsight-io", None);
     assert!(
         io.contains("hindsight-audio") && io.contains("ffmpeg-next"),
         "the closure is not empty"
     );
-    let found = denied(&io, AUDIO_DEVICE_CRATES);
+    assert!(
+        io.contains("pipewire") || !cfg!(target_os = "linux"),
+        "the PipeWire backend is part of the closure"
+    );
+    let found: Vec<_> = denied(&io, AUDIO_DEVICE_CRATES)
+        .into_iter()
+        .filter(|n| !PIPEWIRE_CRATES.contains(&n.as_str()))
+        .collect();
     assert!(
         found.is_empty(),
-        "hindsight-io reaches {found:?}; capture backends are a later feature (FR-017)"
+        "hindsight-io reaches {found:?}; only PipeWire is a capture backend so far"
+    );
+}
+
+#[test]
+fn only_the_io_crate_depends_on_pipewire() {
+    let found: Vec<_> = Graph::get()
+        .declaring("pipewire")
+        .into_iter()
+        .filter(|p| p != "hindsight-io")
+        .collect();
+    assert!(
+        found.is_empty(),
+        "{found:?} depend on pipewire; only hindsight-io may"
+    );
+}
+
+#[test]
+fn the_audit_finds_pipewire_where_it_is_declared() {
+    assert!(
+        Graph::get()
+            .declaring("pipewire")
+            .contains(&"hindsight-io".to_owned()),
+        "an audit that finds nothing anywhere would pass for the wrong reason"
     );
 }
 

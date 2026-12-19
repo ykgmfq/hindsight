@@ -1,14 +1,16 @@
 //! The app never captures audio or video and never opens a network connection, and it shows
 //! figures from reports only.
+//!
+//! The app reaches PipeWire only through `hindsight-io` and never calls capture, so the source test
+//! forbids the capture API instead of the crate.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const FORBIDDEN_CRATES: [&str; 10] = [
+const FORBIDDEN_CRATES: [&str; 9] = [
     "cpal",
     "gstreamer",
-    "pipewire",
     "alsa",
     "pulse",
     "v4l",
@@ -105,7 +107,7 @@ fn dependency_tree_has_no_capture_or_network_crate() {
 #[test]
 fn crate_name_matching_is_exact_enough() {
     assert!(is_forbidden("gstreamer-app"));
-    assert!(is_forbidden("pipewire-sys"));
+    assert!(is_forbidden("alsa-sys"));
     assert!(is_forbidden("tokio"));
     assert!(!is_forbidden("serde"));
     assert!(!is_forbidden("hindsight-io"));

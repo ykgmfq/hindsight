@@ -4,6 +4,8 @@
 - Date: 2026-12-14
 - Feature: 005-io-module
 
+See [0033](0033-pipewire-backend-runs-its-own-loop-thread.md) for the Linux backend, which runs its own loop thread, and for the dependency-audit change that follows from it.
+
 ## Context
 Principle I of the constitution: nothing derived from a performance may be shown, played or computed while the player plays.
 Recording from the computer's audio input will be added later, one backend per platform.

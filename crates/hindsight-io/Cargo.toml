@@ -1,6 +1,6 @@
 [package]
 name = "hindsight-io"
-description = "Audio sources for the Hindsight engine: media files through FFmpeg, and the capture interface"
+description = "Audio sources for the Hindsight engine: media files through FFmpeg, and live capture, with a PipeWire backend on Linux"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
@@ -23,6 +23,11 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# The Linux capture backend (ADR 0033). The safe binding keeps `unsafe_code = "deny"` true.
+# No `v0_3_*` features: they would demand a newer libpipewire than the oldest runtime offers.
+pipewire = "0.10"
+
 [dev-dependencies]
 # Turns on `test-hooks` for this crate's own tests only.
 hindsight-io = { path = ".", features = ["test-hooks"] }
@@ -34,3 +39,8 @@ serde_json = "1"
 # The synthetic performance generator of the engine tests, included by path in `tests/perf.rs`.
 rand = "0.9"
 rand_chacha = "0.9"
+
+# Starts a private PipeWire server and re-runs itself against it, so it brings its own `main`.
+[[test]]
+name = "capture_pipewire"
+harness = false

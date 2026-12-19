@@ -2,12 +2,14 @@
 FROM mcr.microsoft.com/devcontainers/rust:2-trixie
 
 # GTK 4.18 and libadwaita 1.7 (trixie) satisfy the app's minimums, GTK 4.16 and libadwaita 1.6.
+# PipeWire: development files for the capture backend, and the daemon with its session manager for its tests.
 # Keep the native libraries in sync with .github/actions/setup.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         pkg-config clang libclang-dev \
         libavcodec-dev libavformat-dev libavutil-dev libswresample-dev \
         libgtk-4-dev libadwaita-1-dev gettext mutter \
+        libpipewire-0.3-dev pipewire pipewire-bin wireplumber \
         python3 python3-venv python3-pip \
     && rm -rf /var/lib/apt/lists/*
 
