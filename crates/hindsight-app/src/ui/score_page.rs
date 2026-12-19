@@ -656,6 +656,9 @@ impl ScorePage {
         breakpoint.add_setter(&switcher_bar, "reveal", Some(&true.to_value()));
         breakpoint.add_setter(&switcher, "visible", Some(&false.to_value()));
         breakpoint.add_setter(&full_screen_slot, "visible", Some(&false.to_value()));
+        // The badge cannot shrink and the header has no room left for it once the window
+        // controls or the theme take more; the review row and the banners still say it.
+        breakpoint.add_setter(&header_badge, "visible", Some(&false.to_value()));
         bin.add_breakpoint(breakpoint);
 
         let page = adw::NavigationPage::builder()
