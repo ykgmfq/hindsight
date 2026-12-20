@@ -126,12 +126,12 @@ Rust workspace: `crates/hindsight-io` (the only crate that may touch audio devic
 
 ## Phase 6: Polish & Cross-Cutting
 
-- [ ] T040 Measure on real cello audio, in the container: the Opus file size per minute at 96 kbps, the encoding time of a 30-minute recording, and the recorder's peak memory. Compare with plan.md (about 22 MB, "well under a minute", about 346 MB), set the bitrate constant in `crates/hindsight-io/src/opus.rs` and correct plan.md and research.md if the figures differ.
-- [ ] T041 Sandbox check: build the Flatpak, run the permission check against `permissions.expected`, and do quickstart manual steps 1 to 5 on a desktop session; record the results in `crates/hindsight-app/tests/manual/flatpak-bundle.md` and `hig-review.md`.
+- [X] T040 Measure on real cello audio, in the container: the Opus file size per minute at 96 kbps, the encoding time of a 30-minute recording, and the recorder's peak memory. Compare with plan.md (about 22 MB, "well under a minute", about 346 MB), set the bitrate constant in `crates/hindsight-io/src/opus.rs` and correct plan.md and research.md if the figures differ.
+- [X] T041 Sandbox check: build the Flatpak, run the permission check against `permissions.expected`, and do quickstart manual steps 1 to 5 on a desktop session; record the results in `crates/hindsight-app/tests/manual/flatpak-bundle.md` and `hig-review.md`.
 - [X] T042 [P] ADRs in `docs/adr/`: 0034 for the `Recording` facade and 0035 for saving as Opus through FFmpeg at 48 kHz; a note in 0003, 0016, 0018 and 0033 where the new behaviour changes what they say (FFmpeg now also encodes, the converter's target rate, a client now uses capture, and the permission ADR 0033 asked for).
 - [X] T043 [P] Check [README.md](../../README.md): add one plain sentence about recording only if it lists what the app does.
 - [X] T044 Run `cargo fmt` and `cargo clippy` per package, `cargo tree -p hindsight-core` (no multimedia crate), every test of `hindsight-io` and `hindsight-app`, and the quickstart end to end.
-- [ ] T045 Close the feature with `/speckit-wrapup-finish`: update the living specs, keep the ADRs, and remove plan.md, tasks.md, research.md and the other delivery documents.
+- [X] T045 Close the feature with `/speckit-wrapup-finish`: update the living specs, keep the ADRs, and remove plan.md, tasks.md, research.md and the other delivery documents.
 
 ---
 
