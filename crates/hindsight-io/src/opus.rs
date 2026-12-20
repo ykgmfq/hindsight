@@ -1,5 +1,5 @@
 //! The saved recording: mono Opus in an Ogg container, written through FFmpeg's `libopus`
-//! encoder and Opus muxer (research R2 of the 002-desktop-app plan).
+//! encoder and Opus muxer (ADR 0035).
 //!
 //! Both run with FFmpeg's bit-exact flags, so the same samples give the same bytes on the same
 //! FFmpeg build, and the encoder's start delay is written to the file header, where decoders skip it.

@@ -1,6 +1,6 @@
 # Desktop App
 
-**Status**: Living spec (delivered 2026-12-19)
+**Status**: Living spec (delivered 2026-12-20)
 **Origin**: 002-desktop-app
 
 ## Overview
@@ -12,7 +12,7 @@ It runs as one process on the player's own machine.
 
 Everything the product decides (what is analysed, which reference is used, what counts as a finding) belongs to the engine.
 The app presents it.
-The app can also record: the player records their playing in the app, saves the recording as an Opus file (`.opus`) they choose the place of, and the app adds that file as a take like any other (FR-040).
+The app can also record: the player records their playing in the app, saves the recording as an Opus file (`.opus`) at a place they choose, and the app adds that file as a take like any other (FR-040).
 Takes, ratings and reports stay session-only; the saved audio file is the only thing that outlives the session.
 The player may still record with a tool of their choice and give the app a finished audio or video file.
 
@@ -35,10 +35,10 @@ The app is a native executable built from source for the GNOME desktop on Linux.
   There is no per-note table: the notation is the one place where single notes are read.
   Its header has **Analyse Again**, and the panel has an **About this analysis** button for the versions, the comparison and the earlier reports.
 - **Recording bar**: started from the Score view of a loaded score with **Record** in the header, and shown as a bar along the bottom edge of the Score view, under the notation.
-  The bar holds the word "Recording", the elapsed time, **Stop** and **Discard**, and nothing else (FR-003, FR-040).
+  The bar holds the word "Recording", the elapsed time, the limit, **Stop** and **Discard**, and nothing else (FR-003, FR-040).
   The score stays visible above it, and the player reads and scrolls it by hand.
   The bar does not move the notation when it appears or disappears.
-  In a narrow window the bar gives way to a recording page that takes the whole window in place of the score and shows only the elapsed time and the same controls.
+  In a narrow window the bar gives way to a recording page that takes the whole window in place of the score and shows only the elapsed time and the same controls ([ADR 0036](../../docs/adr/0036-recording-controls-are-a-bottom-bar-not-a-sidebar.md)).
   While recording, every other function of the app is unavailable (FR-040).
 - **Full-screen score**: a mode of the Score view alone, in which the loaded score's notation fills the screen one page at a time, with no scrolling (FR-037).
   The Take page has no full-screen mode.
@@ -52,17 +52,6 @@ The app is a native executable built from source for the GNOME desktop on Linux.
   - *Discard this recording?* appears when the player discards a recording or cancels its save chooser (FR-040).
   - *Preferences* holds the ear-training switch, the switch for showing milliseconds beside note fractions (FR-036) and the range of each scale: cents narrow, normal or wide, onset narrow or normal (FR-038).
 - File choosers are the system's, filtered to MusicXML (`.musicxml`, `.xml`, `.mxl`) for scores, and to audio and video for takes, with several files selectable.
-
-## Clarifications
-
-### Session 2026-12-19
-
-- Q: When the player can "record and save" a take in the app, what should "save" mean? → A: Record in the app, save the recording as an audio file to a place the player chooses, and add that finished file as a take through the existing file path; takes, ratings and reports stay session-only (FR-027 unchanged).
-- Q: While a recording is running, what should the app show on screen? → A: The normal Score view stays, with the recording controls in a bar along the bottom edge under the notation; in a narrow window the bar gives way to a minimal recording page with only the elapsed time and the controls, in place of the score. (A left side panel was considered and rejected as against the GNOME Human Interface Guidelines: a sidebar is for navigation or related content, not for the controls of a mode.) The rest of the app is disabled while recording.
-- Q: If the player presses Stop and then cancels the save chooser, or tries to quit while a recording is running, should the app ask before throwing the audio away? → A: Yes. Cancelling the save chooser asks "Discard this recording?" with Keep (default) and a destructive Discard; quitting or closing while recording or before saving shows the Quit? dialog saying the recording will be lost, with Cancel (default) and a destructive Quit.
-- Q: Which microphone should a recording use: the system's default input, or one the player picks inside the app? → A: The system's default input only, with no picker in the app; if there is none, or it disappears mid-recording, the app says so in plain words and keeps what was captured, if anything, for the save step.
-- Q: What should happen when a recording reaches the length or size the engine accepts (by default 30 minutes or 4 GiB)? → A: It stops by itself at the limit, says why in plain words and offers the save step as usual; the bar states the limit when the recording starts and shows no countdown.
-- Decision (player's instruction, after the plan): the recording is saved as Opus in an `.opus` file, encoded through FFmpeg, not as WAV, and at 48 kHz; the analysis keeps its own lower rate. (AAC in `.m4a` was chosen for a while and dropped again.)
 
 ## User Scenarios & Testing
 
@@ -223,13 +212,13 @@ A recording is a performance the player cannot repeat, so the app asks before it
 
 Inputs go missing, files fill disks and recordings run long; the player learns what happened in plain words and keeps what can be kept.
 
-**Independent Test**: With stand-in backends that fail at start, fail mid-recording and run past the limit, verify each outcome below, and that an FFmpeg that cannot write Opus stops Record before any input is opened.
+**Independent Test**: With stand-in inputs that fail at start, fail mid-recording and run past the limit, verify each outcome below, and that a system that cannot write Opus stops Record before any input is opened.
 
 **Acceptance Scenarios**:
 
 1. **Given** no audio server or no input, **When** the player presses **Record**, **Then** the app says which is missing in plain words and starts nothing.
-2. **Given** the system's FFmpeg cannot write Opus, **When** the player presses **Record**, **Then** the app says so before any input is opened.
-3. **Given** the input disappears during a recording, **Then** the recording stops, the app says so with the IO module's reason, and whatever was captured is offered for saving.
+2. **Given** the system cannot write Opus files, **When** the player presses **Record**, **Then** the app says so before any input is opened.
+3. **Given** the input disappears during a recording, **Then** the recording stops, the app says so with the specific reason (FR-026), and whatever was captured is offered for saving.
 4. **Given** a recording reaches the engine's duration limit, **Then** it stops by itself, says why and offers the save chooser, with no countdown shown before.
 5. **Given** the file cannot be written (disk full, place gone), **Then** the app says why, keeps the recording and opens the save chooser again after the player has read it.
 6. **Given** the installed app is sandboxed without the audio permission, **Then** Record reports that PipeWire is not running.
@@ -288,17 +277,18 @@ Inputs go missing, files fill disks and recordings run long; the player learns w
 **Takes**
 
 - **FR-010**: The player MUST be able to choose one or more audio or video files with the system's file chooser and add each as a take of the loaded score.
-- **FR-040**: The player MUST be able to record their playing in the app, and to save the finished recording as an Opus file (`.opus`), encoded with FFmpeg, at a place they choose with the system's file chooser.
-  The file is mono Opus at 48 kHz and a bitrate fixed by the app, so it keeps more of the sound than the analysis needs; the engine decodes it to its own lower rate like any file (001-headless-backend), and the app MUST tell the player before recording starts if the system's FFmpeg cannot write Opus, so no performance is played into a recording that cannot be saved.
+- **FR-040**: The player MUST be able to record their playing in the app, and to save the finished recording as an Opus file (`.opus`) at a place they choose with the system's file chooser.
+  The file is mono Opus at 48 kHz, so it keeps more of the sound than the analysis needs; the engine decodes it to its own lower rate like any file (001-headless-backend), and the app MUST tell the player before recording starts if the system cannot write Opus, so no performance is played into a recording that cannot be saved ([ADR 0035](../../docs/adr/0035-recordings-are-saved-as-opus-at-48-khz.md)).
   Saving takes time for a long recording, so it runs without blocking the window, shows that it is saving, and offers nothing that would lose the recording until it ends.
   The take is analysed from the saved Opus file like any file; Opus is lossy, and lossy files are already accepted (001-headless-backend).
   Once saved, the file is added as a take of the loaded score exactly as a chosen file is (FR-010 to FR-015), and takes, ratings and reports stay session-only (FR-027).
   A recording is discarded only when the player confirms it: **Discard**, or cancelling the save chooser, asks "Discard this recording?" with **Keep** (the default, which returns to the save chooser) and a destructive **Discard**.
   A recording that is not saved is discarded, and a recording cannot be started on a score that is inconsistent (FR-007).
+  The recording is held in memory until it is saved or discarded and gives the app no audio, level or length to show, so FR-003 holds by construction ([ADR 0034](../../docs/adr/0034-recording-is-one-facade-over-capture.md)).
   Recording is controlled from the recording bar, or the recording page in a narrow window (Screens and navigation): **Record** starts it, **Stop** ends it and offers the save chooser, and **Discard** drops it after the confirmation above.
   While recording, the recording bar or page is the only thing that responds: opening a score, adding takes, opening a take, switching views, full-screen score, Preferences and Analyse Again are unavailable, and closing or quitting follows FR-027, which counts a recording that is running or not yet saved.
   A recording uses the system's default audio input, and the app offers no input picker.
-  If there is no input, the app says so in plain words and does not start; if the input disappears or is blocked during a recording, the recording stops, the app says so with the IO module's specific reason (FR-026), and whatever was captured is offered for saving as usual.
+  If there is no input, the app says so in plain words and does not start; if the input disappears or is blocked during a recording, the recording stops, the app says so with the specific reason (FR-026), and whatever was captured is offered for saving as usual.
   A recording stops by itself when it reaches the engine's size or duration limit (default 4 GiB or 30 minutes), says why in plain words and offers the save step as usual; the recording bar states the limit when the recording starts and shows no countdown.
   Where the app is sandboxed, it reaches the audio input only through the permission the system grants.
   Starting a recording opens no take and no analysis, and the recording bar and page show only the elapsed time (FR-003).
@@ -520,6 +510,8 @@ Every control can be reached with Tab and Shift+Tab, and every dialog has a defa
 
 - **Score**: A piece as the engine holds it: notation, provenance, review status, consistency flag with issues, unfolded order, sections.
   The app shows one at a time, the loaded score, on the score page.
+- **Recording**: The player's playing as captured in the app, from start until it is saved as an Opus file or discarded.
+  It is session-only, tied to the loaded score, and not readable by the app; once saved, it is a take.
 - **Take**: One recording of a score, added from an audio or video file.
   Has a state, a label, a duration, the audio track used, a possible rating, and the reason of the last failure.
 - **Analysis**: The result of processing one take against one score, with progress, outcome and the versions that made it.
@@ -577,8 +569,9 @@ Every control can be reached with Tab and Shift+Tab, and every dialog has a defa
 
 - Ending the app with SIGTERM or SIGINT does not shut the engine down, so the stored copies of the player's recordings stay in a `/tmp/hindsight-*` directory.
   This falls short of FR-027 (nothing outlives the session) and needs a signal handler.
+- A recording is held in memory (about 350 MB for 30 minutes) until it is saved, and nothing of it survives a crash.
 - With the Notes view gone, the announced note details are the only screen-reader route to exact deviations (FR-016), so the manual Orca check in `crates/hindsight-app/tests/manual/hig-review.md` carries more weight.
-- The checks that need a person are not automated: Orca speech output, the portal file chooser inside the sandbox, a real full-screen run with its idle hold, the HIG review (SC-011) and the usability test (SC-008).
+- The checks that need a person are not automated: Orca speech output, the portal file chooser inside the sandbox, a real full-screen run with its idle hold, recording from a real input (also in the sandbox, in a narrow window and with the input lost), the HIG review (SC-011) and the usability test (SC-008).
   The file-choosing actions are tested from the paths they hand over, not through the chooser itself.
 
 ## Constitution Check (Principle I)
@@ -600,4 +593,7 @@ Reports are reachable only for a complete, analysed take (FR-021), and with ear 
 - [ADR 0024: UI tests run against a private headless compositor](../../docs/adr/0024-ui-tests-run-in-a-private-headless-compositor.md)
 - [ADR 0013: a native, GTK-free notation renderer](../../docs/adr/0013-native-notation-renderer.md) and [ADR 0014](../../docs/adr/0014-text-in-renderer-reserved-frames.md)
 - [ADR 0002: in-process library API, no IPC](../../docs/adr/0002-in-process-library-api-no-ipc.md)
+- [ADR 0034: a recording is one facade over capture that gives out no audio](../../docs/adr/0034-recording-is-one-facade-over-capture.md)
+- [ADR 0035: a recording is saved as mono Opus through FFmpeg at 48 kHz](../../docs/adr/0035-recordings-are-saved-as-opus-at-48-khz.md)
+- [ADR 0036: recording controls are a bottom bar, not a sidebar](../../docs/adr/0036-recording-controls-are-a-bottom-bar-not-a-sidebar.md)
 - Engine contract: [engine API](../001-headless-backend/contracts/engine-api.md)

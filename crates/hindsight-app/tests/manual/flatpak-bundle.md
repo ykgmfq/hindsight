@@ -17,7 +17,8 @@ Fixtures: `crates/hindsight-core/tests/fixtures/scores/scale_g_major.musicxml` a
 - [ ] Open Score… opens the system file chooser, and the score imports.
 - [ ] Add Takes… with the audio file, the video file and the multi-track file: each take is analysed and its report reads as in the app built from source.
 - [ ] Nothing is shown or sounded while a take is playing or analysed.
-- [ ] `flatpak info --show-permissions io.github.ykgmfq.Hindsight` lists no filesystem entry.
+- [ ] Record, Stop and save a few seconds of playing as in the HIG review (section 6): the recording says nothing about PipeWire not running, and the saved file becomes a take.
+- [ ] `flatpak info --show-permissions io.github.ykgmfq.Hindsight` matches `packaging/flatpak/permissions.expected`: the only filesystem entry is `xdg-run/pipewire-0`.
 
 ## 3. Uninstall
 

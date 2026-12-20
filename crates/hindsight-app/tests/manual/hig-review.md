@@ -161,3 +161,16 @@ Run on an analysed take with a flat or sharp note, an early or late note, a wron
 - [ ] They show with no Bravura or music font installed on the system.
 - [ ] No figure carries a decimal: cents are whole, milliseconds are in steps of ten and percentages are whole, in the details, the Overview, the About dialog's comparison and the Score page's progress.
 - [ ] Touch only: a tooltip needs hover or focus, so a touch-only player does not see the words of a direction symbol; the status keeps its word. Note any trouble reading the symbols without the tooltip for the usability test (SC-008).
+
+## 6. Recording on a real desktop (FR-040, FR-003)
+
+The headless test compositor has no audio input and cannot drive the save chooser.
+Run on GNOME with a real input and the fixture score `scale_g_major.musicxml`, and check each item below.
+
+- [ ] **Record** in the header, then play a few notes: the bar shows "Recording", the elapsed time, the limit, **Stop** and **Discard**, and no meter, level, waveform, pitch or cursor appears.
+- [ ] **Stop** opens the system save chooser with a name made from the score's title and the time and an `.opus` filter; after saving, the Takes view shows the file as a take and its report reads as for a chosen file.
+- [ ] At 360 px wide, while recording, the page shows only the elapsed time, **Stop** and **Discard**, and **Stop** works by keyboard.
+- [ ] With Orca on, the start and the stop are announced (not every second), and **Stop** and **Discard** are reachable by Tab.
+- [ ] Disable or unplug the input mid-recording: the app says so and offers what was captured for saving.
+- [ ] Cancelling the chooser asks "Discard this recording?"; **Keep** returns to the chooser.
+- [ ] Quitting while recording names the recording as lost, and Cancel leaves it running.

@@ -285,8 +285,20 @@ It reports decoder version `none` and keeps no stored copy.
   - `PIPEWIRE_REMOTE` and `XDG_RUNTIME_DIR` select the server, as for any PipeWire client; tests rely on that to use a private server.
 - A live source cannot be re-opened.
   A capture ends by writing a file, and the take is then attached through a file source over that file.
-- **Recording**: the facade through which a client records.
-  Its rules are in [the recording contract](../002-desktop-app/contracts/recording-api.md).
+- **Recording**: the facade through which a client records: `native` (probes the audio server, opens no input) or `with_backend` (for tests and tools) with an optional duration limit, then `start`, `stop`, `state`, `save_to` and `discard`.
+  - One recording is in one state: idle, recording, stopped (by the player or by reaching the limit), failed (the input was lost or blocked, with whether any audio was captured and the reason), saving, saved or discarded.
+    A client sees a recording that stopped by itself (limit or lost input) from `state` without making a call.
+  - `start` returns once the input is streaming, in a few seconds at most.
+    If the input is missing or blocked it fails as `StreamFailed`, and if the system's FFmpeg cannot write Opus as `Unavailable`; in both cases the recording stays idle and no input was opened.
+  - With a limit of n seconds the recording stops by itself within one block of the nth second, and the saved file never holds more than n seconds.
+  - If the input is lost after samples were captured, the recording is failed with audio, and `save_to` writes exactly those samples.
+  - `save_to` accepts a path once, from stopped or failed-with-audio, and runs on the calling thread.
+    A write failure returns the reason and leaves the state and the samples as they were, so another place can be tried.
+    While it runs, `discard` and a second `save_to` are refused.
+  - `discard` drops the samples from any state except recording.
+    Dropping a recording releases the input.
+  - A saved file, read back through a file source, has the recording's length within one Opus frame, its tuning within 3 cents of the unencoded samples and every onset within one analysis frame, with the first onset not moved.
+    The file is lossy, so there is no equality.
   - It uses the same backend and session as a capture source and the same converter, with a target rate of 48 kHz in place of the seam rate.
   - Its states and every value it returns carry nothing derived from the audio (FR-019): the elapsed time a player sees is the client's own clock.
   - Its samples leave only through `save_to`, which writes a mono 48 kHz Opus file with FFmpeg.

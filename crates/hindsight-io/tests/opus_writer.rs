@@ -1,4 +1,4 @@
-//! The Opus writer behind a saved recording (research R2 of the 002-desktop-app plan).
+//! The Opus writer behind a saved recording (ADR 0035).
 //!
 //! The encoder and muxer are the linked FFmpeg's, so the tests check what a player gets: the format
 //! of the file, that the same samples give the same bytes, and that the lossy copy changes neither
