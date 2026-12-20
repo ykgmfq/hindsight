@@ -449,6 +449,7 @@ impl ScorePage {
             .can_shrink(true)
             .action_name("win.add-takes")
             .build();
+        add_takes.update_property(&[gtk::accessible::Property::Label(&tr("Add Takes…"))]);
         let record = gtk::Button::builder()
             .name(names::RECORD_BUTTON)
             .icon_name("media-record-symbolic")
@@ -708,6 +709,9 @@ impl ScorePage {
         // The badge cannot shrink and the header has no room left for it once the window
         // controls or the theme take more; the review row and the banners still say it.
         breakpoint.add_setter(&header_badge, "visible", Some(&false.to_value()));
+        // With a minimize and a maximize button beside close, and Record, the title would
+        // squeeze the header past the minimum width; at that width it is only an ellipsis anyway.
+        breakpoint.add_setter(&title_box, "visible", Some(&false.to_value()));
         bin.add_breakpoint(breakpoint.clone());
 
         let page = adw::NavigationPage::builder()
@@ -786,9 +790,22 @@ impl ScorePage {
         let weak = self.weak();
         self.inner.bin.connect_current_breakpoint_notify(move |_| {
             if let Some(inner) = weak.upgrade() {
-                (ScorePage { inner }).sync_recording();
+                let page = ScorePage { inner };
+                page.sync_recording();
+                page.sync_add_takes();
             }
         });
+    }
+
+    /// Shows Add Takes as an icon in a narrow window, where the header has no room for its label.
+    fn sync_add_takes(&self) {
+        let inner = &self.inner;
+        let narrow = inner.bin.current_breakpoint().as_ref() == Some(&inner.narrow);
+        if narrow && inner.add_takes.icon_name().is_none() {
+            inner.add_takes.set_icon_name("list-add-symbolic");
+        } else if !narrow && inner.add_takes.label().is_none() {
+            inner.add_takes.set_label(&tr("Add Takes…"));
+        }
     }
 
     /// Shows the bar under the views in a wide window and the page in place of them in a narrow

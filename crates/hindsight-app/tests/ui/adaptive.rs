@@ -238,6 +238,10 @@ fn show(page: &ScorePage, view: &str) {
 /// Every view of the score page fits and stays reachable, with Open Score… and the menu.
 fn score_page() {
     let (fx, _dir) = with_takes();
+    // Some desktops draw minimize and maximize beside close; the header must still fit.
+    gtk::Settings::default()
+        .expect("default settings")
+        .set_gtk_decoration_layout(Some("appmenu:minimize,maximize,close"));
     narrow(&fx.window);
     let page = fx.window.score_page();
     assert!(
