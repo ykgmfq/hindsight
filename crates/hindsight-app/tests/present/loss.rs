@@ -65,6 +65,15 @@ fn summary(takes: usize, ratings: usize, reports: usize, running: usize) -> Loss
         ratings,
         reports,
         running_or_queued: running,
+        recording: false,
+    }
+}
+
+/// `loss` with a recording that is running, stopped or saving.
+fn with_recording(loss: LossSummary) -> LossSummary {
+    LossSummary {
+        recording: true,
+        ..loss
     }
 }
 
@@ -130,4 +139,48 @@ fn nothing_is_lost_without_a_loaded_score() {
     let loss = loss_summary(None, 5).unwrap();
     assert_eq!(loss, summary(0, 0, 0, 0));
     assert!(!loss.needs_dialog());
+}
+
+#[test]
+fn a_recording_alone_is_lost_work() {
+    let loss = with_recording(summary(0, 0, 0, 0));
+    assert!(loss.needs_dialog());
+    assert_eq!(loss.sentence(), "The recording will be lost.");
+}
+
+#[test]
+fn a_recording_is_named_after_the_counts() {
+    let loss = with_recording(summary(3, 2, 4, 1));
+    assert!(loss.needs_dialog());
+    assert_eq!(
+        loss.sentence(),
+        "3 takes, 2 ratings and 4 reports will be lost. The recording will be lost. 1 analysis is still running and will stop."
+    );
+    assert_eq!(
+        with_recording(summary(1, 0, 0, 0)).sentence(),
+        "1 take will be lost. The recording will be lost."
+    );
+}
+
+#[test]
+fn the_sentence_without_a_recording_does_not_mention_one() {
+    assert!(!summary(1, 0, 0, 0).sentence().contains("recording"));
+}
+
+#[test]
+fn counting_a_recording_leaves_the_other_counts_alone() {
+    let takes = [take(1, true)];
+    let loss = LossSummary::from_parts(&takes, &[], 2).with_recording(true);
+    assert_eq!(loss, with_recording(summary(1, 1, 2, 0)));
+    assert_eq!(
+        LossSummary::from_parts(&takes, &[], 2).with_recording(false),
+        summary(1, 1, 2, 0)
+    );
+}
+
+#[test]
+fn no_score_and_a_recording_still_asks() {
+    let loss = loss_summary(None, 0).unwrap().with_recording(true);
+    assert!(loss.needs_dialog());
+    assert_eq!(loss.sentence(), "The recording will be lost.");
 }

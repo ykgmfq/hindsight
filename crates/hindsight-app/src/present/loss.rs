@@ -12,6 +12,8 @@ pub struct LossSummary {
     pub ratings: usize,
     pub reports: usize,
     pub running_or_queued: usize,
+    /// A recording that is running, stopped or being saved.
+    pub recording: bool,
 }
 
 impl LossSummary {
@@ -25,16 +27,49 @@ impl LossSummary {
                 .iter()
                 .filter(|a| matches!(a.state, AnalysisState::Queued | AnalysisState::Running))
                 .count(),
+            recording: false,
         }
+    }
+
+    /// The same loss with a recording counted or not.
+    pub fn with_recording(self, recording: bool) -> LossSummary {
+        LossSummary { recording, ..self }
     }
 
     /// Scores alone never warn: they are the player's own files.
     pub fn needs_dialog(&self) -> bool {
-        self.takes > 0
+        self.takes > 0 || self.recording
     }
 
     /// The dialog text, naming only the counts that are not zero.
     pub fn sentence(&self) -> String {
+        let mut out = String::new();
+        if self.takes > 0 {
+            out = self.counts_sentence();
+        }
+        if self.recording {
+            if !out.is_empty() {
+                out.push(' ');
+            }
+            out.push_str(&tr("The recording will be lost."));
+        }
+        if self.running_or_queued > 0 {
+            let n = self.running_or_queued;
+            out.push(' ');
+            out.push_str(&count(
+                n,
+                &ntr(
+                    "{n} analysis is still running and will stop.",
+                    "{n} analyses are still running and will stop.",
+                    n as u32,
+                ),
+            ));
+        }
+        out
+    }
+
+    /// "3 takes, 2 ratings and 4 reports will be lost.", naming only the counts above zero.
+    fn counts_sentence(&self) -> String {
         let mut parts = vec![count(
             self.takes,
             &ntr("{n} take", "{n} takes", self.takes as u32),
@@ -60,20 +95,7 @@ impl LossSummary {
                 .replace("{c}", c),
             _ => unreachable!("at most three parts"),
         };
-        let mut out = tr("{losses} will be lost.").replace("{losses}", &lost);
-        if self.running_or_queued > 0 {
-            let n = self.running_or_queued;
-            out.push(' ');
-            out.push_str(&count(
-                n,
-                &ntr(
-                    "{n} analysis is still running and will stop.",
-                    "{n} analyses are still running and will stop.",
-                    n as u32,
-                ),
-            ));
-        }
-        out
+        tr("{losses} will be lost.").replace("{losses}", &lost)
     }
 }
 

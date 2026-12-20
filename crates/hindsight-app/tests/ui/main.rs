@@ -23,6 +23,9 @@ mod keyboard;
 mod overview;
 mod preferences;
 mod pseudo;
+mod recording;
+mod recording_problems;
+mod recording_safety;
 mod report;
 #[path = "session.rs"]
 mod session_tests;
@@ -70,6 +73,9 @@ fn all_tests() -> Vec<Test> {
     tests.extend(overview::tests());
     tests.extend(preferences::tests());
     tests.extend(pseudo::tests());
+    tests.extend(recording::tests());
+    tests.extend(recording_problems::tests());
+    tests.extend(recording_safety::tests());
     tests.extend(walkthrough::tests());
     tests
 }

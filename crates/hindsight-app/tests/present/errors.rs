@@ -1,7 +1,8 @@
 //! `present::errors`: the sentences for engine errors and reason codes.
 
 use hindsight_app::present::errors::{
-    ErrorContext, duration_limit, error_sentence, reason_sentence, size_limit,
+    ErrorContext, RecordingFailure, duration_limit, error_sentence, reason_sentence,
+    recording_failure_sentence, size_limit,
 };
 use hindsight_core::{Error, ErrorKind};
 use serde_json::json;
@@ -280,5 +281,126 @@ fn other_reason_codes_return_the_engine_message_unchanged() {
             "engine words",
             "{code}"
         );
+    }
+}
+
+#[test]
+fn recording_that_cannot_start_says_why_in_plain_words() {
+    assert_eq!(
+        recording_failure_sentence(&RecordingFailure::NoServer, "PipeWire is not running"),
+        "PipeWire is not running, so the app cannot record."
+    );
+    assert_eq!(
+        recording_failure_sentence(&RecordingFailure::NoInput, "no audio input found"),
+        "No audio input was found, so the app cannot record."
+    );
+    assert_eq!(
+        recording_failure_sentence(
+            &RecordingFailure::NoOpus,
+            "this system's FFmpeg cannot write Opus"
+        ),
+        "This system\u{2019}s FFmpeg cannot write Opus, so the app cannot record."
+    );
+    assert_eq!(
+        recording_failure_sentence(
+            &RecordingFailure::NoCapture,
+            "audio capture is not available on this build"
+        ),
+        "Audio capture is not available in this build of the app, so it cannot record."
+    );
+}
+
+#[test]
+fn the_io_modules_unavailable_messages_are_recognised() {
+    for (message, failure) in [
+        ("PipeWire is not running", RecordingFailure::NoServer),
+        ("no audio input found", RecordingFailure::NoInput),
+        (
+            "this system's FFmpeg cannot write Opus",
+            RecordingFailure::NoOpus,
+        ),
+        (
+            "audio capture is not available on this build",
+            RecordingFailure::NoCapture,
+        ),
+    ] {
+        assert_eq!(RecordingFailure::from_unavailable(message), Some(failure));
+    }
+    assert_eq!(RecordingFailure::from_unavailable("something else"), None);
+}
+
+#[test]
+fn a_blocked_input_quotes_the_io_modules_reason() {
+    assert_eq!(
+        recording_failure_sentence(
+            &RecordingFailure::StartFailed,
+            "the input is blocked by the sandbox."
+        ),
+        "The audio input could not be opened: the input is blocked by the sandbox."
+    );
+}
+
+#[test]
+fn a_lost_input_says_whether_anything_was_kept() {
+    assert_eq!(
+        recording_failure_sentence(
+            &RecordingFailure::InputLost { has_audio: true },
+            "the device was unplugged"
+        ),
+        "The recording stopped because the audio input was lost: the device was unplugged. What was captured can still be saved."
+    );
+    assert_eq!(
+        recording_failure_sentence(
+            &RecordingFailure::InputLost { has_audio: false },
+            "the device was unplugged"
+        ),
+        "The recording stopped because the audio input was lost: the device was unplugged. Nothing was captured."
+    );
+}
+
+#[test]
+fn the_limit_is_stated_in_plain_units() {
+    assert_eq!(
+        recording_failure_sentence(&RecordingFailure::LimitReached { seconds: 1800 }, ""),
+        "The recording stopped by itself at the limit of 30 minutes."
+    );
+    assert_eq!(
+        recording_failure_sentence(&RecordingFailure::LimitReached { seconds: 90 }, ""),
+        "The recording stopped by itself at the limit of 1 min 30 s."
+    );
+}
+
+#[test]
+fn a_write_failure_keeps_the_recording_and_quotes_the_reason() {
+    assert_eq!(
+        recording_failure_sentence(&RecordingFailure::WriteFailed, "No space left on device."),
+        "The recording could not be saved: No space left on device. It is kept, so you can choose another place."
+    );
+}
+
+#[test]
+fn another_failure_keeps_the_io_modules_message() {
+    assert_eq!(
+        recording_failure_sentence(&RecordingFailure::Other, "stream state error"),
+        "stream state error"
+    );
+}
+
+#[test]
+fn no_recording_sentence_leaves_a_placeholder() {
+    for failure in [
+        RecordingFailure::NoServer,
+        RecordingFailure::NoInput,
+        RecordingFailure::NoOpus,
+        RecordingFailure::NoCapture,
+        RecordingFailure::StartFailed,
+        RecordingFailure::InputLost { has_audio: true },
+        RecordingFailure::InputLost { has_audio: false },
+        RecordingFailure::LimitReached { seconds: 1800 },
+        RecordingFailure::WriteFailed,
+        RecordingFailure::Other,
+    ] {
+        let text = recording_failure_sentence(&failure, "reason");
+        assert!(!text.contains('{'), "{failure:?}: {text}");
     }
 }

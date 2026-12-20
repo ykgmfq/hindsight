@@ -33,3 +33,5 @@ gettext-rs = "0.9"
 
 [dev-dependencies]
 serde_json = "1"
+# The stand-in input of the UI tests.
+hindsight-io = { path = "../hindsight-io", features = ["test-hooks"] }

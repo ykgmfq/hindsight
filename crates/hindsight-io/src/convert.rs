@@ -12,15 +12,24 @@ use hindsight_audio::SAMPLE_RATE;
 /// Extra output capacity per frame, for samples the resampler held back earlier.
 const OUTPUT_SLACK: usize = 8192;
 
-/// The resampler for one input definition: mono, packed f32, [`SAMPLE_RATE`].
+/// The resampler for one input definition: mono, packed f32, at a target rate.
 pub(crate) struct Converter {
     ctx: resampling::Context,
     in_rate: u32,
+    out_rate: u32,
 }
 
 impl Converter {
-    /// A resampler for the sample format, channel layout and rate of `frame`.
+    /// A resampler to the seam rate, [`SAMPLE_RATE`].
     pub(crate) fn new(frame: &frame::Audio) -> Result<Converter, ffmpeg_next::Error> {
+        Converter::with_rate(frame, SAMPLE_RATE)
+    }
+
+    /// A resampler for the sample format, channel layout and rate of `frame`, to `out_rate`.
+    pub(crate) fn with_rate(
+        frame: &frame::Audio,
+        out_rate: u32,
+    ) -> Result<Converter, ffmpeg_next::Error> {
         let mut layout = frame.channel_layout();
         if layout.is_empty() {
             layout = ChannelLayout::default(i32::from(frame.channels()));
@@ -31,11 +40,12 @@ impl Converter {
             frame.rate(),
             Sample::F32(format::sample::Type::Packed),
             ChannelLayout::MONO,
-            SAMPLE_RATE,
+            out_rate,
         )?;
         Ok(Converter {
             ctx,
             in_rate: frame.rate(),
+            out_rate,
         })
     }
 
@@ -51,7 +61,7 @@ impl Converter {
         frame: &frame::Audio,
         out: &mut Vec<f32>,
     ) -> Result<(), ffmpeg_next::Error> {
-        let capacity = (frame.samples() as u64 * u64::from(SAMPLE_RATE) / u64::from(self.in_rate))
+        let capacity = (frame.samples() as u64 * u64::from(self.out_rate) / u64::from(self.in_rate))
             as usize
             + OUTPUT_SLACK;
         let mut converted = frame::Audio::new(

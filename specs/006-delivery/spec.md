@@ -61,7 +61,7 @@ The maintainer publishes a release, and the Flatpak bundle for it appears on the
 2. **Given** the same tagged source, **When** the release run is repeated, **Then** it produces a bundle of the same version with the same contents (same files, same declared permissions, same app metadata).
 3. **Given** a change that breaks the bundle (the app no longer starts, a needed library is missing, a permission is added that was not meant), **When** it is proposed as a change that bumps the workspace version (the release commit), **Then** the check that builds and smoke-tests the bundle fails before it can be merged, not at release time.
 4. **Given** the bundle build fails during a release, **When** the maintainer looks at the release page, **Then** it carries no partial or unverified bundle, and the failure says which step failed.
-5. **Given** a bundle was built, **When** the release run finishes, **Then** the bundle has been installed in a clean environment, the app has started and quit normally, and the fixture recordings have decoded in the same runtime, before the bundle is attached to the release.
+5. **Given** a bundle was built, **When** the release run finishes, **Then** the bundle has been installed in a clean environment, the app has started and quit normally, the fixture recordings have decoded and a short Opus file has been written and read back in the same runtime, before the bundle is attached to the release.
 
 ### User Story 4 - The app looks like a proper desktop application (Priority: P3)
 
@@ -86,7 +86,7 @@ In the application menu, in software centres and in the window switcher, Hindsig
 - Two releases are installed one after the other, or the same bundle is installed twice: the result is one installed Hindsight at the later version.
 - The player starts the app twice: behaviour is the same as for the app built from source.
 - A release is published from a tag that was not tested: the bundle is built and smoke-tested from that tag, regardless of earlier runs.
-- A media library licence or a codec patent would forbid redistribution: the bundle ships only components that may be redistributed, and it decodes the audio only (as the app does from source).
+- A media library licence or a codec patent would forbid redistribution: the bundle ships only components that may be redistributed, and it handles audio only: it decodes it and writes Opus, which is royalty-free (as the app does from source).
 
 ## Requirements
 
@@ -96,14 +96,15 @@ In the application menu, in software centres and in the window switcher, Hindsig
 
 - **FR-001**: Every release MUST include one installable Flatpak bundle of the desktop app per supported machine type (x86_64 and aarch64), each with a published checksum, and the version in each file name. No release file carries the command-line tool.
 - **FR-002**: A bundle MUST install on a machine that has Flatpak and nothing else from the project, with no manual installation of media libraries or toolchains.
-- **FR-003**: A bundle MUST contain the desktop app of [002-desktop-app](../002-desktop-app/spec.md) and everything it needs at run time, including the media decoding it needs, so that behaviour does not depend on libraries on the host.
+- **FR-003**: A bundle MUST contain the desktop app of [002-desktop-app](../002-desktop-app/spec.md) and everything it needs at run time, including the media decoding and the Opus encoding it needs, so that behaviour does not depend on libraries on the host.
 - **FR-004**: The components shipped in a bundle MUST be ones that may be redistributed, and each shipped third-party component and its licence MUST be listed for the player.
 - **FR-005**: Installing a bundle of a newer release over an older one MUST replace it, and uninstalling MUST remove the app without touching the player's own score and recording files.
 
 **Sandbox and privacy**
 
 - **FR-006**: The installed app MUST be granted no network access.
-- **FR-007**: The installed app MUST be granted no access to the player's files beyond what the player gives it through the system file chooser, and no access to devices (audio capture, cameras) that the app does not use.
+- **FR-007**: The installed app MUST be granted no access to the player's files beyond what the player gives it through the system file chooser, and no access to devices beyond the graphics device and the one audio-server socket (`xdg-run/pipewire-0`) that recording needs.
+  That socket is a single file in the runtime directory, not a folder of the player's.
   The bundle's declared permissions MUST be written down in one place and checked on every proposed change that bumps the workspace version.
 - **FR-008**: The installed app MUST show no real-time feedback during capture or playing, as the app built from source does (constitution Principle I).
   Packaging MUST NOT add any such feature.
@@ -117,13 +118,13 @@ In the application menu, in software centres and in the window switcher, Hindsig
 **Building and checking**
 
 - **FR-012**: Bundles MUST be built by an automated run from the tagged source of a release, with no hand-made input, and the same source MUST produce a bundle with the same contents.
-- **FR-013**: Before a bundle is attached to a release, the run MUST install it in a clean environment, start the app, and decode the fixture recordings in the same runtime, and it MUST attach nothing if any step fails.
+- **FR-013**: Before a bundle is attached to a release, the run MUST install it in a clean environment, start the app, decode the fixture recordings and write and read back a short Opus file in the same runtime, and it MUST attach nothing if any step fails.
   The walkthrough through the system file chooser (open a score, add a take, read the report) cannot be driven by automation, so it is a manual check on each release candidate.
 - **FR-014**: The same build and smoke test MUST also run on a proposed change that bumps the workspace version, and merging that change MUST require it to pass, so that a broken bundle is found before the release commit is merged. Other proposed changes do not build the bundle.
 - **FR-015**: The release page MUST state which machine types are covered and how to install the bundle, in plain words.
 - **FR-016**: The bundle MUST build and install through a declared build system, not through a list of shell commands in the manifest.
   The build files state what is installed (the executable, the desktop entry, the icons, the metainfo and the licence texts) and what the build checks.
-  The metadata validation and the decode check MUST run as tests of that build, so that the build files are the one place that says what the build checks. The script that builds the bundle only builds and packs.
+  The metadata validation, the decode check and the encode check MUST run as tests of that build, so that the build files are the one place that says what the build checks. The script that builds the bundle only builds and packs.
   Third-party crates are built as published, with no patch or overlay of ours inside them.
 
 ### Key entities
@@ -131,7 +132,7 @@ In the application menu, in software centres and in the window switcher, Hindsig
 - **Release**: a tagged version of Hindsight (`v<version>`), with release notes and the files attached to it. It is either not published (checks running or failed, nothing attached) or published with all files attached; there is no half-attached state.
 - **Bundle**: the single installable file for one release and one machine type, named `hindsight-<version>-<arch>.flatpak`. It has a version, a machine type, a checksum and a list of shipped components with licences.
 - **App identity**: the identifier, name, icon, category, summary, description, licence and release notes by which the desktop shows the app.
-- **Permission set**: the documented list of what the installed app may reach: the display, the graphics device, shared inter-process communication and the file chooser, and nothing else.
+- **Permission set**: the documented list of what the installed app may reach: the display, the graphics device, shared inter-process communication, the audio-server socket and the file chooser, and nothing else.
 
 ## The contract
 
@@ -165,14 +166,16 @@ No other file is attached: no command-line tool, no signature, and no source arc
 shared=ipc;
 sockets=wayland;
 devices=dri;
+filesystems=xdg-run/pipewire-0;
 ```
 
-There is no filesystem entry, no network share and no bus talk or own-name entry.
+The one filesystem entry is the audio server's socket, which a native PipeWire client needs to record (`--socket=pulseaudio` does not expose it).
+There is no other filesystem entry, no network share and no bus talk or own-name entry.
 A change to this file is a change to what the app may reach and is reviewed as such.
 
 ### What the checks cover
 
-Each step of a run reports pass or fail by name, so a failed run says where it stopped: `version`, `build`, `metadata`, `decode`, `install`, `permissions`, `sandbox`, `start`.
+Each step of a run reports pass or fail by name, so a failed run says where it stopped: `version`, `build`, `metadata`, `decode`, `encode`, `install`, `permissions`, `sandbox`, `start`.
 
 | Step | Proves |
 |---|---|
@@ -180,12 +183,13 @@ Each step of a run reports pass or fail by name, so a failed run says where it s
 | `build` | The app builds and installs in the SDK from the checked-out tree, and every file the bundle installs exists (a missing installed file stops the build before the compile). |
 | `metadata` | A test of the build: the desktop entry and the metainfo validate. |
 | `decode` | A test of the build: the committed audio and video fixtures decode with the runtime's FFmpeg. |
+| `encode` | A test of the build: a short Opus file is written and read back with the runtime's FFmpeg, so a runtime without the Opus encoder fails the build and not a player's recording. |
 | `install` | The bundle installs into an empty Flatpak installation from the file alone. |
 | `permissions` | The installed app's permissions equal the permission set above. |
 | `sandbox` | Only the loopback interface exists inside the sandbox, and a marker file in the host's home is not visible. |
 | `start` | Under a private session bus and a headless compositor, the app owns its bus name within 20 seconds and exits with status 0 when asked to quit. |
 
-Seeded failures are caught before a bundle exists (`metadata` and `decode` run in the build, after the compile) or at the named step: an executable that is not installed fails the build; `--share=network` or `--filesystem=home` added to the manifest fails `permissions`.
+Seeded failures are caught before a bundle exists (`metadata`, `decode` and `encode` run in the build, after the compile) or at the named step: an executable that is not installed fails the build; `--share=network`, `--filesystem=home` or any filesystem entry other than the audio socket added to the manifest fails `permissions`.
 The check never touches the desktop session it runs in.
 
 ### Manual check per release candidate
@@ -211,11 +215,11 @@ The walkthrough in `crates/hindsight-app/tests/manual/flatpak-bundle.md` (instal
 - **Signing**: the checksum protects against corruption; cryptographic signing is not provided. A player who needs stronger assurance can build from source.
 - **Release trigger**: a release is a version tag `v*` that the maintainer pushes. The workspace version in `Cargo.toml` is the single source of the version.
 - **Data kept between updates**: the app keeps nothing after it quits (see 002-desktop-app), so an update has no data of its own to migrate.
-- **Decoder**: audio only is decoded ([ADR 0003](../../docs/adr/0003-ffmpeg-for-media-decoding.md)), and the runtime supplies FFmpeg, so the bundle ships none and has no codec to relicense.
+- **Decoder and encoder**: audio only is decoded and the only thing encoded is Opus ([ADR 0003](../../docs/adr/0003-ffmpeg-for-media-decoding.md), [ADR 0035](../../docs/adr/0035-recordings-are-saved-as-opus-at-48-khz.md)), and the runtime supplies FFmpeg, so the bundle ships none and has no codec to relicense.
 - **Network**: installing needs network once, to fetch the runtime. The installed app has none. Building fetches crates; the app never does.
 - **Target users**: the cellist is on a GNOME-based Linux desktop where Flatpak is available; the bundle does not install Flatpak itself.
 - **Build system**: Cargo stays the compiler, and `Cargo.lock` stays the source of what is built ([ADR 0025](../../docs/adr/0025-one-flatpak-manifest-for-release-and-sandbox-check.md)).
-- **Runtime**: GNOME 51, with FFmpeg 8 from the runtime. Moving to another runtime changes the FFmpeg major version and is its own change with its own run of the decode check.
+- **Runtime**: GNOME 51, with FFmpeg 8 from the runtime. Moving to another runtime changes the FFmpeg major version and is its own change with its own run of the decode and encode checks.
 
 ## Out of scope
 

@@ -782,6 +782,7 @@ fn dialogs_and_windows() {
             ratings,
             reports,
             running_or_queued: running,
+            recording: false,
         };
         show(&mut audit, "quit dialog", &QuitDialog::new(&loss).dialog);
     }
@@ -946,13 +947,16 @@ fn walk_finds_bare_text() {
 /// anyone read back. So every such call in the widgets must take a translated string, or one of
 /// the two sentences made of strings the walk above has already checked.
 fn accessible_names_are_translated() {
-    // The cell's words and the details line are made by `present::symbols` from translated strings.
-    const DERIVED: [&str; 5] = [
+    // The cell's words and the details line are made by `present::symbols`, and the recording
+    // bar's word and sentence by `present::recording`, from translated strings.
+    const DERIVED: [&str; 7] = [
         "&summary_words(",
         "&lines.join(",
         "cell.spoken()",
         "&cell.words",
         "&line)",
+        "&bar_word(",
+        "&state_sentence(",
     ];
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ui");
     let mut found = 0;

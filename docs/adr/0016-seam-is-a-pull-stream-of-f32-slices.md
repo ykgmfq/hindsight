@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-12-14
 - Feature: 005-io-module
+- Note: the one converter takes a target rate, and the seam rate stays its default for every source the engine reads.
+  A recording that is to be saved converts to 48 kHz instead ([0035](0035-recordings-are-saved-as-opus-at-48-khz.md)); that audio never reaches the engine except as a file.
 
 ## Context
 The engine and the IO module share one process (ADR 0002).

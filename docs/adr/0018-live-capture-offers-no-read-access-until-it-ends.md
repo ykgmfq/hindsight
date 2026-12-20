@@ -5,6 +5,7 @@
 - Feature: 005-io-module
 
 See [0033](0033-pipewire-backend-runs-its-own-loop-thread.md) for the Linux backend, which runs its own loop thread, and for the dependency-audit change that follows from it.
+A client now uses capture, but only through `Recording`, which gives out no audio at all ([0034](0034-recording-is-one-facade-over-capture.md)).
 
 ## Context
 Principle I of the constitution: nothing derived from a performance may be shown, played or computed while the player plays.

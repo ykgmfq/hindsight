@@ -9,5 +9,6 @@ mod loss;
 mod onset;
 mod pages;
 mod palette;
+mod recording;
 mod symbols;
 mod take_status;

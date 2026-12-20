@@ -1,7 +1,7 @@
 //! The page of the loaded score: a header with its title, review status, **Open Score…** and the
 //! main menu, and an `AdwViewStack` with the Score, Takes and Overview pages.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use gtk4 as gtk;
@@ -15,12 +15,14 @@ use libadwaita::prelude::*;
 use crate::i18n::{ntr, tr};
 use crate::ui::dialogs;
 use crate::ui::overview::Overview;
+use crate::ui::recording_bar::RecordingView;
 use crate::ui::score_canvas::{CANVAS_INSET, ScoreCanvas, scroll_within};
 use crate::ui::score_words::{provenance_words, review_status_words};
 use crate::ui::window::open_button;
 use hindsight_app::present::errors::{ErrorContext, reason_sentence};
 use hindsight_app::present::format;
 use hindsight_app::present::gate::{Visibility, gate};
+use hindsight_app::present::recording::RecordingPhase;
 use hindsight_app::present::take_status::{TakeStatus, take_status};
 use hindsight_app::session::{Session, takes_refusal};
 
@@ -41,6 +43,7 @@ pub mod names {
     pub const ADD_TAKES: &str = "add-takes";
     pub const OPEN_BUTTON: &str = "score-open-score";
     pub const FULL_SCREEN_BUTTON: &str = "score-full-screen";
+    pub const RECORD_BUTTON: &str = "score-record";
     pub const CONSISTENCY_BANNER: &str = "consistency-banner";
     pub const ISSUE_LIST: &str = "consistency-issues";
     pub const ORIGIN_ROW: &str = "origin-row";
@@ -51,6 +54,7 @@ pub mod names {
     pub const SPLIT: &str = "score-split";
     pub const FACTS_TOGGLE: &str = "score-facts-toggle";
     pub const TAKE_LIST: &str = "take-list";
+    pub const CONTENT: &str = "score-content";
 }
 
 /// Names of the pages of the view stack.
@@ -58,6 +62,12 @@ pub mod views {
     pub const SCORE: &str = "score";
     pub const TAKES: &str = "takes";
     pub const OVERVIEW: &str = "overview";
+}
+
+/// Page names of the stack that holds the views or the recording page.
+mod content_pages {
+    pub const VIEWS: &str = "views";
+    pub const RECORDING: &str = "recording";
 }
 
 /// Page names of the Takes page's stack.
@@ -358,6 +368,7 @@ struct Inner {
     title: gtk::Label,
     badge: gtk::Label,
     add_takes: gtk::Button,
+    record: gtk::Button,
     open_button: gtk::Button,
     full_screen: gtk::Button,
     facts_toggle: gtk::ToggleButton,
@@ -366,6 +377,13 @@ struct Inner {
     stack: adw::ViewStack,
     switcher: adw::ViewSwitcher,
     switcher_bar: adw::ViewSwitcherBar,
+    content: gtk::Stack,
+    bin: adw::BreakpointBin,
+    narrow: adw::Breakpoint,
+    recording_bar: RecordingView,
+    recording_page: RecordingView,
+    recording: Cell<bool>,
+    announcements: RefCell<Vec<String>>,
 
     consistency: adw::Banner,
     issues: gtk::ListBox,
@@ -431,6 +449,15 @@ impl ScorePage {
             .can_shrink(true)
             .action_name("win.add-takes")
             .build();
+        add_takes.update_property(&[gtk::accessible::Property::Label(&tr("Add Takes…"))]);
+        let record = gtk::Button::builder()
+            .name(names::RECORD_BUTTON)
+            .icon_name("media-record-symbolic")
+            .tooltip_text(tr("Record (Ctrl+Shift+R)"))
+            .action_name("win.record")
+            .visible(false)
+            .build();
+        record.update_property(&[gtk::accessible::Property::Label(&tr("Record"))]);
         // The header is too narrow for the label, which would shrink to an ellipsis.
         let open_button = open_button(names::OPEN_BUTTON);
         open_button.set_icon_name("document-open-symbolic");
@@ -459,6 +486,7 @@ impl ScorePage {
         header.pack_start(&title_box);
         header.pack_end(menu_button);
         header.pack_end(&add_takes);
+        header.pack_end(&record);
         // In its own box, so the narrow layout can drop it whatever the view says: the header
         // has no room for it at the minimum width, and F11 still works.
         let full_screen_slot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
@@ -573,6 +601,15 @@ impl ScorePage {
             split.connect_collapsed_notify(move |_| sync());
             stack.connect_visible_child_name_notify(move |_| sync_toggle());
         }
+        // Only the Score view can record.
+        {
+            let button = record.clone();
+            let sync = move |stack: &adw::ViewStack| {
+                button.set_visible(stack.visible_child_name().as_deref() == Some(views::SCORE));
+            };
+            sync(&stack);
+            stack.connect_visible_child_name_notify(sync);
+        }
         // Only the Score view can go full screen.
         {
             let button = full_screen.clone();
@@ -630,7 +667,20 @@ impl ScorePage {
 
         let toolbar = adw::ToolbarView::new();
         toolbar.add_top_bar(&header);
-        toolbar.set_content(Some(&stack));
+        // Shows the views, or the recording page in a narrow window; sized by the visible child
+        // only, so the views keep their place.
+        let content = gtk::Stack::builder()
+            .name(names::CONTENT)
+            .hhomogeneous(false)
+            .vhomogeneous(false)
+            .build();
+        let recording_bar = RecordingView::bar();
+        let recording_page = RecordingView::page();
+        content.add_named(&stack, Some(content_pages::VIEWS));
+        content.add_named(recording_page.widget(), Some(content_pages::RECORDING));
+        recording_bar.widget().set_visible(false);
+        toolbar.set_content(Some(&content));
+        toolbar.add_bottom_bar(recording_bar.widget());
         toolbar.add_bottom_bar(&switcher_bar);
 
         let bin = adw::BreakpointBin::builder()
@@ -659,7 +709,10 @@ impl ScorePage {
         // The badge cannot shrink and the header has no room left for it once the window
         // controls or the theme take more; the review row and the banners still say it.
         breakpoint.add_setter(&header_badge, "visible", Some(&false.to_value()));
-        bin.add_breakpoint(breakpoint);
+        // With a minimize and a maximize button beside close, and Record, the title would
+        // squeeze the header past the minimum width; at that width it is only an ellipsis anyway.
+        breakpoint.add_setter(&title_box, "visible", Some(&false.to_value()));
+        bin.add_breakpoint(breakpoint.clone());
 
         let page = adw::NavigationPage::builder()
             .name(names::PAGE)
@@ -673,6 +726,7 @@ impl ScorePage {
             title,
             badge: header_badge,
             add_takes,
+            record,
             open_button,
             full_screen,
             facts_toggle,
@@ -681,6 +735,13 @@ impl ScorePage {
             stack,
             switcher,
             switcher_bar,
+            content,
+            bin,
+            narrow: breakpoint,
+            recording_bar,
+            recording_page,
+            recording: Cell::new(false),
+            announcements: RefCell::new(Vec::new()),
             consistency,
             issues,
             issues_box,
@@ -704,6 +765,7 @@ impl ScorePage {
         });
         let page = ScorePage { inner };
         page.connect_review_row();
+        page.connect_narrow();
         page
     }
 
@@ -721,6 +783,48 @@ impl ScorePage {
                 ScorePage { inner }.change_review_status().await;
             });
         });
+    }
+
+    /// Swaps the bar and the page when the window crosses the width of the switcher bar.
+    fn connect_narrow(&self) {
+        let weak = self.weak();
+        self.inner.bin.connect_current_breakpoint_notify(move |_| {
+            if let Some(inner) = weak.upgrade() {
+                let page = ScorePage { inner };
+                page.sync_recording();
+                page.sync_add_takes();
+            }
+        });
+    }
+
+    /// Shows Add Takes as an icon in a narrow window, where the header has no room for its label.
+    fn sync_add_takes(&self) {
+        let inner = &self.inner;
+        let narrow = inner.bin.current_breakpoint().as_ref() == Some(&inner.narrow);
+        if narrow && inner.add_takes.icon_name().is_none() {
+            inner.add_takes.set_icon_name("list-add-symbolic");
+        } else if !narrow && inner.add_takes.label().is_none() {
+            inner.add_takes.set_label(&tr("Add Takes…"));
+        }
+    }
+
+    /// Shows the bar under the views in a wide window and the page in place of them in a narrow
+    /// one, while a recording is on; neither otherwise.
+    fn sync_recording(&self) {
+        let inner = &self.inner;
+        let recording = inner.recording.get();
+        let narrow = inner.bin.current_breakpoint().as_ref() == Some(&inner.narrow);
+        inner
+            .recording_bar
+            .widget()
+            .set_visible(recording && !narrow);
+        inner
+            .content
+            .set_visible_child_name(if recording && narrow {
+                content_pages::RECORDING
+            } else {
+                content_pages::VIEWS
+            });
     }
 
     /// Asks for a new review status and applies it, or shows why it could not be changed.
@@ -811,6 +915,85 @@ impl ScorePage {
         );
     }
 
+    /// Shows the recording bar, or the recording page in a narrow window, or neither.
+    pub fn show_recording(&self, shown: bool) {
+        self.inner.recording.set(shown);
+        self.sync_recording();
+    }
+
+    /// Whether the recording bar or page is shown.
+    pub fn recording_shown(&self) -> bool {
+        self.inner.recording.get()
+    }
+
+    /// Sets the phase on the bar and the page.
+    pub fn set_recording_phase(&self, phase: RecordingPhase) {
+        self.inner.recording_bar.set_phase(phase);
+        self.inner.recording_page.set_phase(phase);
+    }
+
+    /// Sets the elapsed whole seconds on the bar and the page.
+    pub fn set_recording_elapsed(&self, seconds: u64) {
+        self.inner.recording_bar.set_elapsed(seconds);
+        self.inner.recording_page.set_elapsed(seconds);
+    }
+
+    /// Sets the limit, in seconds, that the bar and the page state once.
+    pub fn set_recording_limit(&self, seconds: u32) {
+        self.inner.recording_bar.set_limit(seconds);
+        self.inner.recording_page.set_limit(seconds);
+    }
+
+    /// Runs `f` when **Stop** is pressed on the bar or the page.
+    pub fn connect_recording_stop(&self, f: impl Fn() + 'static) {
+        let f = Rc::new(f);
+        for view in [&self.inner.recording_bar, &self.inner.recording_page] {
+            let f = f.clone();
+            view.connect_stop(move || f());
+        }
+    }
+
+    /// Runs `f` when **Discard** is pressed on the bar or the page.
+    pub fn connect_recording_discard(&self, f: impl Fn() + 'static) {
+        let f = Rc::new(f);
+        for view in [&self.inner.recording_bar, &self.inner.recording_page] {
+            let f = f.clone();
+            view.connect_discard(move || f());
+        }
+    }
+
+    /// The bar under the views.
+    pub fn recording_bar(&self) -> &RecordingView {
+        &self.inner.recording_bar
+    }
+
+    /// The page that replaces the views in a narrow window.
+    pub fn recording_page(&self) -> &RecordingView {
+        &self.inner.recording_page
+    }
+
+    /// Announces "Recording started" to screen readers.
+    pub fn announce_recording_started(&self) {
+        self.announce(&hindsight_app::present::recording::announcement_started());
+    }
+
+    /// Announces "Recording stopped" to screen readers.
+    pub fn announce_recording_stopped(&self) {
+        self.announce(&hindsight_app::present::recording::announcement_stopped());
+    }
+
+    fn announce(&self, text: &str) {
+        self.inner.announcements.borrow_mut().push(text.to_string());
+        self.inner
+            .content
+            .announce(text, gtk::AccessibleAnnouncementPriority::Medium);
+    }
+
+    /// Everything announced to screen readers so far, oldest first.
+    pub fn announcements(&self) -> Vec<String> {
+        self.inner.announcements.borrow().clone()
+    }
+
     /// The name of the visible page of the view stack.
     pub fn visible_view(&self) -> Option<String> {
         self.inner.stack.visible_child_name().map(|n| n.to_string())
@@ -848,6 +1031,21 @@ impl ScorePage {
     /// Whether a score that accepts takes is shown.
     pub fn accepts_takes(&self) -> bool {
         self.score().is_some() && self.inner.refusal.borrow().is_none()
+    }
+
+    /// The **Record** button in the header.
+    pub fn record_button(&self) -> &gtk::Button {
+        &self.inner.record
+    }
+
+    /// Makes the controls that leave the Score view or open something insensitive while a
+    /// recording exists. The score itself stays scrollable.
+    pub fn set_recording_locked(&self, locked: bool) {
+        let inner = &self.inner;
+        inner.switcher.set_sensitive(!locked);
+        inner.switcher_bar.set_sensitive(!locked);
+        inner.takes_list.set_sensitive(!locked);
+        inner.review_row.set_sensitive(!locked);
     }
 
     /// The **Add Takes…** button in the header.
@@ -987,6 +1185,7 @@ impl ScorePage {
                 }
                 inner.issues_box.set_visible(true);
                 inner.add_takes.set_tooltip_text(Some(reason));
+                inner.record.set_tooltip_text(Some(reason));
             }
             None => {
                 inner.consistency.set_revealed(false);
@@ -995,6 +1194,9 @@ impl ScorePage {
                 inner.add_takes.set_tooltip_text(Some(&tr(
                     "Add recordings of your playing as takes of this score",
                 )));
+                inner
+                    .record
+                    .set_tooltip_text(Some(&tr("Record (Ctrl+Shift+R)")));
             }
         }
         inner.takes_empty.set_description(Some(

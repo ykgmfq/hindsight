@@ -118,18 +118,51 @@ fn crate_name_matching_is_exact_enough() {
     );
 }
 
+/// The playback and capture APIs the app's sources may not name. `Recording`, `RecordingState` and
+/// `StopReason` are the IO module's facade and are allowed.
+const FORBIDDEN_APIS: [&str; 8] = [
+    "GtkMediaStream",
+    "MediaStream",
+    "GtkVideo",
+    "gtk::Video",
+    "CaptureSource",
+    "CaptureBackend",
+    "CaptureSession",
+    "capture::",
+];
+
+/// The forbidden names `text` contains.
+fn forbidden_apis_in(text: &str) -> Vec<&'static str> {
+    FORBIDDEN_APIS
+        .into_iter()
+        .filter(|needle| text.contains(needle))
+        .collect()
+}
+
 #[test]
 fn sources_use_no_media_playback_or_capture_api() {
-    for needle in [
-        "GtkMediaStream",
-        "MediaStream",
-        "GtkVideo",
-        "gtk::Video",
-        "CaptureSource",
-        "capture::",
-    ] {
+    for needle in FORBIDDEN_APIS {
         let hits = mentions(needle);
         assert!(hits.is_empty(), "`{needle}` appears in {hits:?}");
+    }
+}
+
+#[test]
+fn the_recording_facade_is_allowed_and_the_capture_api_is_not() {
+    let allowed = "use hindsight_io::{Recording, RecordingState, StopReason};\n\
+                   match rec.state() { RecordingState::Stopped(StopReason::LimitReached) => {} _ => {} }";
+    assert!(forbidden_apis_in(allowed).is_empty());
+    for name in [
+        "CaptureSource",
+        "CaptureBackend",
+        "CaptureSession",
+        "hindsight_io::capture::native()",
+    ] {
+        assert_eq!(
+            forbidden_apis_in(&format!("let x: {name};")).len(),
+            1,
+            "{name}"
+        );
     }
 }
 

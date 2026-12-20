@@ -46,7 +46,7 @@ jobs:
             org.gnome.Platform//51 org.gnome.Sdk//51 \
             org.freedesktop.Sdk.Extension.rust-stable//26.08 \
             org.freedesktop.Sdk.Extension.llvm23//26.08
-      # Steps build (which runs the Meson tests: metadata and decode) and bundle.
+      # Steps build (which runs the Meson tests: metadata, decode and encode) and bundle.
       - name: Build
         run: tools/build-bundle.sh "${{ matrix.arch }}" "${{ inputs.version }}"
       - name: Install into an empty installation, from the file only

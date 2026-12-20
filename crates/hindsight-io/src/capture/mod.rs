@@ -8,6 +8,8 @@
 mod pipewire;
 mod platform;
 
+pub(crate) use platform::native_backend;
+
 use crate::convert::{Converter, packed_f32_frame};
 use hindsight_audio::{
     AudioSource, AudioStream, SEAM, SourceContext, SourceDescription, SourceError, SourceErrorKind,
@@ -93,23 +95,75 @@ pub enum CaptureState {
     Failed,
 }
 
-/// Pulls blocks from a session on its own thread and keeps them in seam format.
+/// How a recorder thread ended.
+#[derive(Debug, Clone)]
+pub(crate) enum Outcome {
+    /// A request to stop was honoured.
+    Stopped,
+    /// The recording reached its limit, and the session was stopped by the loop.
+    LimitReached,
+    /// The device failed or was lost; the samples before that are kept.
+    Failed(SourceError),
+}
+
+/// What a recorder thread brings back: the converted samples, also after a failure.
+#[derive(Debug)]
+pub(crate) struct Captured {
+    /// Mono samples at the recorder's target rate, never more than its limit.
+    pub(crate) samples: Vec<f32>,
+    /// Why the thread ended.
+    pub(crate) outcome: Outcome,
+}
+
+/// Pulls blocks from a session on its own thread and keeps them at a target rate.
 ///
 /// Its buffer travels out of the thread only when the thread ends,
 /// so nothing of it can be read while capturing.
-struct Recorder {
+///
+/// For the recording type: [`start_recorder`] opens the session,
+/// [`Recorder::has_stopped`] polls for a limit or a failure without taking samples,
+/// [`Recorder::request_stop`] ends a running session,
+/// and [`Recorder::finish`] joins the thread and returns [`Captured`], also after a failure.
+pub(crate) struct Recorder {
     stop: Arc<AtomicBool>,
-    handle: Option<JoinHandle<Result<Vec<f32>, SourceError>>>,
+    handle: Option<JoinHandle<Captured>>,
+}
+
+/// Start `backend` and a [`Recorder`] on its session.
+///
+/// The samples come at `target_rate`. With `limit_seconds` the recorder stops the session by itself
+/// once that much audio at the target rate was converted, and keeps exactly that much.
+/// A device that cannot start, or reports an unusable format, is `StreamFailed`.
+pub(crate) fn start_recorder(
+    backend: &dyn CaptureBackend,
+    target_rate: u32,
+    limit_seconds: Option<u32>,
+) -> Result<Recorder, SourceError> {
+    let mut session = backend.start(&CaptureRequest::default())?;
+    let format = session.native_format();
+    if format.sample_rate == 0 || format.channels == 0 {
+        let _ = session.stop();
+        return Err(SourceError::stream_failed(format!(
+            "the audio input reports an unusable format ({} Hz, {} channels)",
+            format.sample_rate, format.channels
+        )));
+    }
+    Recorder::spawn(session, target_rate, limit_seconds)
 }
 
 impl Recorder {
-    /// Start the thread that pulls blocks from `session` until `stop` is set.
-    fn spawn(session: Box<dyn CaptureSession>) -> Result<Recorder, SourceError> {
+    /// Start the thread that pulls blocks from `session` until `stop` is set or the limit is reached.
+    fn spawn(
+        session: Box<dyn CaptureSession>,
+        target_rate: u32,
+        limit_seconds: Option<u32>,
+    ) -> Result<Recorder, SourceError> {
         let stop = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&stop);
+        let limit = limit_seconds.map(|s| u64::from(s) * u64::from(target_rate));
         let handle = std::thread::Builder::new()
             .name("hindsight-capture".into())
-            .spawn(move || pull(session, &flag))
+            .spawn(move || pull(session, &flag, target_rate, limit))
             .map_err(|e| SourceError::internal(format!("the recorder could not start: {e}")))?;
         Ok(Recorder {
             stop,
@@ -117,49 +171,74 @@ impl Recorder {
         })
     }
 
-    /// Whether the thread has ended, by a request to stop or by a failure.
-    fn is_finished(&self) -> bool {
+    /// Whether the thread has ended, by a request to stop, by the limit or by a failure.
+    pub(crate) fn has_stopped(&self) -> bool {
         self.handle.as_ref().is_none_or(JoinHandle::is_finished)
     }
 
+    /// Ask the thread to stop the session; [`Recorder::finish`] then returns what was recorded.
+    pub(crate) fn request_stop(&self) {
+        self.stop.store(true, Ordering::Release);
+    }
+
     /// Wait for the thread and take what it recorded.
-    fn finish(mut self) -> Result<Vec<f32>, SourceError> {
+    pub(crate) fn finish(mut self) -> Captured {
         let handle = self.handle.take().expect("a recorder is finished once");
-        handle
-            .join()
-            .unwrap_or_else(|_| Err(SourceError::internal("the recorder stopped unexpectedly")))
+        handle.join().unwrap_or_else(|_| Captured {
+            samples: Vec::new(),
+            outcome: Outcome::Failed(SourceError::internal("the recorder stopped unexpectedly")),
+        })
     }
 }
 
 impl Drop for Recorder {
     /// A source dropped while capturing releases the device.
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::Release);
+        self.request_stop();
     }
 }
 
-/// Read blocks until the session ends, converting each to the seam.
+/// Read blocks until the session ends, converting each to `target_rate`.
 ///
 /// Ending without a request to stop means the device went away.
-fn pull(mut session: Box<dyn CaptureSession>, stop: &AtomicBool) -> Result<Vec<f32>, SourceError> {
-    let result = pull_blocks(&mut *session, stop);
-    if result.is_err() {
+fn pull(
+    mut session: Box<dyn CaptureSession>,
+    stop: &AtomicBool,
+    target_rate: u32,
+    limit: Option<u64>,
+) -> Captured {
+    let mut samples = Vec::new();
+    let end = pull_blocks(&mut *session, stop, target_rate, limit, &mut samples);
+    let mut outcome = end.unwrap_or_else(Outcome::Failed);
+    if let Some(bad) = samples.iter().position(|s| !s.is_finite()) {
+        samples.truncate(bad);
+        if !matches!(outcome, Outcome::Failed(_)) {
+            outcome = Outcome::Failed(SourceError::stream_failed(
+                "the audio input produced non-finite samples",
+            ));
+        }
+    }
+    if matches!(outcome, Outcome::Failed(_)) {
         // The device is already in trouble, so a failing stop adds nothing to report.
         let _ = session.stop();
     }
-    result
+    Captured { samples, outcome }
 }
 
 /// The loop of [`pull`]: forwards a request to stop to the session, then drains it.
+///
+/// `seam` is the caller's, so what was converted survives an error.
 fn pull_blocks(
     session: &mut dyn CaptureSession,
     stop: &AtomicBool,
-) -> Result<Vec<f32>, SourceError> {
+    target_rate: u32,
+    limit: Option<u64>,
+    seam: &mut Vec<f32>,
+) -> Result<Outcome, SourceError> {
     crate::file::init_ffmpeg();
     let format = session.native_format();
     let channels = usize::from(format.channels);
     let mut converter: Option<Converter> = None;
-    let mut seam = Vec::new();
     let mut block = Vec::new();
     // A block may end inside a frame; the rest joins the next block.
     let mut pending: Vec<f32> = Vec::new();
@@ -176,12 +255,20 @@ fn pull_blocks(
         if whole > 0 {
             let frame = packed_f32_frame(&pending[..whole], format.channels, format.sample_rate);
             if converter.is_none() {
-                converter = Some(Converter::new(&frame).map_err(unconvertible)?);
+                converter = Some(Converter::with_rate(&frame, target_rate).map_err(unconvertible)?);
             }
             if let Some(c) = converter.as_mut() {
-                c.push(&frame, &mut seam).map_err(unconvertible)?;
+                c.push(&frame, seam).map_err(unconvertible)?;
             }
             pending.drain(..whole);
+        }
+        if let Some(limit) = limit
+            && seam.len() as u64 >= limit
+        {
+            seam.truncate(limit as usize);
+            // The session is dropped next, so a failing stop adds nothing to report.
+            let _ = session.stop();
+            return Ok(Outcome::LimitReached);
         }
         if !more {
             break;
@@ -193,14 +280,12 @@ fn pull_blocks(
         ));
     }
     if let Some(c) = converter.as_mut() {
-        c.finish(&mut seam).map_err(unconvertible)?;
+        c.finish(seam).map_err(unconvertible)?;
     }
-    if seam.iter().any(|s| !s.is_finite()) {
-        return Err(SourceError::stream_failed(
-            "the audio input produced non-finite samples",
-        ));
+    if let Some(limit) = limit {
+        seam.truncate(limit as usize);
     }
-    Ok(seam)
+    Ok(Outcome::Stopped)
 }
 
 /// A conversion failure, reported as a failure of the audio input.
@@ -259,20 +344,7 @@ impl CaptureSource {
                 "a capture source records once, and begin was already called",
             ));
         }
-        let started = self
-            .backend
-            .start(&CaptureRequest::default())
-            .and_then(|mut session| {
-                let format = session.native_format();
-                if format.sample_rate == 0 || format.channels == 0 {
-                    let _ = session.stop();
-                    return Err(SourceError::stream_failed(format!(
-                        "the audio input reports an unusable format ({} Hz, {} channels)",
-                        format.sample_rate, format.channels
-                    )));
-                }
-                Recorder::spawn(session)
-            });
+        let started = start_recorder(&*self.backend, SEAM.sample_rate, None);
         match started {
             Ok(recorder) => {
                 *inner = Inner::Capturing(recorder);
@@ -291,16 +363,11 @@ impl CaptureSource {
         settle(&mut inner);
         match std::mem::replace(&mut *inner, Inner::Idle) {
             Inner::Capturing(recorder) => {
-                recorder.stop.store(true, Ordering::Release);
-                match recorder.finish() {
-                    Ok(samples) => {
-                        *inner = Inner::Ended(samples.into());
-                        Ok(())
-                    }
-                    Err(e) => {
-                        *inner = Inner::Failed(device_failure(&e));
-                        Err(e)
-                    }
+                recorder.request_stop();
+                *inner = settled(recorder.finish());
+                match &*inner {
+                    Inner::Failed(e) => Err(e.clone()),
+                    _ => Ok(()),
                 }
             }
             Inner::Failed(e) => {
@@ -352,13 +419,18 @@ impl CaptureSource {
 
 /// Move a recorder that stopped on its own into `Failed`.
 fn settle(inner: &mut Inner) {
-    if matches!(inner, Inner::Capturing(r) if r.is_finished())
+    if matches!(inner, Inner::Capturing(r) if r.has_stopped())
         && let Inner::Capturing(recorder) = std::mem::replace(inner, Inner::Idle)
     {
-        *inner = match recorder.finish() {
-            Ok(samples) => Inner::Ended(samples.into()),
-            Err(e) => Inner::Failed(device_failure(&e)),
-        };
+        *inner = settled(recorder.finish());
+    }
+}
+
+/// The state after a recorder ended: a source never opens on a capture that failed.
+fn settled(captured: Captured) -> Inner {
+    match captured.outcome {
+        Outcome::Stopped | Outcome::LimitReached => Inner::Ended(captured.samples.into()),
+        Outcome::Failed(e) => Inner::Failed(device_failure(&e)),
     }
 }
 
@@ -442,5 +514,93 @@ impl AudioStream for RecordedStream {
         let start = self.pos;
         self.pos = (start + CHUNK).min(self.samples.len());
         Ok(Some(&self.samples[start..self.pos]))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    /// A device at 48 kHz, mono: it delivers `blocks` blocks of 1000 frames, then fails or runs on.
+    struct Scripted {
+        blocks: usize,
+        fail_at_end: bool,
+        stopped: bool,
+    }
+
+    impl CaptureSession for Scripted {
+        fn native_format(&self) -> NativeFormat {
+            NativeFormat {
+                sample_rate: 48_000,
+                channels: 1,
+            }
+        }
+
+        fn read_block(&mut self, out: &mut Vec<f32>) -> Result<bool, SourceError> {
+            if self.stopped {
+                return Ok(false);
+            }
+            if self.blocks == 0 {
+                if self.fail_at_end {
+                    return Err(SourceError::stream_failed("the input was lost"));
+                }
+                std::thread::sleep(Duration::from_millis(1));
+                return Ok(true);
+            }
+            self.blocks -= 1;
+            out.extend((0..1000).map(|i| (i as f32 * 0.01).sin() * 0.5));
+            Ok(true)
+        }
+
+        fn stop(&mut self) -> Result<(), SourceError> {
+            self.stopped = true;
+            Ok(())
+        }
+    }
+
+    fn record(blocks: usize, fail_at_end: bool, limit: Option<u32>) -> Recorder {
+        let session = Scripted {
+            blocks,
+            fail_at_end,
+            stopped: false,
+        };
+        Recorder::spawn(Box::new(session), 48_000, limit).expect("spawn")
+    }
+
+    fn wait_until_stopped(recorder: &Recorder) {
+        let start = Instant::now();
+        while !recorder.has_stopped() {
+            assert!(start.elapsed() < Duration::from_secs(10), "never stopped");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    #[test]
+    fn the_limit_stops_the_session_and_cuts_at_the_limit() {
+        // Two seconds are offered; one second is the limit.
+        let recorder = record(96, false, Some(1));
+        wait_until_stopped(&recorder);
+        let captured = recorder.finish();
+        assert!(matches!(captured.outcome, Outcome::LimitReached));
+        assert_eq!(captured.samples.len(), 48_000);
+    }
+
+    #[test]
+    fn a_failure_keeps_the_samples_before_it() {
+        let recorder = record(10, true, Some(60));
+        wait_until_stopped(&recorder);
+        let captured = recorder.finish();
+        assert!(matches!(captured.outcome, Outcome::Failed(_)));
+        assert!(captured.samples.len() > 9_000, "{}", captured.samples.len());
+        assert!(captured.samples.len() <= 10_000);
+    }
+
+    #[test]
+    fn a_request_to_stop_ends_without_a_limit() {
+        let recorder = record(5, false, None);
+        recorder.request_stop();
+        let captured = recorder.finish();
+        assert!(matches!(captured.outcome, Outcome::Stopped));
     }
 }
