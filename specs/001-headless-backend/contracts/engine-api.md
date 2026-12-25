@@ -1,6 +1,6 @@
 # Contract: `hindsight-core` Engine API and `hindsight` CLI
 
-**Version**: API 3.0.0 (`hindsight_core::API_VERSION`) | **Types**: [hindsight-types.schema.json](./hindsight-types.schema.json)
+**Version**: API 3.1.0 (`hindsight_core::API_VERSION`) | **Types**: [hindsight-types.schema.json](./hindsight-types.schema.json)
 
 This is the contract any client relies on (FR-002): the later in-process GUI, a Rust program, or a script using the CLI.
 The Rust signatures below are normative.
@@ -16,6 +16,7 @@ A public-API snapshot test enforces that.
   The audio source API behind it is in the [005-io-module living spec](../../005-io-module/spec.md).
 - 2.1.0 adds the onset deviation in beats (FR-029): `Match.onset_deviation_beats`, `ReportNote.onset_deviation_beats` and `GroupStat.rhythm_beats`, in quarter notes.
 - 3.0.0 changes `ReviewStatus` to `none`, `agent` or `human`, and replaces the OMR sidecar with fields in the MusicXML.
+- 3.1.0 adds `provenance.software`, the first `<encoding><software>` of the file.
   Results carry them from `analysis_version` 1.2.0; the milliseconds are unchanged.
 - Every top-level document the engine or CLI serialises carries `api_version`.
 - `analysis_version` and the reference `{id, version}` version the *results*, separately from the API (ADR 0007).
@@ -23,7 +24,7 @@ A public-API snapshot test enforces that.
 ## Construction and lifetime
 
 ```rust
-pub const API_VERSION: &str = "3.0.0";
+pub const API_VERSION: &str = "3.1.0";
 
 pub struct EngineConfig {
     pub ear_training_enabled: bool,  // default false

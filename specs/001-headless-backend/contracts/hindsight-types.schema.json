@@ -187,6 +187,16 @@
             }
           ]
         },
+        "software": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "off_machine_uses": {
           "type": "array",
           "items": {
@@ -216,6 +226,7 @@
         "kind",
         "omr_tool",
         "omr_tool_version",
+        "software",
         "off_machine_uses"
       ]
     },

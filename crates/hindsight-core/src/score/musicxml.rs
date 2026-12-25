@@ -27,6 +27,8 @@ pub(crate) struct Parsed {
     pub title: String,
     /// The OMR tool and its version, for a converted score.
     pub omr: Option<(String, String)>,
+    /// The first `<encoding><software>`.
+    pub software: Option<String>,
     pub review_status: Option<ReviewStatus>,
     pub part: PartInfo,
     pub measures: Vec<Measure>,
@@ -426,6 +428,15 @@ fn misc_field<'a>(root: Node<'a, '_>, name: &str) -> Option<&'a str> {
         .map(|c| c.text().unwrap_or("").trim())
 }
 
+/// The program that wrote the file, as `<encoding><software>` names it first.
+fn read_software(root: Node<'_, '_>) -> Option<String> {
+    child(root, "identification")
+        .and_then(|i| child(i, "encoding"))
+        .and_then(|e| child_text(e, "software"))
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
 /// The OMR tool and version the file names; one without the other is an error.
 fn read_omr(root: Node<'_, '_>, file: &str) -> Result<Option<(String, String)>> {
     let tool = misc_field(root, "omr-tool");
@@ -545,6 +556,7 @@ pub(crate) fn parse(
     Ok(Parsed {
         title,
         omr: read_omr(root, file)?,
+        software: read_software(root),
         review_status: read_review_status(root, file)?,
         part: PartInfo {
             id: chosen.id.clone(),
