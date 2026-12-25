@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use gtk4 as gtk;
 use hindsight_app::session::{ImportReply, takes_refusal};
-use hindsight_core::{AnalysisState, DeclaredProvenance, ReviewStatus, ScoreSummary};
+use hindsight_core::{AnalysisState, ReviewStatus, ScoreSummary};
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
@@ -21,16 +21,12 @@ use crate::{Test, test_app};
 pub fn tests() -> Vec<Test> {
     vec![
         Test::new(
-            "import::origin_dialog_defaults_then_the_score_appears",
-            origin_defaults_then_import,
+            "import::a_chosen_score_appears_at_once",
+            choosing_shows_the_score,
         ),
         Test::new(
-            "import::cancelling_the_origin_dialog_adds_nothing",
-            origin_cancel,
-        ),
-        Test::new(
-            "import::sidecar_skips_the_origin_dialog",
-            sidecar_skips_dialog,
+            "import::omr_score_shows_its_fields",
+            omr_score_shows_its_fields,
         ),
         Test::new(
             "import::inconsistent_score_lists_issues_and_refuses_takes",
@@ -97,13 +93,11 @@ impl Fixture {
         Fixture { window, session }
     }
 
-    /// Opens a score with the Score Origin dialog confirmed as it stands. A loaded score that has
+    /// Opens a score. A loaded score that has
     /// takes would ask first, so tests of that use [`Fixture::open_replacing`].
     pub fn open_with_defaults(&self, path: &Path) -> ScoreSummary {
         let before = self.session.session.loaded();
         self.window.open_score_path(path.to_path_buf());
-        let dialog = wait_for_dialog(&self.window);
-        click(&dialog, &tr("Import"));
         self.finish();
         let loaded = self
             .session
@@ -120,7 +114,6 @@ impl Fixture {
     pub fn open_replacing(&self, path: &Path) -> ScoreSummary {
         let before = self.session.session.loaded().expect("a loaded score");
         self.window.open_score_path(path.to_path_buf());
-        click(&wait_for_dialog(&self.window), &tr("Import"));
         click(&wait_for_dialog(&self.window), &tr("Replace"));
         self.finish();
         let loaded = self
@@ -213,30 +206,13 @@ fn copy_into(dir: &TempDir, from: &Path, name: &str) -> PathBuf {
     to
 }
 
-/// The Score Origin dialog opens with its defaults, and importing then adds the score.
-fn origin_defaults_then_import() {
+/// Choosing a file shows its score at once.
+fn choosing_shows_the_score() {
     let fx = Fixture::new();
     fx.window
         .open_score_path(support::score("scale_g_major.musicxml"));
-    let dialog = wait_for_dialog(&fx.window);
-
-    assert_eq!(
-        dialog.heading().unwrap(),
-        tr("Where does this score come from?")
-    );
-    assert_eq!(dialog.default_response().as_deref(), Some("import"));
-    assert_eq!(dialog.close_response(), "cancel");
-    let buttons = check_buttons(&dialog.extra_child().unwrap());
-    let active: Vec<_> = buttons
-        .iter()
-        .filter(|b| b.is_active())
-        .map(|b| b.label().unwrap().to_string())
-        .collect();
-    assert_eq!(active, [tr("Written by hand"), tr("Unreviewed")]);
-    assert!(fx.scores().is_empty(), "nothing is added before Import");
-
-    click(&dialog, &tr("Import"));
     fx.finish();
+    assert!(fx.window.window().visible_dialog().is_none());
 
     let scores = fx.scores();
     assert_eq!(scores.len(), 1);
@@ -268,34 +244,20 @@ fn origin_defaults_then_import() {
     );
 }
 
-/// Cancelling the Score Origin dialog adds nothing.
-fn origin_cancel() {
-    let fx = Fixture::new();
-    fx.window
-        .open_score_path(support::score("scale_g_major.musicxml"));
-    let dialog = wait_for_dialog(&fx.window);
-    let buttons = check_buttons(&dialog.extra_child().unwrap());
-    buttons[1].set_active(true);
-    click(&dialog, &tr("Cancel"));
-    fx.finish();
-    assert!(fx.scores().is_empty());
-    assert!(fx.window.shows_empty_state());
-}
-
-/// A score with a sidecar declares its origin, so the dialog is skipped.
-fn sidecar_skips_dialog() {
+/// A converted score shows the tool and status its file records.
+fn omr_score_shows_its_fields() {
     let fx = Fixture::new();
     fx.window.open_score_path(support::score("omr_piece.mxl"));
     assert!(support::wait_for(|| !fx.window.import_running()));
     assert!(
         fx.window.window().visible_dialog().is_none(),
-        "a sidecar declares the origin, so nothing is asked"
+        "nothing is asked"
     );
     let scores = fx.scores();
     assert_eq!(scores.len(), 1);
     let provenance = &scores[0].provenance;
     assert_eq!(provenance.kind, hindsight_core::ProvenanceKind::Omr);
-    assert_eq!(scores[0].review_status, ReviewStatus::Unreviewed);
+    assert_eq!(scores[0].review_status, ReviewStatus::Agent);
 
     let page = fx.window.score_page();
     let origin = page.origin_row().subtitle().unwrap().to_string();
@@ -311,7 +273,7 @@ fn sidecar_skips_dialog() {
         origin.contains(provenance.omr_tool_version.as_deref().unwrap()),
         "{origin}"
     );
-    assert_eq!(page.header_badge().label(), tr("Unreviewed"));
+    assert_eq!(page.header_badge().label(), tr("Reviewed by agent"));
 }
 
 /// An inconsistent score lists its issues and refuses takes until another score is opened.
@@ -391,7 +353,6 @@ fn already_loaded_and_changed() {
 
     fx.window
         .open_score_path(support::score("scale_g_major.musicxml"));
-    click(&wait_for_dialog(&fx.window), &tr("Import"));
     fx.finish();
     assert_eq!(
         fx.window.last_toast(),
@@ -415,7 +376,6 @@ fn already_loaded_and_changed() {
 /// pressing `answer`. Returns the dialog's body.
 fn replace_answered(fx: &Fixture, path: &Path, answer: &str) -> String {
     fx.window.open_score_path(path.to_path_buf());
-    click(&wait_for_dialog(&fx.window), &tr("Import"));
     let dialog = wait_for_dialog(&fx.window);
     assert_eq!(dialog.heading().unwrap(), tr("Replace Score?"));
     assert_eq!(dialog.default_response().as_deref(), Some("cancel"));
@@ -495,7 +455,6 @@ fn replace_names_running_analysis() {
 
     fx.window
         .open_score_path(support::score("bad_measure.musicxml"));
-    click(&wait_for_dialog(&fx.window), &tr("Import"));
     let dialog = wait_for_dialog(&fx.window);
     let running = tr("{n} analysis is still running and will stop.").replace("{n}", "1");
     assert!(dialog.body().contains(&running), "{}", dialog.body());
@@ -526,7 +485,6 @@ fn failed_open_keeps_page() {
     let broken = dir.path().join("broken.musicxml");
     fs::write(&broken, "this is not xml").unwrap();
     fx.window.open_score_path(broken);
-    click(&wait_for_dialog(&fx.window), &tr("Import"));
     let error = wait_for_error(&fx);
     assert!(error.contains("broken.musicxml"), "{error}");
 
@@ -564,38 +522,24 @@ fn review_status() {
     assert_eq!(earlier.common.score_review_status, ReviewStatus::Unreviewed);
 
     let page = fx.window.score_page();
-    ActionRowExt::activate(page.review_row());
-    let dialog = wait_for_dialog(&fx.window);
-    assert_eq!(dialog.heading().unwrap(), tr("Change Review Status"));
-    let buttons = check_buttons(&dialog.extra_child().unwrap());
-    assert!(buttons[0].is_active());
-    buttons[1].set_active(true);
-    click(&dialog, &tr("Change"));
-    wait_for_no_dialog(&fx.window);
+    assert!(page.proofread_button().is_visible());
+    page.proofread_button().emit_clicked();
     assert!(support::wait_for(|| {
-        session.summary(&score.id).unwrap().review_status == ReviewStatus::Checked
+        session.summary(&score.id).unwrap().review_status == ReviewStatus::Human
     }));
 
     assert_eq!(
         session.summary(&score.id).unwrap().review_status,
-        ReviewStatus::Checked
+        ReviewStatus::Human
     );
-    assert_eq!(page.header_badge().label(), tr("Checked"));
-    assert_eq!(page.review_badge().label(), tr("Checked"));
+    assert_eq!(page.header_badge().label(), tr("Reviewed by human"));
+    assert_eq!(page.review_badge().label(), tr("Reviewed by human"));
 
     let kept = session.report_by_id(&earlier.common.id).unwrap();
     assert_eq!(kept.common.score_review_status, ReviewStatus::Unreviewed);
     assert_eq!(session.report_records(&take.id).len(), 1);
 
-    // Cancel leaves the status alone.
-    ActionRowExt::activate(page.review_row());
-    let dialog = wait_for_dialog(&fx.window);
-    click(&dialog, &tr("Cancel"));
-    wait_for_no_dialog(&fx.window);
-    assert_eq!(
-        session.summary(&score.id).unwrap().review_status,
-        ReviewStatus::Checked
-    );
+    assert!(!page.proofread_button().is_visible());
 }
 
 /// Invalid score files give an error sentence and add nothing.
@@ -606,7 +550,6 @@ fn invalid_files() {
     let broken = dir.path().join("broken.musicxml");
     fs::write(&broken, "this is not xml").unwrap();
     fx.window.open_score_path(broken.clone());
-    click(&wait_for_dialog(&fx.window), &tr("Import"));
     let error = wait_for_error(&fx);
     assert!(error.contains("broken.musicxml"), "{error}");
     assert!(
@@ -614,18 +557,6 @@ fn invalid_files() {
         "{error}"
     );
     assert_eq!(fs::read_to_string(&broken).unwrap(), "this is not xml");
-
-    let score = copy_into(&dir, &support::score("omr_piece.mxl"), "omr_piece.mxl");
-    copy_into(
-        &dir,
-        &support::score("omr_bad.omr.json"),
-        "omr_piece.omr.json",
-    );
-    fx.window.open_score_path(score);
-    let error = wait_for_error(&fx);
-    assert!(error.contains("omr_piece.omr.json"), "{error}");
-    assert!(error.contains("is not valid"), "{error}");
-    assert!(error.ends_with("Nothing was added."), "{error}");
 
     assert!(fx.scores().is_empty(), "nothing was added");
     assert!(fx.window.shows_empty_state());
@@ -646,12 +577,10 @@ fn choose_part() {
     let fx = Fixture::new();
     let session = &fx.session.session;
 
-    let mut probe = hindsight_app::present::import::PendingImport::new(
-        support::score("ambiguous_parts.musicxml"),
-        false,
-    );
+    let mut probe = hindsight_app::present::import::PendingImport::new(support::score(
+        "ambiguous_parts.musicxml",
+    ));
     probe.start();
-    probe.confirm_origin(DeclaredProvenance::HandAuthored, ReviewStatus::Unreviewed);
     let ImportReply::NeedsPart(parts) =
         glib::MainContext::default().block_on(session.import(&mut probe))
     else {
@@ -660,7 +589,6 @@ fn choose_part() {
 
     fx.window
         .open_score_path(support::score("ambiguous_parts.musicxml"));
-    click(&wait_for_dialog(&fx.window), &tr("Import"));
     let dialog = wait_for_dialog(&fx.window);
     assert_eq!(dialog.heading().unwrap(), tr("Which part should be used?"));
     let buttons = check_buttons(&dialog.extra_child().unwrap());
@@ -678,7 +606,6 @@ fn choose_part() {
 
     fx.window
         .open_score_path(support::score("ambiguous_parts.musicxml"));
-    click(&wait_for_dialog(&fx.window), &tr("Import"));
     let dialog = wait_for_dialog(&fx.window);
     check_buttons(&dialog.extra_child().unwrap())[1].set_active(true);
     click(&dialog, &tr("Import"));
@@ -688,7 +615,7 @@ fn choose_part() {
     assert_eq!(scores[0].part.id, parts[1].id);
 }
 
-/// The player's score and its sidecar are only read: same sha256, same mtime, no new files.
+/// The player's scores are only read: same sha256, same mtime, no new files.
 fn score_files_untouched() {
     let fx = Fixture::new();
     let dir = TempDir::new("readonly");
@@ -698,11 +625,6 @@ fn score_files_untouched() {
         "plain.musicxml",
     );
     let omr = copy_into(&dir, &support::score("omr_piece.mxl"), "omr_piece.mxl");
-    copy_into(
-        &dir,
-        &support::score("omr_piece.omr.json"),
-        "omr_piece.omr.json",
-    );
 
     let watch = support::Untouched::watch(dir.path());
 

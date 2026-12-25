@@ -135,9 +135,7 @@ fn scenario_3_6_the_digest_ignores_everything_but_outcome_and_result() {
 
     let a = run_analysis(&engine, &take_a);
     // Another take with the same media bytes, after the score's review status changed.
-    engine
-        .set_review_status(&id, ReviewStatus::Checked)
-        .unwrap();
+    engine.set_review_status(&id, ReviewStatus::Agent).unwrap();
     let b = run_analysis(&engine, &take_b);
     assert_ne!(a.score_review_status, b.score_review_status);
     assert_ne!(a.take_id, b.take_id);

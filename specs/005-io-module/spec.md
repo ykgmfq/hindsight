@@ -102,7 +102,7 @@ On Linux, capture a known tone from a virtual input of a private PipeWire server
 
 - **FR-001**: All reading, copying, inspecting and decoding of take media MUST be done by the IO module.
   The engine MUST NOT open take media files itself.
-  Scores, sidecars and take records are not media and stay in the engine.
+  Scores and take records are not media and stay in the engine.
 - **FR-002**: The IO module MUST be the only part of Hindsight that depends on a multimedia library.
   Neither the engine nor the command-line tool nor a future GUI may depend on one directly.
 - **FR-003**: At the seam, the IO module MUST deliver audio to the engine as one generic stream of audio samples in a single fixed format (single channel, floating-point samples, fixed sample rate), whatever the source's container, codec, sample rate, channel layout or origin.

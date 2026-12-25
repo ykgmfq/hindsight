@@ -20,8 +20,6 @@ pub enum ErrorKind {
     InvalidPath,
     /// File is not valid MusicXML / MXL.
     InvalidScore,
-    /// Sidecar does not match the OMR sidecar schema.
-    InvalidSidecar,
     /// Several parts and none identifiable as cello; pass `part_id`.
     AmbiguousPart,
     /// Identical score already imported.
@@ -62,12 +60,11 @@ pub enum ErrorKind {
 
 impl ErrorKind {
     /// Every kind, in contract order.
-    pub const ALL: [ErrorKind; 23] = [
+    pub const ALL: [ErrorKind; 22] = [
         ErrorKind::InvalidArgument,
         ErrorKind::NotFound,
         ErrorKind::InvalidPath,
         ErrorKind::InvalidScore,
-        ErrorKind::InvalidSidecar,
         ErrorKind::AmbiguousPart,
         ErrorKind::DuplicateScore,
         ErrorKind::ScoreInconsistent,
@@ -95,7 +92,6 @@ impl ErrorKind {
             ErrorKind::NotFound => "not_found",
             ErrorKind::InvalidPath => "invalid_path",
             ErrorKind::InvalidScore => "invalid_score",
-            ErrorKind::InvalidSidecar => "invalid_sidecar",
             ErrorKind::AmbiguousPart => "ambiguous_part",
             ErrorKind::DuplicateScore => "duplicate_score",
             ErrorKind::ScoreInconsistent => "score_inconsistent",

@@ -138,7 +138,7 @@ fn unresolvable_structure_falls_back_to_written_order_with_a_warning() {
 }
 
 #[test]
-fn unfolding_never_depends_on_the_sidecar() {
+fn unfolding_never_depends_on_the_omr_fields() {
     // FR-007: structure comes from the score itself. The OMR piece has no repeats.
     let engine = test_engine();
     let s = engine

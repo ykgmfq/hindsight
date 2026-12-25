@@ -24,7 +24,6 @@ const TAKE_SECONDS: f64 = 300.0;
 fn perf_import_suite_prelude_under_5_seconds() {
     let engine = test_engine();
     let mut req = ImportScore::new(score_fixture("suite_prelude.musicxml"));
-    req.detect_sidecar = false;
     req.provenance = Some(DeclaredProvenance::HandAuthored);
 
     let start = Instant::now();
@@ -75,7 +74,6 @@ fn perf_notation_of_a_3000_note_score_under_10_ms_and_import_under_5_seconds() {
     std::fs::write(&path, long_score(188)).unwrap();
     let engine = test_engine();
     let mut req = ImportScore::new(path);
-    req.detect_sidecar = false;
     req.provenance = Some(DeclaredProvenance::HandAuthored);
 
     let start = Instant::now();

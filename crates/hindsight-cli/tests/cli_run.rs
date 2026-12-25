@@ -15,7 +15,7 @@ fn info_prints_system_info() {
     let v = stdout_json(&out);
     assert_valid("CliSystemInfo", &v);
     assert_eq!(v["reference"]["id"], "melodic-pythagorean-a");
-    assert_eq!(v["api_version"], "2.1.0");
+    assert_eq!(v["api_version"], "3.0.0");
     assert!(
         String::from_utf8_lossy(&out.stdout).contains("\n  "),
         "--pretty indents"
@@ -38,7 +38,7 @@ fn score_prints_the_structure_with_hand_authored_provenance() {
     let v = stdout_json(&out);
     assert_valid("Score", &v);
     assert_eq!(v["provenance"]["kind"], "hand_authored");
-    assert_eq!(v["review_status"], "unreviewed");
+    assert_eq!(v["review_status"], "none");
     assert_eq!(v["consistency"]["consistent"], true);
     assert_eq!(v["measures"].as_array().unwrap().len(), 16);
     assert_eq!(v["sections"][0]["label"], "Whole piece");
@@ -119,7 +119,7 @@ fn score_with_notation_still_prints_notation_for_an_inconsistent_score() {
 }
 
 #[test]
-fn score_uses_a_sidecar_next_to_the_score() {
+fn score_reads_the_omr_fields_of_the_score() {
     let out = bin()
         .arg("score")
         .arg(score_fixture("omr_piece.mxl"))
@@ -129,8 +129,7 @@ fn score_uses_a_sidecar_next_to_the_score() {
     let v = stdout_json(&out);
     assert_eq!(v["provenance"]["kind"], "omr");
     assert_eq!(v["provenance"]["omr_tool"], "Audiveris");
-    assert_eq!(v["review_status"], "unreviewed");
-    assert_eq!(v["source"]["sidecar_detected"], true);
+    assert_eq!(v["review_status"], "agent");
 }
 
 #[test]
@@ -254,7 +253,7 @@ fn run_analyses_every_take_and_builds_the_aggregate() {
     let v = stdout_json(&out);
     assert_valid("RunOutput", &v);
 
-    assert_eq!(v["api_version"], "2.1.0");
+    assert_eq!(v["api_version"], "3.0.0");
     assert!(v["error"].is_null());
     assert_eq!(v["score"]["title"], "G Major Scale");
     assert_eq!(v["score"]["take_count"], 2);
@@ -268,7 +267,7 @@ fn run_analyses_every_take_and_builds_the_aggregate() {
         assert_eq!(t["report"]["kind"], "take");
         assert_eq!(t["report"]["outcome"], "analysed");
         assert_eq!(t["report"]["analysis_id"], t["analysis"]["id"]);
-        assert_eq!(t["report"]["score_review_status"], "unreviewed");
+        assert_eq!(t["report"]["score_review_status"], "none");
         assert!(t["report"]["unreviewed_notice"].is_string());
         assert_eq!(t["report"]["reference"]["id"], "melodic-pythagorean-a");
     }

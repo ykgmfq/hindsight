@@ -301,12 +301,12 @@ pub fn assert_json_report_shape(json: &Value) {
         .as_str()
         .unwrap_or_else(|| panic!("{who}: no score_review_status"));
     assert!(
-        ["unreviewed", "checked", "corrected"].contains(&status),
+        ["none", "agent", "human"].contains(&status),
         "{who}: {status}"
     );
     assert_eq!(
         json["unreviewed_notice"].is_string(),
-        status == "unreviewed",
+        status == "none",
         "{who}: the notice goes with the unreviewed status"
     );
     for dim in [

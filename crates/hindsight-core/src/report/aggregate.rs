@@ -240,7 +240,7 @@ mod tests {
                 (t, a, false)
             })
             .collect();
-        let r = build(&score_id, &sc, ReviewStatus::Checked, &inputs(&takes)).unwrap();
+        let r = build(&score_id, &sc, ReviewStatus::Agent, &inputs(&takes)).unwrap();
         assert_eq!(r.common.kind, ReportKind::Aggregate);
         assert_eq!(r.takes_total, 4);
         assert_eq!(r.included.len(), 4);
@@ -344,7 +344,7 @@ mod tests {
                 unrated: false,
             },
         ];
-        let r = build(&score_id, &sc, ReviewStatus::Checked, &takes).unwrap();
+        let r = build(&score_id, &sc, ReviewStatus::Agent, &takes).unwrap();
         assert_eq!(r.takes_total, 7);
         assert_eq!(r.included.len(), 1);
         assert_eq!(
@@ -372,7 +372,7 @@ mod tests {
     #[test]
     fn no_included_take_still_gives_a_valid_report() {
         let score_id = ScoreId::generate();
-        let r = build(&score_id, &sc(), ReviewStatus::Checked, &[]).unwrap();
+        let r = build(&score_id, &sc(), ReviewStatus::Agent, &[]).unwrap();
         assert_eq!(r.takes_total, 0);
         assert!(r.included.is_empty() && r.section_tempo.is_empty());
         assert!(r.common.low_sample && r.common.findings.is_empty());
@@ -414,7 +414,7 @@ mod tests {
             analyses: &analyses,
             unrated: false,
         }];
-        let r = build(&score_id, &sc(), ReviewStatus::Checked, &takes).unwrap();
+        let r = build(&score_id, &sc(), ReviewStatus::Agent, &takes).unwrap();
         assert_eq!(r.included[0].analysis_id, newer.id);
         assert!((r.common.groups.by_pitch[0].intonation_cents.mean.unwrap() + 10.0).abs() < 1e-9);
         // A later low-confidence analysis replaces an earlier good one.
@@ -432,7 +432,7 @@ mod tests {
             analyses: &analyses,
             unrated: false,
         }];
-        let r = build(&score_id, &sc(), ReviewStatus::Checked, &takes).unwrap();
+        let r = build(&score_id, &sc(), ReviewStatus::Agent, &takes).unwrap();
         assert!(r.included.is_empty());
         assert_eq!(r.excluded.low_confidence, 1);
     }
@@ -446,7 +446,7 @@ mod tests {
             a[0].versions.analysis_version = v.to_string();
             takes.push((t, a, false));
         }
-        let r = build(&score_id, &sc(), ReviewStatus::Checked, &inputs(&takes)).unwrap();
+        let r = build(&score_id, &sc(), ReviewStatus::Agent, &inputs(&takes)).unwrap();
         assert_eq!(r.common.methods.analysis_versions, ["1.0.0", "1.1.0"]);
         let listed: Vec<_> = r
             .included
@@ -465,7 +465,7 @@ mod tests {
             Some(played(-18.0, 1.0)),
         );
         let takes = [(t, a, false)];
-        assert!(build(&score_id, &sc(), ReviewStatus::Checked, &inputs(&takes)).is_err());
+        assert!(build(&score_id, &sc(), ReviewStatus::Agent, &inputs(&takes)).is_err());
     }
 
     #[test]
@@ -482,7 +482,7 @@ mod tests {
                 (t, a, false)
             })
             .collect();
-        let r = build(&score_id, &sc, ReviewStatus::Checked, &inputs(&takes)).unwrap();
+        let r = build(&score_id, &sc, ReviewStatus::Agent, &inputs(&takes)).unwrap();
         assert_eq!(r.common.grouping_exclusions.no_string_marking, 24);
         assert_eq!(r.common.grouping_exclusions.no_position, 24);
         assert!(r.common.groups.by_string.is_empty() && r.common.groups.by_position.is_empty());

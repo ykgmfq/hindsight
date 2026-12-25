@@ -378,7 +378,6 @@ mod tests {
             std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                 .join("tests/fixtures/scores/scale_g_major.musicxml"),
         );
-        req.detect_sidecar = false;
         req.provenance = Some(crate::types::DeclaredProvenance::HandAuthored);
         crate::score::import(&req).expect("import").structure
     }

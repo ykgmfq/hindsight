@@ -3,7 +3,6 @@
 mod support;
 
 use hindsight_core::*;
-use std::path::PathBuf;
 use support::*;
 
 /// Unwrap the error of `r`, asserting its kind.
@@ -42,7 +41,6 @@ fn scenario_1_1_hand_authored_score_is_stored_and_listed() {
         std::fs::metadata(&path).unwrap().len()
     );
     assert_eq!(summary.source.path, path.display().to_string());
-    assert!(!summary.source.sidecar_detected && summary.source.sidecar_path.is_none());
 
     let listed = engine.scores().unwrap();
     assert_eq!(listed.len(), 1);
@@ -81,57 +79,63 @@ fn scenario_1_2_inconsistent_score_is_imported_and_flagged() {
 }
 
 #[test]
-fn scenario_1_3_omr_sidecar_is_detected_and_score_starts_unreviewed() {
+fn scenario_1_3_an_omr_score_takes_its_tool_and_status_from_the_file() {
     let engine = test_engine();
     let s = engine
         .import_score(ImportScore::new(score_fixture("omr_piece.mxl")))
         .unwrap();
-    assert!(s.source.sidecar_detected);
-    assert!(
-        s.source
-            .sidecar_path
-            .as_deref()
-            .unwrap()
-            .ends_with("omr_piece.omr.json")
-    );
     assert_eq!(s.source.format, SourceFormat::Mxl);
     assert_eq!(s.provenance.kind, ProvenanceKind::Omr);
     assert_eq!(s.provenance.omr_tool.as_deref(), Some("Audiveris"));
     assert_eq!(s.provenance.omr_tool_version.as_deref(), Some("5.4.1"));
-    assert_eq!(s.provenance.source_pdf.as_deref(), Some("omr_piece.pdf"));
-    assert!(s.provenance.converted_at.is_some());
-    assert_eq!(
-        s.provenance.sidecar_review_status,
-        Some(ReviewStatus::Checked)
-    );
-    // The sidecar says "checked" but an OMR score always starts unreviewed (FR-004).
-    assert_eq!(s.review_status, ReviewStatus::Unreviewed);
+    assert_eq!(s.review_status, ReviewStatus::Agent);
     assert_eq!(s.title, "OMR Etude");
     assert_eq!(s.measure_count, 8);
     assert_serialises_valid("ScoreSummary", &s);
 }
 
 #[test]
-fn omr_ignores_a_declared_review_status_and_detection_can_be_switched_off() {
+fn what_the_file_records_wins_over_the_request() {
     let engine = test_engine();
     let mut req = ImportScore::new(score_fixture("omr_piece.mxl"));
-    req.review_status = Some(ReviewStatus::Checked);
-    let s = engine.import_score(req).unwrap();
-    assert_eq!(s.review_status, ReviewStatus::Unreviewed);
-
-    let engine = test_engine();
-    let mut req = ImportScore::new(score_fixture("omr_piece.mxl"));
-    req.detect_sidecar = false;
-    let e = expect_err(engine.import_score(req), ErrorKind::InvalidArgument);
-    assert!(e.message.contains("provenance"), "{e}");
-    let mut req = ImportScore::new(score_fixture("omr_piece.mxl"));
-    req.detect_sidecar = false;
     req.provenance = Some(DeclaredProvenance::PublisherMusicXml);
-    req.review_status = Some(ReviewStatus::Corrected);
+    req.review_status = Some(ReviewStatus::Human);
     let s = engine.import_score(req).unwrap();
-    assert!(!s.source.sidecar_detected);
-    assert_eq!(s.provenance.kind, ProvenanceKind::PublisherMusicxml);
-    assert_eq!(s.review_status, ReviewStatus::Corrected);
+    assert_eq!(s.provenance.kind, ProvenanceKind::Omr);
+    assert_eq!(s.review_status, ReviewStatus::Agent);
+}
+
+#[test]
+fn a_file_without_the_fields_is_hand_authored_and_unreviewed() {
+    let engine = test_engine();
+    let s = engine
+        .import_score(ImportScore::new(score_fixture("scale_g_major.musicxml")))
+        .unwrap();
+    assert_eq!(s.provenance.kind, ProvenanceKind::HandAuthored);
+    assert_eq!(s.review_status, ReviewStatus::Unreviewed);
+}
+
+#[test]
+fn a_bad_field_is_an_invalid_score_that_names_it() {
+    let xml = std::fs::read_to_string(score_fixture("src/omr_piece/score.xml")).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    for (from, to, named) in [
+        (">agent<", ">checked<", "reviewed-by"),
+        (
+            "name=\"omr-tool-version\"",
+            "name=\"other\"",
+            "omr-tool-version",
+        ),
+    ] {
+        let path = dir.path().join("bad.musicxml");
+        std::fs::write(&path, xml.replace(from, to)).unwrap();
+        let engine = test_engine();
+        let e = expect_err(
+            engine.import_score(ImportScore::new(path)),
+            ErrorKind::InvalidScore,
+        );
+        assert!(e.message.contains(named), "{e}");
+    }
 }
 
 #[test]
@@ -178,11 +182,6 @@ fn invalid_paths_are_refused_with_specific_messages() {
     let mut req = ImportScore::new(fixtures_dir());
     req.provenance = Some(DeclaredProvenance::HandAuthored);
     expect_err(engine.import_score(req), ErrorKind::InvalidPath);
-
-    let mut req = ImportScore::new(score_fixture("scale_g_major.musicxml"));
-    req.provenance = Some(DeclaredProvenance::HandAuthored);
-    req.sidecar_path = Some(PathBuf::from("rel.omr.json"));
-    expect_err(engine.import_score(req), ErrorKind::InvalidPath);
 }
 
 #[test]
@@ -214,23 +213,6 @@ fn invalid_scores_are_refused() {
 }
 
 #[test]
-fn invalid_sidecar_names_the_offending_property() {
-    let engine = test_engine();
-    let mut req = ImportScore::new(score_fixture("omr_piece.mxl"));
-    req.sidecar_path = Some(score_fixture("omr_bad.omr.json"));
-    let e = expect_err(engine.import_score(req), ErrorKind::InvalidSidecar);
-    assert!(e.message.contains("tool_version"), "{e}");
-    assert!(engine.scores().unwrap().is_empty());
-
-    let dir = tempfile::tempdir().unwrap();
-    let p = dir.path().join("junk.omr.json");
-    std::fs::write(&p, b"{ not json").unwrap();
-    let mut req = ImportScore::new(score_fixture("omr_piece.mxl"));
-    req.sidecar_path = Some(p);
-    expect_err(engine.import_score(req), ErrorKind::InvalidSidecar);
-}
-
-#[test]
 fn part_selection_prefers_the_cello_and_asks_when_unsure() {
     let engine = test_engine();
     let s = import_hand(&engine, "multipart.musicxml");
@@ -258,19 +240,19 @@ fn review_status_changes_are_appended_to_the_history() {
     let engine = test_engine();
     let s = import_hand(&engine, "scale_g_major.musicxml");
     let s2 = engine
-        .set_review_status(&s.id, ReviewStatus::Checked)
+        .set_review_status(&s.id, ReviewStatus::Agent)
         .unwrap();
-    assert_eq!(s2.review_status, ReviewStatus::Checked);
+    assert_eq!(s2.review_status, ReviewStatus::Agent);
     let s3 = engine
-        .set_review_status(&s.id, ReviewStatus::Corrected)
+        .set_review_status(&s.id, ReviewStatus::Human)
         .unwrap();
     let statuses: Vec<_> = s3.review_history.iter().map(|h| h.status).collect();
     assert_eq!(
         statuses,
         [
             ReviewStatus::Unreviewed,
-            ReviewStatus::Checked,
-            ReviewStatus::Corrected
+            ReviewStatus::Agent,
+            ReviewStatus::Human
         ]
     );
     assert!(
@@ -280,11 +262,11 @@ fn review_status_changes_are_appended_to_the_history() {
     );
     assert_eq!(
         engine.scores().unwrap()[0].review_status,
-        ReviewStatus::Corrected
+        ReviewStatus::Human
     );
     let unknown: ScoreId = "scr_00000000000000000000000000000000".parse().unwrap();
     expect_err(
-        engine.set_review_status(&unknown, ReviewStatus::Checked),
+        engine.set_review_status(&unknown, ReviewStatus::Agent),
         ErrorKind::NotFound,
     );
     expect_err(engine.score(&unknown, Include::ALL), ErrorKind::NotFound);
@@ -295,9 +277,7 @@ fn fr_008_user_files_are_read_only_and_untouched() {
     use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().unwrap();
     let score = dir.path().join("omr_piece.mxl");
-    let sidecar = dir.path().join("omr_piece.omr.json");
     std::fs::copy(score_fixture("omr_piece.mxl"), &score).unwrap();
-    std::fs::copy(score_fixture("omr_piece.omr.json"), &sidecar).unwrap();
     let snapshot = |p: &std::path::Path| {
         let m = std::fs::metadata(p).unwrap();
         (
@@ -306,26 +286,21 @@ fn fr_008_user_files_are_read_only_and_untouched() {
             m.permissions().mode(),
         )
     };
-    let before = (snapshot(&score), snapshot(&sidecar));
+    let before = snapshot(&score);
     let entries_before: Vec<_> = std::fs::read_dir(dir.path())
         .unwrap()
         .map(|e| e.unwrap().file_name())
         .collect();
-    // A read-only directory and read-only files: import must still work.
-    for p in [&score, &sidecar] {
-        std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o444)).unwrap();
-    }
+    // A read-only directory and a read-only file: import must still work.
+    std::fs::set_permissions(&score, std::fs::Permissions::from_mode(0o444)).unwrap();
     std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o555)).unwrap();
     let engine = test_engine();
     let result = engine.import_score(ImportScore::new(&score));
     std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
-    let s = result.unwrap();
-    assert!(s.source.sidecar_detected);
-    let after = (snapshot(&score), snapshot(&sidecar));
-    assert_eq!(before.0.0, after.0.0);
-    assert_eq!(before.0.1, after.0.1, "modification time of the score");
-    assert_eq!(before.1.0, after.1.0);
-    assert_eq!(before.1.1, after.1.1, "modification time of the sidecar");
+    result.unwrap();
+    let after = snapshot(&score);
+    assert_eq!(before.0, after.0);
+    assert_eq!(before.1, after.1, "modification time of the score");
     let entries_after: Vec<_> = std::fs::read_dir(dir.path())
         .unwrap()
         .map(|e| e.unwrap().file_name())

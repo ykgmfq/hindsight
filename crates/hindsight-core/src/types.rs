@@ -114,20 +114,21 @@ id_type!(
 #[serde(rename_all = "snake_case")]
 pub enum ReviewStatus {
     /// Not checked against the printed score.
+    #[serde(rename = "none")]
     Unreviewed,
-    /// Checked and found correct.
-    Checked,
-    /// Checked and corrected.
-    Corrected,
+    /// Checked against the printed score by an agent.
+    Agent,
+    /// Checked against the printed score by a person.
+    Human,
 }
 
 impl ReviewStatus {
     /// The snake_case name.
     pub fn as_str(self) -> &'static str {
         match self {
-            ReviewStatus::Unreviewed => "unreviewed",
-            ReviewStatus::Checked => "checked",
-            ReviewStatus::Corrected => "corrected",
+            ReviewStatus::Unreviewed => "none",
+            ReviewStatus::Agent => "agent",
+            ReviewStatus::Human => "human",
         }
     }
 }
@@ -142,11 +143,11 @@ impl FromStr for ReviewStatus {
     type Err = Error;
     fn from_str(s: &str) -> Result<Self> {
         match s {
-            "unreviewed" => Ok(ReviewStatus::Unreviewed),
-            "checked" => Ok(ReviewStatus::Checked),
-            "corrected" => Ok(ReviewStatus::Corrected),
+            "none" => Ok(ReviewStatus::Unreviewed),
+            "agent" => Ok(ReviewStatus::Agent),
+            "human" => Ok(ReviewStatus::Human),
             other => Err(Error::invalid_argument(format!(
-                "unknown review status `{other}`: use unreviewed, checked or corrected"
+                "unknown review status `{other}`: use none, agent or human"
             ))),
         }
     }
@@ -476,7 +477,7 @@ impl Default for Include {
     }
 }
 
-/// Provenance a client declares for a score that has no OMR sidecar.
+/// Provenance a client declares for a score that names no OMR tool.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DeclaredProvenance {
@@ -504,13 +505,9 @@ impl FromStr for DeclaredProvenance {
 pub struct ImportScore {
     /// Absolute path to a `.musicxml`, `.xml` or `.mxl` file.
     pub path: PathBuf,
-    /// Explicit OMR sidecar.
-    pub sidecar_path: Option<PathBuf>,
-    /// Use `<stem>.omr.json` next to the score when it exists (default true).
-    pub detect_sidecar: bool,
-    /// Required when no sidecar is used.
+    /// For scores that name no OMR tool; default `HandAuthored`.
     pub provenance: Option<DeclaredProvenance>,
-    /// Non-OMR scores only; default `Unreviewed`.
+    /// Used when the file records no review status; default `Unreviewed`.
     pub review_status: Option<ReviewStatus>,
     /// The part to use when the cello part cannot be identified.
     pub part_id: Option<String>,
@@ -521,8 +518,6 @@ impl ImportScore {
     pub fn new(path: impl Into<PathBuf>) -> ImportScore {
         ImportScore {
             path: path.into(),
-            sidecar_path: None,
-            detect_sidecar: true,
             provenance: None,
             review_status: None,
             part_id: None,

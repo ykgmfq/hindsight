@@ -119,7 +119,7 @@ pub fn analysed(
             score_id: SCORE.parse().expect("id"),
             created_at: "2026-01-01T00:00:00Z".parse().expect("time"),
             reference: Reference::melodic_pythagorean_a(),
-            score_review_status: ReviewStatus::Checked,
+            score_review_status: ReviewStatus::Agent,
             unreviewed_notice: None,
             groups: Groups::default(),
             grouping_exclusions: GroupingExclusions::default(),

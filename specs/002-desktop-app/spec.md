@@ -44,10 +44,8 @@ The app is a native executable built from source for the GNOME desktop on Linux.
   The Take page has no full-screen mode.
   Nothing but the notation and a status line at the bottom edge is shown, and no other function of the app is available in it.
 - **Dialogs**:
-  - *Score Origin* appears when a score without an OMR sidecar is opened (FR-006).
   - *Choose Part* appears when the cello part is ambiguous.
   - *Replace Score?* appears when opening a score would drop takes, ratings or reports (FR-033).
-  - *Change Review Status* is reached from the review row of the Score page.
   - *Quit?* appears when quitting would lose work (FR-027).
   - *Discard this recording?* appears when the player discards a recording or cancels its save chooser (FR-040).
   - *Preferences* holds the ear-training switch, the switch for showing milliseconds beside note fractions (FR-036) and the range of each scale: cents narrow, normal or wide, onset narrow or normal (FR-038).
@@ -57,25 +55,25 @@ The app is a native executable built from source for the GNOME desktop on Linux.
 
 ### User Story 1 - Open a score and trust it (Priority: P1)
 
-The player picks a MusicXML file (with its OMR sidecar, if it was converted from a PDF).
-The app imports it, loads it in place of any score before it, shows it as notation, and shows where it came from and whether anyone has checked it.
-The player can mark a score as checked or corrected after proofreading it against the paper original.
+The player picks a MusicXML file.
+The app imports it, loads it in place of any score before it, shows it as notation, and shows where it came from and whether it has been reviewed.
+The player can mark a score as proofread by a person after checking it against the paper original; this is optional, as agents record their own review in the file.
 
 A wrong score turns correct playing into "mistakes", so the score's status must be visible from the start.
 
-**Independent Test**: Open a hand-authored score, an OMR score with a sidecar, and a score whose measures do not fit the time signature.
+**Independent Test**: Open a hand-authored score, a converted score, and a score whose measures do not fit the time signature.
 Each shows its provenance and status, and no take can be added to the inconsistent score.
 
 **Acceptance Scenarios**:
 
-1. **Given** a valid MusicXML file without a sidecar, **When** the player opens it and confirms the provenance dialog (hand-authored and `unreviewed` preselected), **Then** the score appears as notation with its title, provenance and review status, as the loaded score.
-2. **Given** a score converted by OMR with a sidecar next to it, **When** it is opened, **Then** the tool, version and status `unreviewed` are shown, and the status is visible wherever the score is shown.
+1. **Given** a valid MusicXML file, **When** the player chooses it, **Then** the score appears at once as notation with its title, provenance and review status, as the loaded score.
+2. **Given** a score converted by OMR, **When** it is opened, **Then** the tool, version and recorded review status are shown, and the status is visible wherever the score is shown.
 3. **Given** a score whose measures do not add up to the time signature, **When** it is opened, **Then** the app flags it, lists the issues (measure, voice, expected and actual length), and offers no way to add a take to it.
 4. **Given** a score with repeats and endings, **When** it is shown, **Then** the written structure is shown and the playing order is available.
 5. **Given** the loaded score's file, **When** the player opens it again, **Then** the app says it is already loaded and changes nothing.
    **Given** a different file, or a changed file with the same title, **Then** it replaces the loaded score (scenario 9).
-6. **Given** an `unreviewed` score, **When** the player marks it `checked` or `corrected`, **Then** the status changes everywhere it is shown, and reports made earlier keep the status they were made with.
-7. **Given** a file that is not valid MusicXML, or a sidecar that is invalid, **When** it is opened, **Then** the app says what is wrong in plain words, and the loaded score, if any, stays as it was.
+6. **Given** a score not reviewed by a person, **When** the player marks it as proofread, **Then** the status changes everywhere it is shown, and reports made earlier keep the status they were made with.
+7. **Given** a file that is not valid MusicXML, **When** it is opened, **Then** the app says what is wrong in plain words, and the loaded score, if any, stays as it was.
 8. **Given** a score with several parts where the cello part is ambiguous, **When** it is opened, **Then** the player is asked which part to use, and cancelling leaves the loaded score as it was.
 9. **Given** a loaded score without takes, **When** the player opens another score, **Then** it replaces the loaded one at once.
    **Given** a loaded score with takes, ratings or reports, **When** the player opens another score, **Then** the app first says what would be lost (as in FR-027) and offers Cancel (the default) and a destructive Replace.
@@ -127,7 +125,7 @@ The report is what the recording is for; without it there is nothing to practise
 4. **Given** notes the player got wrong, played extra, or missed, **When** the report opens, **Then** they are shown as such, apart from the correctly played notes.
 5. **Given** a take that the engine marks low confidence, **When** the report opens, **Then** the app shows the status, the reason and the inferred concert pitch, shows no per-note deviations, and says the take is left out of the score's overall figures.
 6. **Given** a take the engine cannot analyse (too short, silent, no pitched notes, undecodable), **When** the player opens it, **Then** the app shows the reason in plain words and keeps the take.
-7. **Given** a take on an `unreviewed` score, **When** its report opens, **Then** it carries a visible notice that the score is unreviewed.
+7. **Given** a take on an unreviewed score, **When** its report opens, **Then** it carries a visible notice that the score is unreviewed.
 8. **Given** notes left out of the analysis (double stops, grace notes, ornaments, harmonics), **When** the take page opens, **Then** **About this analysis** says how many and for which reasons, and no line appears when none were left out.
 9. **Given** a stored take, **When** the player asks for analysis to run again, **Then** the app starts a new analysis and shows the new report next to the previous one, each naming the analysis version, intonation reference and version, and decoder version that produced it, and states whether the tuning offset and the per-note deviations differ (or that nothing differs).
    **Given** the stored copy of the take's file is missing or changed, **When** analysis is run again, **Then** the app shows the engine's reason and keeps the earlier report.
@@ -150,7 +148,7 @@ Single takes are noisy; the patterns that repeat across takes are what the playe
 3. **Given** the overall report covers one take only, **When** it opens, **Then** it is marked low-sample, shows n and gives no findings.
 4. **Given** takes were left out (low confidence, not analysable, not analysed, unrated), **When** the report opens, **Then** it says how many and why.
 5. **Given** notes without string or fingering marks, **When** the report opens, **Then** it says how many were left out of the string and position groups.
-6. **Given** an `unreviewed` score, **When** the overall report opens, **Then** it carries the unreviewed notice.
+6. **Given** an unreviewed score, **When** the overall report opens, **Then** it carries the unreviewed notice.
 
 ---
 
@@ -241,7 +239,6 @@ Inputs go missing, files fill disks and recordings run long; the player learns w
 - The system style changes while the app is open: the app follows it at once.
 - A take is analysed while another is already analysing: the second waits, and its state shows as queued.
 - The engine returns an error with a reason the app does not know (the set can grow): the app shows the engine's message and keeps working.
-- Where the sandbox does not reveal an OMR sidecar beside the score, the Score Origin dialog offers **Add OMR sidecar…**, which opens a second file chooser.
 
 ## Requirements
 
@@ -259,13 +256,13 @@ Inputs go missing, files fill disks and recordings run long; the player learns w
 
 **Scores**
 
-- **FR-004**: The player MUST be able to open a MusicXML score (`.musicxml`, `.xml` or `.mxl`) and, where one exists next to it, its OMR sidecar, and to see it as notation.
+- **FR-004**: The player MUST be able to open a MusicXML score (`.musicxml`, `.xml` or `.mxl`) and to see it as notation at once, with no dialog other than *Choose Part* and *Replace Score?*.
   The notation is the cello part on one staff: clefs, key and time signatures, notes, rests, ties, accidentals, barlines, repeats, endings, and string and fingering marks, laid out in systems that wrap to the window width.
   Other MusicXML elements (dynamics, slurs, articulations, ornaments, text) are not drawn, and their absence MUST NOT prevent opening the score.
   The notation is drawn at one fixed size that follows the system's text scale; it has no zoom control.
 - **FR-005**: The app MUST show every score's provenance and review status wherever the score appears (score page, reports), and MUST show unreviewed scores as unreviewed.
-- **FR-006**: The app MUST let the player change a score's review status.
-  When a score without an OMR sidecar is opened, the app MUST ask in one dialog for its provenance (hand-authored, preselected, or publisher MusicXML) and its initial review status (`unreviewed`, preselected); confirming imports the score, and cancelling adds nothing.
+- **FR-006**: The app MUST let the player mark a score as proofread (`human`), and MUST NOT offer any other change of review status.
+  A score whose file names no OMR tool counts as hand-authored.
 - **FR-007**: The app MUST flag a score whose measures do not fit its time signature on opening, show the issues, and MUST NOT allow a take to be added to it or analysed against it.
 - **FR-008**: The app MUST show the written structure and the unfolded playing order of a score.
 - **FR-009**: Opening the file that is already loaded MUST say so and change nothing.
@@ -296,7 +293,7 @@ Inputs go missing, files fill disks and recordings run long; the player learns w
 - **FR-011**: For a video file, or a file with several audio tracks, the app MUST show which audio track was used and why.
 - **FR-012**: The app MUST show each take's state in plain words: copying the recording, waiting for the recording, recording not usable, queued, analysing (with the stage: decoding audio, tracking pitch, finding note starts, aligning to the score, building the report), analysis failed, analysis finished and awaiting a rating, analysed, low confidence, or not analysable.
 - **FR-013**: When a file is rejected (undecodable, no audio track, over the size or duration limit, or changed while being copied), the app MUST show the engine's specific reason, keep the take incomplete, and let the player try again with the same or another file.
-- **FR-014**: The app MUST only read the player's score, sidecar and recording files, and MUST NOT modify, rename, move or delete them.
+- **FR-014**: The app MUST only read the player's score and recording files, and MUST NOT modify, rename, move or delete them.
   The one file the app writes is a recording the player saves (FR-040), written once at the place they chose; after that it is read only.
 
 **Reports**
@@ -404,7 +401,7 @@ Inputs go missing, files fill disks and recordings run long; the player learns w
   Entering and each page turn announce "Page n of m" to screen readers.
   Closing the window and quitting still work, with the Quit? dialog where FR-027 asks for it, so the mode never traps the player.
   While the mode is on, the screen is kept from blanking or locking from idleness, since the player reads while playing; it is released on leaving.
-  A thin, quiet status line at the bottom edge MUST show the score's title, its review status (`unreviewed`, `checked` or `corrected`, as FR-005 requires) and "Page n of m", and nothing else.
+  A thin, quiet status line at the bottom edge MUST show the score's title, its review status (`none`, `agent` or `human`, as FR-005 requires) and "Page n of m", and nothing else.
 
 **Ear training**
 
@@ -475,7 +472,7 @@ Inputs go missing, files fill disks and recordings run long; the player learns w
 ### Error and state wording
 
 Each engine error gets a plain-word sentence with the file name and limits filled in.
-These cover an invalid score or sidecar, an inconsistent score, an undecodable file, a video without audio, a file over the size or duration limit, a file that changed while being copied, and a read that stopped part-way.
+These cover an invalid score, an inconsistent score, an undecodable file, a video without audio, a file over the size or duration limit, a file that changed while being copied, and a read that stopped part-way.
 A stored copy that is missing or changed reads "The saved copy of this recording is missing or has changed, so it cannot be analysed again. The earlier report is kept."
 Any reason the app does not know is shown as the engine's own message.
 
@@ -552,7 +549,7 @@ Every control can be reached with Tab and Shift+Tab, and every dialog has a defa
 - Each take reaches the engine as one finished audio or video file, as the engine requires.
   The player may record with a tool of their choice or in the app, and recording in the app keeps the silence rule of constitution Principle I (FR-003).
 - Nothing is kept after the app quits: the session is the unit of use, as for the engine.
-  Durable storage, deletion and carrying a sidecar's review status across sessions belong to a later feature, together with the engine change they need.
+  Durable storage, deletion and keeping a changed review status across sessions belong to a later feature, together with the engine change they need.
   The player's own score and recording files are never touched, so the player can open them again next session.
 - The player may read the score from the screen while playing.
   The notation does not move by itself, since automatic page turns would follow the player's position.

@@ -38,7 +38,6 @@ fn reports() -> (TakeReport, AggregateReport) {
     }
     let engine = &Engine::new(EngineConfig::default()).expect("engine");
     let mut request = ImportScore::new(support::score("scale_g_major.musicxml"));
-    request.detect_sidecar = false;
     request.provenance = Some(DeclaredProvenance::HandAuthored);
     let score = engine.import_score(request).expect("import");
 
@@ -157,7 +156,7 @@ fn overview_content() {
 
     aggregate.common.low_sample = true;
     aggregate.common.unreviewed_notice = None;
-    aggregate.common.score_review_status = ReviewStatus::Checked;
+    aggregate.common.score_review_status = ReviewStatus::Agent;
     aggregate.common.grouping_exclusions.no_position = 7;
     aggregate.excluded.unrated = 2;
     aggregate.common.findings = vec![Finding {

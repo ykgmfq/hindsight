@@ -48,6 +48,7 @@ pub mod names {
     pub const ISSUE_LIST: &str = "consistency-issues";
     pub const ORIGIN_ROW: &str = "origin-row";
     pub const REVIEW_ROW: &str = "review-row";
+    pub const PROOFREAD: &str = "mark-proofread";
     pub const STRUCTURE_ROW: &str = "written-structure-row";
     pub const ORDER_ROW: &str = "playing-order-row";
     pub const CANVAS: &str = "score-canvas";
@@ -80,7 +81,7 @@ mod takes_pages {
 fn status_css(status: ReviewStatus) -> &'static str {
     match status {
         ReviewStatus::Unreviewed => "warning",
-        ReviewStatus::Checked | ReviewStatus::Corrected => "success",
+        ReviewStatus::Agent | ReviewStatus::Human => "success",
     }
 }
 
@@ -391,6 +392,7 @@ struct Inner {
     origin_row: adw::ActionRow,
     review_row: adw::ActionRow,
     review_badge: gtk::Label,
+    proofread: gtk::Button,
     structure_row: adw::ActionRow,
     order_row: adw::ActionRow,
     canvas: ScoreCanvas,
@@ -509,10 +511,14 @@ impl ScorePage {
 
         let origin_row = info_row(names::ORIGIN_ROW, tr("Origin"));
         let review_row = info_row(names::REVIEW_ROW, tr("Review status"));
-        review_row.set_activatable(true);
         let review_badge = badge("warning");
         review_row.add_suffix(&review_badge);
-        review_row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+        let proofread = gtk::Button::builder()
+            .name(names::PROOFREAD)
+            .label(tr("Mark as Proofread"))
+            .valign(gtk::Align::Center)
+            .build();
+        review_row.add_suffix(&proofread);
         let structure_row = info_row(names::STRUCTURE_ROW, tr("Written structure"));
         let order_row = info_row(names::ORDER_ROW, tr("Playing order"));
         let facts = gtk::ListBox::builder()
@@ -748,6 +754,7 @@ impl ScorePage {
             origin_row,
             review_row,
             review_badge,
+            proofread,
             structure_row,
             order_row,
             canvas,
@@ -764,7 +771,7 @@ impl ScorePage {
             on_choose: RefCell::new(Vec::new()),
         });
         let page = ScorePage { inner };
-        page.connect_review_row();
+        page.connect_proofread();
         page.connect_narrow();
         page
     }
@@ -774,14 +781,13 @@ impl ScorePage {
         Rc::downgrade(&self.inner)
     }
 
-    /// Opens the review status dialog when the Review status row is activated.
-    fn connect_review_row(&self) {
+    /// Records the player's proofread when the button is pressed.
+    fn connect_proofread(&self) {
         let weak = self.weak();
-        self.inner.review_row.connect_activated(move |_| {
-            let Some(inner) = weak.upgrade() else { return };
-            glib::spawn_future_local(async move {
-                ScorePage { inner }.change_review_status().await;
-            });
+        self.inner.proofread.connect_clicked(move |_| {
+            if let Some(inner) = weak.upgrade() {
+                ScorePage { inner }.mark_proofread();
+            }
         });
     }
 
@@ -827,17 +833,11 @@ impl ScorePage {
             });
     }
 
-    /// Asks for a new review status and applies it, or shows why it could not be changed.
-    async fn change_review_status(&self) {
+    /// Marks the score as reviewed by a person, or shows why that failed.
+    fn mark_proofread(&self) {
         let inner = &self.inner;
         let Some(id) = self.score() else { return };
-        let Ok(summary) = inner.session.summary(&id) else {
-            return;
-        };
-        let chosen = dialogs::change_review_status(&inner.page, summary.review_status).await;
-        if let Some(status) = chosen.filter(|s| *s != summary.review_status)
-            && let Err(err) = inner.session.set_review_status(&id, status)
-        {
+        if let Err(err) = inner.session.set_review_status(&id, ReviewStatus::Human) {
             dialogs::show_error(
                 &inner.page,
                 &tr("The review status could not be changed"),
@@ -1096,6 +1096,11 @@ impl ScorePage {
         &self.inner.review_row
     }
 
+    /// The button that records the player's proofread.
+    pub fn proofread_button(&self) -> &gtk::Button {
+        &self.inner.proofread
+    }
+
     /// The review status badge in the Review status row.
     pub fn review_badge(&self) -> &gtk::Label {
         &self.inner.review_badge
@@ -1170,6 +1175,9 @@ impl ScorePage {
             label.set_css_classes(&["caption-heading", status_css(summary.review_status)]);
         }
         inner.review_row.set_subtitle(&words);
+        inner
+            .proofread
+            .set_visible(summary.review_status != ReviewStatus::Human);
         inner.origin_row.set_subtitle(&origin_words(summary));
 
         let refusal = takes_refusal(summary);

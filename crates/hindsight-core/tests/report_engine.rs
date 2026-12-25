@@ -76,10 +76,10 @@ fn the_existing_record_is_returned_until_something_changes() {
     assert_eq!(engine.take_report(&take).unwrap(), first, "same record");
 
     // A changed review status gives a new report; the old one stays as it was.
-    engine.set_review_status(id, ReviewStatus::Checked).unwrap();
+    engine.set_review_status(id, ReviewStatus::Agent).unwrap();
     let second = engine.take_report(&take).unwrap();
     assert_ne!(second.common.id, first.common.id);
-    assert_eq!(second.common.score_review_status, ReviewStatus::Checked);
+    assert_eq!(second.common.score_review_status, ReviewStatus::Agent);
     assert!(second.common.unreviewed_notice.is_none());
     match engine.report(&first.common.id).unwrap() {
         Report::Take(r) => assert_eq!(*r, first),

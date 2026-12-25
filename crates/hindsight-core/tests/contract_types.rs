@@ -81,7 +81,7 @@ fn scenario_4_7_every_report_has_reference_n_on_every_group_and_review_status() 
     let (empty_id, _) = import(&engine, "scale_g_major.musicxml");
     let mut reports = Reports::default();
 
-    // Take reports: analysed (unreviewed, then checked, then corrected), low confidence, silent,
+    // Take reports: analysed (unreviewed, then agent, then human), low confidence, silent,
     // too short.
     let good = analysed_take(
         &engine,
@@ -125,7 +125,7 @@ fn scenario_4_7_every_report_has_reference_n_on_every_group_and_review_status() 
     // A score with no takes at all.
     reports.aggregate(&engine, &aggregate_of(&engine, &empty_id));
 
-    for status in [ReviewStatus::Checked, ReviewStatus::Corrected] {
+    for status in [ReviewStatus::Agent, ReviewStatus::Human] {
         engine.set_review_status(&id, status).unwrap();
         let r = report_of(&engine, &good);
         assert_eq!(r.common.score_review_status, status);
@@ -201,9 +201,7 @@ fn scores_takes_and_analyses_validate() {
     let conflict = import_hand(&engine, "scale_g_major_edited.musicxml");
     assert!(!conflict.warnings.is_empty());
     check("ScoreSummary", &conflict);
-    let set_status = engine
-        .set_review_status(&id, ReviewStatus::Checked)
-        .unwrap();
+    let set_status = engine.set_review_status(&id, ReviewStatus::Agent).unwrap();
     check("ScoreSummary", &set_status);
     for s in engine.scores().unwrap() {
         check("ScoreSummary", &s);
@@ -359,9 +357,6 @@ fn system_info_settings_and_every_kind_of_error_validate() {
     let junk = dir.path().join("junk.musicxml");
     std::fs::write(&junk, b"this is not xml").unwrap();
     fails(&mut errors, engine.import_score(hand(junk)));
-    let mut bad_sidecar = ImportScore::new(score_fixture("omr_piece.mxl"));
-    bad_sidecar.sidecar_path = Some(score_fixture("omr_bad.omr.json"));
-    fails(&mut errors, engine.import_score(bad_sidecar));
     fails(
         &mut errors,
         engine.import_score(hand(score_fixture("ambiguous_parts.musicxml"))),
@@ -454,7 +449,6 @@ fn system_info_settings_and_every_kind_of_error_validate() {
         "not_found",
         "invalid_path",
         "invalid_score",
-        "invalid_sidecar",
         "ambiguous_part",
         "duplicate_score",
         "score_inconsistent",

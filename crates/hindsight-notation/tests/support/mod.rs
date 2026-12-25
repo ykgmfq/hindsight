@@ -180,12 +180,11 @@ impl Loaded {
     }
 }
 
-/// Import one score as hand-authored, without sidecar detection, and read everything the tests
+/// Import one score as hand-authored and read everything the tests
 /// need. The engine (and its work directory) is dropped before returning.
 fn import(file: &FixtureFile) -> Result<Loaded, String> {
     let engine = test_engine();
     let mut req = ImportScore::new(file.path.clone());
-    req.detect_sidecar = false;
     req.provenance = Some(DeclaredProvenance::HandAuthored);
     req.part_id = file.part_id.clone();
     let summary = engine.import_score(req).map_err(|e| e.to_string())?;

@@ -250,11 +250,9 @@ fn scenario_3_9_the_analysis_carries_the_score_review_status() {
     assert_notes(&perf.truth, &first, MIN_MATCHED);
 
     // The status is a snapshot taken when the run starts: a later review changes new runs only.
-    engine
-        .set_review_status(&id, ReviewStatus::Checked)
-        .unwrap();
+    engine.set_review_status(&id, ReviewStatus::Agent).unwrap();
     let second = run_analysis(&engine, &take);
-    assert_eq!(second.score_review_status, ReviewStatus::Checked);
+    assert_eq!(second.score_review_status, ReviewStatus::Agent);
     assert_eq!(
         engine.analysis(&first.id).unwrap().score_review_status,
         ReviewStatus::Unreviewed
@@ -265,7 +263,7 @@ fn scenario_3_9_the_analysis_carries_the_score_review_status() {
             .iter()
             .map(|a| a.score_review_status)
             .collect::<Vec<_>>(),
-        [ReviewStatus::Unreviewed, ReviewStatus::Checked]
+        [ReviewStatus::Unreviewed, ReviewStatus::Agent]
     );
     // The take report copies this status; the report tests check that.
 }

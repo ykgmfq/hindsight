@@ -65,10 +65,6 @@ pub struct ScoreSource {
     pub size_bytes: u64,
     /// SHA-256 of the file bytes.
     pub sha256: String,
-    /// The sidecar used, if any.
-    pub sidecar_path: Option<String>,
-    /// Whether the sidecar was found automatically.
-    pub sidecar_detected: bool,
 }
 
 /// How a score was produced.
@@ -103,12 +99,6 @@ pub struct Provenance {
     pub omr_tool: Option<String>,
     /// OMR tool version (OMR only).
     pub omr_tool_version: Option<String>,
-    /// Source PDF file name, informational.
-    pub source_pdf: Option<String>,
-    /// Conversion time.
-    pub converted_at: Option<Timestamp>,
-    /// Review status recorded in the sidecar, informational.
-    pub sidecar_review_status: Option<ReviewStatus>,
     /// Always empty in this version.
     pub off_machine_uses: Vec<OffMachineUse>,
 }

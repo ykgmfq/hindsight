@@ -1,7 +1,7 @@
 # Notation fixtures
 
 Focused MusicXML scores for the notation renderer's tests: one per notation element and per edge case.
-Every file is a single cello part with no OMR sidecar, so tests import it with provenance `hand_authored`.
+Every file is a single cello part that names no OMR tool, imported with provenance `hand_authored`.
 All are written by `gen_scores.py` (run with `uv run --no-project python gen_scores.py` in this directory).
 The generator only saves typing XML and checks that every measure adds up to its time signature (except where listed below).
 The expected drawing of each score is reviewed in its golden, never produced by the code under test.

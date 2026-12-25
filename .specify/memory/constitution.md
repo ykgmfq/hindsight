@@ -10,7 +10,7 @@ Sync Impact Report (temporary; remove before commit)
   process, and in-process communication between components. No stack is named any more:
   language, libraries and storage are per-plan choices within these rules. Score conversion
   (PDF/OMR, Audiveris) is declared out of scope: the user provides MusicXML files and, for
-  converted scores, the sidecar.
+  converted scores, the OMR fields in the MusicXML.
 - Added sections: none
 - Removed sections: none
 - Templates: .specify/templates/plan-template.md, spec-template.md and tasks-template.md use
@@ -65,8 +65,9 @@ maintain.
 ### VI. Scores Carry Provenance and Review Status
 Every score used for analysis MUST record where it came from (hand-authored, publisher
 MusicXML, or optical music recognition with tool and version) and a review status:
-`unreviewed`, `checked` or `corrected`. Scores converted by OMR start as `unreviewed`. Any
-report derived from an `unreviewed` score MUST say so visibly. A score whose measures do not
+`none`, `agent` or `human`. A score's file records it, typically as
+`agent`, and a score without a record is `none` (unreviewed). Any
+report derived from an unreviewed score MUST say so visibly. A score whose measures do not
 add up to the time signature MUST be flagged on import and MUST NOT be silently analyzed.
 Rationale: a wrong score makes correct playing look like mistakes, which corrupts the very
 statistics the product exists to produce.
@@ -90,9 +91,8 @@ statistics the product exists to produce.
 - **User-provided scores**: the user MUST provide every score as a MusicXML file (`.musicxml`
   or `.mxl`). Converting scores from other formats, such as PDF through optical music
   recognition, is outside Hindsight's scope and is done by the user beforehand, with tools of
-  their choice. For a converted score, the user provides a sidecar `<name>.omr.json` next to
-  `<name>.mxl`, holding its provenance (tool and version) and review status. The app opens the
-  user's files read-only.
+  their choice. A converted score names its OMR tool and version in the MusicXML itself. The
+  app opens the user's files read-only.
 - Repeats and endings MUST be unfolded from the score structure for alignment, not assumed to
   be correctly recognized by OMR.
 - Pitch and timing algorithms MUST have automated tests using synthetic or fixture audio with
@@ -115,4 +115,4 @@ or section or materially expanding guidance, PATCH for clarifications. Plans and
 verify compliance with the principles, and any violation MUST be justified in writing in the plan
 or rejected. Compliance is reviewed at each plan and before each merge.
 
-**Version**: 1.2.0 | **Ratified**: 2026-12-13 | **Last Amended**: 2026-12-13
+**Version**: 2.0.0 | **Ratified**: 2026-12-13 | **Last Amended**: 2026-12-25

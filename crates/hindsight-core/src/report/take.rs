@@ -615,7 +615,7 @@ mod tests {
             Some(result(matches, 0.95)),
             None,
         );
-        let r = build(&a, &sc, ReviewStatus::Checked, None).unwrap();
+        let r = build(&a, &sc, ReviewStatus::Agent, None).unwrap();
         assert_eq!(r.common.kind, ReportKind::Take);
         assert_eq!(
             (r.take_id.clone(), r.analysis_id.clone()),
@@ -689,8 +689,8 @@ mod tests {
         );
         for status in [
             ReviewStatus::Unreviewed,
-            ReviewStatus::Checked,
-            ReviewStatus::Corrected,
+            ReviewStatus::Agent,
+            ReviewStatus::Human,
         ] {
             let r = build(&a, &sc, status, None).unwrap();
             assert_eq!(r.common.score_review_status, status);
@@ -718,7 +718,7 @@ mod tests {
             None,
         );
         assert_eq!(a.score_review_status, ReviewStatus::Unreviewed);
-        let r = build(&a, &sc, ReviewStatus::Checked, None).unwrap();
+        let r = build(&a, &sc, ReviewStatus::Agent, None).unwrap();
         assert!(r.common.unreviewed_notice.is_none());
     }
 
@@ -769,7 +769,7 @@ mod tests {
             a.result.clone(),
             None,
         );
-        let r = build(&a, &sc, ReviewStatus::Checked, None).unwrap();
+        let r = build(&a, &sc, ReviewStatus::Agent, None).unwrap();
         let reason = r.outcome_reason.unwrap();
         assert_eq!(reason.code, "low_alignment_confidence");
         assert!(reason.message.contains("0.31") && reason.message.contains("0.60"));
@@ -817,7 +817,7 @@ mod tests {
             rated_at: Timestamp::now(),
             locked: true,
         };
-        let r = build(&a, &sc, ReviewStatus::Checked, Some(rating)).unwrap();
+        let r = build(&a, &sc, ReviewStatus::Agent, Some(rating)).unwrap();
         assert_eq!(r.rating, Some(rating));
         assert_schema_valid("TakeReport", &r);
     }
@@ -834,11 +834,11 @@ mod tests {
             None,
         );
         a.state = AnalysisState::Running;
-        assert!(build(&a, &sc, ReviewStatus::Checked, None).is_err());
+        assert!(build(&a, &sc, ReviewStatus::Agent, None).is_err());
         let mut a = analysis(&take, &score_id, Outcome::Analysed, None, None);
-        assert!(build(&a, &sc, ReviewStatus::Checked, None).is_err());
+        assert!(build(&a, &sc, ReviewStatus::Agent, None).is_err());
         a.result = Some(result(vec![matched(99, Some(0.0), None, false)], 0.9));
-        assert!(build(&a, &sc, ReviewStatus::Checked, None).is_err());
+        assert!(build(&a, &sc, ReviewStatus::Agent, None).is_err());
     }
 
     #[test]
@@ -852,8 +852,8 @@ mod tests {
             Some(result(matches, 0.95)),
             None,
         );
-        let r1 = build(&a, &sc, ReviewStatus::Checked, None).unwrap();
-        let r2 = build(&a, &sc, ReviewStatus::Checked, None).unwrap();
+        let r1 = build(&a, &sc, ReviewStatus::Agent, None).unwrap();
+        let r2 = build(&a, &sc, ReviewStatus::Agent, None).unwrap();
         assert_ne!(r1.common.id, r2.common.id);
         assert_eq!(r1.common.groups, r2.common.groups);
         assert_eq!(r1.common.findings, r2.common.findings);
@@ -876,7 +876,7 @@ mod tests {
         let (sc, _) = setup();
         let (take, score_id) = ids();
         let a = analysis(&take, &score_id, Outcome::Analysed, Some(res), None);
-        (build(&a, &sc, ReviewStatus::Checked, None).unwrap(), sc)
+        (build(&a, &sc, ReviewStatus::Agent, None).unwrap(), sc)
     }
 
     #[test]
@@ -1019,7 +1019,7 @@ mod tests {
         }];
         let (take, score_id) = ids();
         let a = analysis(&take, &score_id, Outcome::Analysed, Some(res), None);
-        let r = build(&a, &sc, ReviewStatus::Checked, None).unwrap();
+        let r = build(&a, &sc, ReviewStatus::Agent, None).unwrap();
         assert_eq!((r.missed.len(), r.extra.len(), r.jumps.len()), (2, 1, 1));
         assert_eq!(r.extra[0].pitch, "C#4");
         assert_eq!(r.extra[0].after_note_id.as_deref(), Some("n1"));

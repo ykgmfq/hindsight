@@ -22,7 +22,7 @@ Since [005-io-module](../005-io-module/spec.md) the engine reads audio through t
 
 ### User Story 1 - Import a score and see its status (Priority: P1)
 
-A client submits a MusicXML score (or a score with an OMR sidecar).
+A client submits a MusicXML score, hand-made or converted from a PDF.
 The engine records its provenance and review status, unfolds repeats and endings, and checks that the measures fit the time signature.
 The client can then list scores and read each one's structure and status.
 
@@ -32,7 +32,7 @@ Every later step needs a trustworthy score, so this is the foundation.
 
 1. **Given** a valid hand-authored MusicXML file, **When** it is imported, **Then** it is stored with provenance "hand-authored" and a review status, and it can be listed and retrieved.
 2. **Given** a score whose measures do not add up to the time signature, **When** it is imported, **Then** it is flagged as inconsistent and the engine refuses to analyse takes against it.
-3. **Given** a score with an OMR sidecar, **When** it is imported, **Then** the tool, version and review status (initially `unreviewed`) are recorded.
+3. **Given** a score whose file names an OMR tool, **When** it is imported, **Then** the tool, version and recorded review status are kept.
 4. **Given** a score with repeats and endings, **When** it is retrieved, **Then** the unfolded playing order is available alongside the written structure.
 5. **Given** a score file identical to one already imported, **When** it is imported again, **Then** it is refused and the existing score is named.
    **Given** a changed file with the same title, **Then** it is imported as a new score with a name-conflict warning.
@@ -90,7 +90,7 @@ Findings are phrased as patterns the player can act on.
 1. **Given** an analysed take, **When** a report is requested, **Then** it contains the take's overall tuning offset from A4 = 440 Hz, per-note cents deviation relative to that tuning, per-note onset deviation relative to the player's own tempo, and the name of the intonation reference used.
 2. **Given** several analysed takes of the same score, **When** an aggregate report is requested for that score, **Then** deviations are grouped by pitch, string, position, section and subdivision, each with n.
 3. **Given** a report built from an unreviewed score, **When** it is returned, **Then** it states visibly that the score is unreviewed.
-   After the status changes to `checked`, a new report has no such notice and the old report still has it.
+   After the status changes to `human`, a new report has no such notice and the old report still has it.
 4. **Given** a take that drifts in tempo, **When** the rhythm report is built, **Then** drift per section is reported, and the drift is not counted as note-by-note error.
 5. **Given** an aggregate over one take, **Then** it is marked low-sample, makes no findings, and still shows n.
 6. **Given** notes without string or fingering markings, **Then** they appear in the pitch, section and subdivision groups, are left out of the string and position groups, and are counted.
@@ -132,11 +132,11 @@ This supports a later front-end feature.
 - **FR-001**: The engine MUST run entirely on the user's machine and MUST NOT need a user interface to operate.
 - **FR-002**: The engine MUST offer a documented, versioned programmatic contract through which a front end or script can perform every operation below.
   The contract is specified in [The client contract](#the-client-contract).
-- **FR-003**: The engine MUST accept MusicXML scores (`.musicxml`, `.xml`, compressed `.mxl`) and, for scores converted from PDF, a sidecar holding conversion provenance and review status.
+- **FR-003**: The engine MUST accept MusicXML scores (`.musicxml`, `.xml`, compressed `.mxl`).
   It does no PDF or OMR conversion itself.
-- **FR-004**: The engine MUST record, for every score, its provenance (hand-authored, publisher MusicXML, or optical music recognition with tool and version) and its review status (`unreviewed`, `checked` or `corrected`).
-  Converted scores MUST always start as `unreviewed`; a review status recorded in the sidecar is kept for information only.
-  For other scores the client declares the provenance and may give an initial review status, which defaults to `unreviewed`.
+- **FR-004**: The engine MUST record, for every score, its provenance (hand-authored, publisher MusicXML, or optical music recognition with tool and version) and its review status (`none`, `agent` or `human`).
+  A score's file records these as fields of `<identification><miscellaneous>`: `omr-tool` and `omr-tool-version` for a converted score, and `reviewed-by`, `agent` being the usual case.
+  Without `omr-tool`, the client may declare the provenance, which defaults to hand-authored. Without `reviewed-by`, the client may give an initial status, which defaults to `none`.
 - **FR-005**: The engine MUST let a client change a score's review status.
   A score's content never changes after import.
 - **FR-006**: The engine MUST flag a score whose measures do not add up to the time signature, and MUST NOT analyse takes against it.
@@ -144,7 +144,7 @@ This supports a later front-end feature.
   Allowed exceptions: pickup and final measures, measures marked implicit, adjacent underfull measures whose lengths add up to one full measure across a repeat, double barline or ending boundary, and unmetered passages.
 - **FR-007**: The engine MUST unfold repeats, endings and jumps from the score structure and MUST NOT depend on their having been recognised correctly by conversion.
   If the structure cannot be unfolded, the written order is used with a warning.
-- **FR-008**: The engine MUST NOT modify, rename or delete the user's original PDF, MusicXML, sidecar or take files.
+- **FR-008**: The engine MUST NOT modify, rename or delete the user's original PDF, MusicXML or take files.
   All are opened read-only.
   A path must be absolute and name a regular file.
 - **FR-009**: The engine MUST store takes linked to a score, and MUST keep the submitted file unchanged.
@@ -168,7 +168,7 @@ This supports a later front-end feature.
   String and position come only from the score's own markings (string and fingering indications); notes without such markings are still included in the pitch, section and subdivision groupings but are left out of the string and position groupings, and the report says how many notes were left out.
 - **FR-016**: The engine MUST phrase notable findings as concrete patterns (for example "C#4 averages -18 cents, n=34, mostly on the A string after a shift"), only when the samples are enough to support it.
   Fewer samples set a low-sample flag and make no finding.
-- **FR-017**: Any report derived from an `unreviewed` score MUST state so visibly.
+- **FR-017**: Any report derived from an unreviewed score (`none`) MUST state so visibly.
 - **FR-018**: Where ear training is enabled, the engine MUST withhold a take's report until the player's own rating (poor, average or above average) is stored, then return both.
   The rating is locked once the report has been returned.
   While ear training is on, unrated takes are left out of aggregates and counted, so an aggregate cannot reveal an unrated take's figures.
@@ -178,7 +178,7 @@ This supports a later front-end feature.
   Ear training is off by default.
 - **FR-020**: The engine MUST NOT send audio, video, scores, or practice data to any off-machine service, MUST NOT open any network listener, and MUST NOT emit telemetry.
   Any off-machine use needs explicit per-use opt-in recorded in the score's provenance (this list is always empty).
-- **FR-021**: The engine MUST return clear, specific errors for undecodable files, files without an audio track, invalid scores or sidecars, unknown identifiers, invalid paths, and requests made in the wrong state.
+- **FR-021**: The engine MUST return clear, specific errors for undecodable files, files without an audio track, invalid scores, unknown identifiers, invalid paths, and requests made in the wrong state.
   Each error has a stable machine-readable reason (see [Errors](#errors)).
 - **FR-022**: Long-running analysis MUST report progress and completion state to the client without blocking other requests, and MUST be queryable at any time from any part of the client.
   Analysis MUST continue regardless of what the requesting part of the client does, for as long as the engine is running.
@@ -248,7 +248,6 @@ Normative definitions:
   A public-API snapshot test fails when the API and that file drift apart.
 - The JSON form of every public type (serde, snake_case): [contracts/hindsight-types.schema.json](./contracts/hindsight-types.schema.json).
   A contract test validates every result and error the engine produces against it.
-- The OMR sidecar format: [contracts/omr-sidecar.schema.json](./contracts/omr-sidecar.schema.json).
 
 Summary of what the contract guarantees:
 
@@ -294,7 +293,7 @@ The set can grow (it is non-exhaustive).
 - The instrument is the cello.
   Pitch range, string and position assignments are built for it.
 - Score input is MusicXML.
-  PDF scores are converted ahead of time by a separate tool and read from sidecar files.
+  PDF scores are converted ahead of time by a separate tool, which records itself in the MusicXML.
 - Decoding of take files is handed to a general multimedia library, so any format it reads is accepted.
   Takes in lossy formats are accepted even though they may slightly reduce timing and pitch accuracy.
 - Supported platforms: Linux and macOS, on x86_64 and aarch64.
@@ -305,7 +304,6 @@ The set can grow (it is non-exhaustive).
 
 - **Durable storage and deletion.** Data lives only while the engine runs, and requirements that say "stored" mean held for the engine's lifetime.
   No deletion operations exist.
-  A later persistence feature must also decide whether a sidecar's recorded review status carries over on import (it is informational only).
 - **Aggregation across different scores.** An aggregate covers one score only.
 - **Streaming or live capture** of any kind.
 - **Selecting the intonation reference.** A harmonic (just-intonation) context is a possible later reference version.

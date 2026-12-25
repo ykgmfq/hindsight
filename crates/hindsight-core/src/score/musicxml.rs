@@ -9,7 +9,7 @@ use super::markings;
 use super::model::*;
 use super::notation::*;
 use crate::error::{Error, ErrorKind, Result};
-use crate::types::Rational;
+use crate::types::{Rational, ReviewStatus};
 use num_rational::Ratio;
 use roxmltree::{Document, Node, ParsingOptions};
 use std::collections::{BTreeMap, HashMap};
@@ -25,6 +25,9 @@ pub(crate) struct MeasureMarks {
 #[derive(Debug)]
 pub(crate) struct Parsed {
     pub title: String,
+    /// The OMR tool and its version, for a converted score.
+    pub omr: Option<(String, String)>,
+    pub review_status: Option<ReviewStatus>,
     pub part: PartInfo,
     pub measures: Vec<Measure>,
     pub marks: Vec<MeasureMarks>,
@@ -414,6 +417,45 @@ fn select_part<'a>(
     }
 }
 
+/// The text of `<identification><miscellaneous>`'s field called `name`.
+fn misc_field<'a>(root: Node<'a, '_>, name: &str) -> Option<&'a str> {
+    child(root, "identification")
+        .and_then(|i| child(i, "miscellaneous"))?
+        .children()
+        .find(|c| c.tag_name().name() == "miscellaneous-field" && c.attribute("name") == Some(name))
+        .map(|c| c.text().unwrap_or("").trim())
+}
+
+/// The OMR tool and version the file names; one without the other is an error.
+fn read_omr(root: Node<'_, '_>, file: &str) -> Result<Option<(String, String)>> {
+    let tool = misc_field(root, "omr-tool");
+    let version = misc_field(root, "omr-tool-version");
+    match (tool, version) {
+        (None, None) => Ok(None),
+        (Some(t), Some(v)) if !t.is_empty() && !v.is_empty() => {
+            Ok(Some((t.to_string(), v.to_string())))
+        }
+        _ => Err(bad(
+            file,
+            "the fields omr-tool and omr-tool-version must both be present and non-empty",
+        )),
+    }
+}
+
+/// The review status the file records, if any.
+fn read_review_status(root: Node<'_, '_>, file: &str) -> Result<Option<ReviewStatus>> {
+    misc_field(root, "reviewed-by")
+        .map(|s| {
+            s.parse().map_err(|_| {
+                bad(
+                    file,
+                    format!("the field reviewed-by must be none, agent or human, found {s:?}"),
+                )
+            })
+        })
+        .transpose()
+}
+
 /// Parse a partwise MusicXML document and read the cello part.
 ///
 /// `file` names the document in error messages.
@@ -502,6 +544,8 @@ pub(crate) fn parse(
     }
     Ok(Parsed {
         title,
+        omr: read_omr(root, file)?,
+        review_status: read_review_status(root, file)?,
         part: PartInfo {
             id: chosen.id.clone(),
             name: chosen.name.clone(),

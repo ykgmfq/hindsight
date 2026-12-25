@@ -2,7 +2,7 @@
 //! the flows that start with a file chooser: opening scores and adding takes.
 
 use std::cell::{Cell, RefCell};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
@@ -13,12 +13,12 @@ use libadwaita as adw;
 use libadwaita::prelude::*;
 
 use crate::i18n::tr;
-use crate::ui::dialogs::{self, OriginAnswer};
+use crate::ui::dialogs;
 use crate::ui::fullscreen_score::FullscreenScore;
 use crate::ui::preferences;
 use crate::ui::score_page::{ScorePage, views};
 use crate::ui::take_page::TakePage;
-use hindsight_app::present::import::{ImportState, PendingImport};
+use hindsight_app::present::import::PendingImport;
 use hindsight_app::present::loss::{LossSummary, loss_summary};
 use hindsight_app::present::recording::{RecordingPhase, suggested_file_name};
 use hindsight_app::session::{ImportReply, SaveReply, Session, recording_end_sentence};
@@ -1019,51 +1019,14 @@ impl Window {
         });
     }
 
-    /// Walks one score file through the origin and part dialogs until it is imported or stopped.
+    /// Walks one score file through the import, asking for a part where the engine cannot choose.
     async fn import_flow(&self, path: PathBuf) {
         let inner = &self.inner;
         let parent = &inner.window;
-        let mut pending = PendingImport::new(&path, sidecar_beside(&path).is_file());
-        let mut sidecar: Option<PathBuf> = None;
-        if pending.start() == ImportState::Origin {
-            loop {
-                let answer = dialogs::score_origin(
-                    parent,
-                    &path,
-                    pending.provenance,
-                    pending.review_status,
-                    sidecar_unknowable(&path),
-                )
-                .await;
-                match answer {
-                    OriginAnswer::Import {
-                        provenance,
-                        review_status,
-                    } => {
-                        pending.confirm_origin(provenance, review_status);
-                        break;
-                    }
-                    OriginAnswer::AddSidecar => {
-                        if let Some(chosen) = self.choose_sidecar().await {
-                            pending = PendingImport::new(&path, true);
-                            pending.start();
-                            sidecar = Some(chosen);
-                            break;
-                        }
-                    }
-                    OriginAnswer::Cancel => {
-                        pending.cancel();
-                        return;
-                    }
-                }
-            }
-        }
+        let mut pending = PendingImport::new(&path);
+        pending.start();
         loop {
-            match inner
-                .session
-                .import_with(&mut pending, sidecar.clone())
-                .await
-            {
+            match inner.session.import(&mut pending).await {
                 ImportReply::Imported(_) => return,
                 ImportReply::Staged(_) => {
                     self.replace_loaded().await;
@@ -1104,16 +1067,6 @@ impl Window {
         session.commit_staged();
     }
 
-    /// Asks for an OMR sidecar file.
-    async fn choose_sidecar(&self) -> Option<PathBuf> {
-        let dialog = gtk::FileDialog::builder()
-            .title(tr("Add OMR Sidecar"))
-            .modal(true)
-            .filters(&filters(&tr("OMR sidecars"), &["json"], &[]))
-            .build();
-        pick(dialog.open_future(Some(&self.inner.window)).await)
-    }
-
     /// Asks for recordings and adds a take for each.
     fn choose_takes(&self) {
         let window = self.clone();
@@ -1126,14 +1079,7 @@ impl Window {
             let chosen = dialog
                 .open_multiple_future(Some(&window.inner.window))
                 .await;
-            let paths: Vec<PathBuf> = chosen
-                .map(|files| {
-                    files
-                        .iter::<gio::File>()
-                        .filter_map(|f| f.ok()?.path())
-                        .collect()
-                })
-                .unwrap_or_default();
+            let paths = local_paths(chosen);
             if !paths.is_empty() {
                 window.add_takes_paths(&paths);
             }
@@ -1234,18 +1180,16 @@ enum Quit {
     Application,
 }
 
-/// Where the OMR sidecar of a score would sit.
-fn sidecar_beside(score: &Path) -> PathBuf {
-    let stem = score
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    score.with_file_name(format!("{stem}.omr.json"))
-}
-
-/// A portal path hides the folder's other files, so a missing sidecar proves nothing there.
-fn sidecar_unknowable(score: &Path) -> bool {
-    score.starts_with("/run/user") && score.components().any(|c| c.as_os_str() == "doc")
+/// The local paths of the chosen files.
+fn local_paths(chosen: Result<gio::ListModel, glib::Error>) -> Vec<PathBuf> {
+    chosen
+        .map(|files| {
+            files
+                .iter::<gio::File>()
+                .filter_map(|f| f.ok()?.path())
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// The local path of a chosen file; `None` when the dialog was dismissed or the file is remote.

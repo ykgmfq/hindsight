@@ -278,7 +278,7 @@ fn action_states() {
 
     // An import that is still running.
     fx.window
-        .open_score_path(support::score("other_piece.musicxml"));
+        .open_score_path(support::score("ambiguous_parts.musicxml"));
     assert!(fx.window.import_running());
     assert!(
         !enabled(&fx, actions::FULLSCREEN_SCORE),
@@ -381,8 +381,8 @@ fn status_line() {
     let score = fx.session.session.loaded().unwrap();
     for status in [
         ReviewStatus::Unreviewed,
-        ReviewStatus::Checked,
-        ReviewStatus::Corrected,
+        ReviewStatus::Agent,
+        ReviewStatus::Human,
     ] {
         fx.session
             .session

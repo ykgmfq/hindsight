@@ -121,7 +121,6 @@ fn perf_layout_under_50_ms_and_3000_marks_under_5_ms() {
 
     let engine = test_engine();
     let mut req = ImportScore::new(path);
-    req.detect_sidecar = false;
     req.provenance = Some(DeclaredProvenance::HandAuthored);
     let summary = engine.import_score(req).expect("import");
     let notation = engine.notation(&summary.id).expect("notation");
