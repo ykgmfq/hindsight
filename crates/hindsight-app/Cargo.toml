@@ -21,6 +21,10 @@ name = "ui"
 path = "tests/ui/main.rs"
 harness = false
 
+[features]
+# Link the engine and the audio IO from the shared library, as the bundle does.
+shared = ["dep:hindsight-shared"]
+
 [dependencies]
 hindsight-core = { path = "../hindsight-core" }
 hindsight-io = { path = "../hindsight-io" }
@@ -30,6 +34,7 @@ libadwaita = { version = "0.9", features = ["v1_6"] }
 glib = "0.22"
 gio = "0.22"
 gettext-rs = "0.9"
+hindsight-shared = { path = "../hindsight-shared", optional = true }
 
 [dev-dependencies]
 serde_json = "1"

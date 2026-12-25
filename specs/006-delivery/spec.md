@@ -123,9 +123,10 @@ In the application menu, in software centres and in the window switcher, Hindsig
 - **FR-014**: The same build and smoke test MUST also run on a proposed change that bumps the workspace version, and merging that change MUST require it to pass, so that a broken bundle is found before the release commit is merged. Other proposed changes do not build the bundle.
 - **FR-015**: The release page MUST state which machine types are covered and how to install the bundle, in plain words.
 - **FR-016**: The bundle MUST build and install through a declared build system, not through a list of shell commands in the manifest.
-  The build files state what is installed (the executables, the desktop entry, the icons, the metainfo and the licence texts) and what the build checks.
+  The build files state what is installed (the executables, the shared libraries, the desktop entry, the icons, the metainfo and the licence texts) and what the build checks.
   The metadata validation, the decode check and the encode check MUST run as tests of that build, so that the build files are the one place that says what the build checks. The script that builds the bundle only builds and packs.
   Third-party crates are built as published, with no patch or overlay of ours inside them.
+- **FR-017**: A module that more than one shipped executable uses MUST be in a shared library the bundle holds once, never a copy in each.
 
 ### Key entities
 
@@ -178,12 +179,13 @@ A change to this file is a change to what the app may reach and is reviewed as s
 
 ### What the checks cover
 
-Each step of a run reports pass or fail by name, so a failed run says where it stopped: `version`, `build`, `metadata`, `decode`, `encode`, `install`, `permissions`, `sandbox`, `cli`, `start`.
+Each step of a run reports pass or fail by name, so a failed run says where it stopped: `version`, `build`, `shared`, `metadata`, `decode`, `encode`, `install`, `permissions`, `sandbox`, `cli`, `start`.
 
 | Step | Proves |
 |---|---|
 | `version` | The tag is `v<workspace version>`, and the newest metainfo release entry has the same version. |
 | `build` | The app builds and installs in the SDK from the checked-out tree, and every file the bundle installs exists (a missing installed file stops the build before the compile). |
+| `shared` | A test of the build: both executables load `libhindsight.so`. |
 | `metadata` | A test of the build: the desktop entry and the metainfo validate. |
 | `decode` | A test of the build: the committed audio and video fixtures decode with the runtime's FFmpeg. |
 | `encode` | A test of the build: a short Opus file is written and read back with the runtime's FFmpeg, so a runtime without the Opus encoder fails the build and not a player's recording. |

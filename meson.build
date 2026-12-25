@@ -8,22 +8,27 @@ licensedir = get_option('datadir') / 'licenses' / app_id
 cargo = find_program('cargo')
 sh = find_program('sh')
 
-# cargo-build stays stable: --artifact-dir is nightly-only, so the executables are copied out of the target dir.
+# Modules both executables use are one shared library (hindsight-shared), and with it the Rust standard library.
+# cargo-build stays stable: --artifact-dir is nightly-only, so the results are copied out of the target dir.
 executables = custom_target(
   'executables',
-  output: ['hindsight-app', 'hindsight'],
+  output: ['hindsight-app', 'hindsight', 'libhindsight.so'],
   console: true,
   build_always_stale: true,
   command: [
     sh, '-c',
-    '"$1" build --release --locked -p hindsight-app -p hindsight-cli --manifest-path "$2/Cargo.toml" --target-dir "$3" && cp "$3/release/hindsight-app" "$4" && cp "$3/release/hindsight" "$5"',
-    'cargo-build', cargo, meson.project_source_root(), meson.project_build_root() / 'cargo-target', '@OUTPUT0@', '@OUTPUT1@',
+    'RUSTFLAGS="-C prefer-dynamic" "$1" build --release --locked -p hindsight-app -p hindsight-cli --features hindsight-app/shared,hindsight-cli/shared --manifest-path "$2/Cargo.toml" --target-dir "$3" && cp "$3/release/hindsight-app" "$4" && cp "$3/release/hindsight" "$5" && cp "$3/release/libhindsight.so" "$6"',
+    'cargo-build', cargo, meson.project_source_root(), meson.project_build_root() / 'cargo-target', '@OUTPUT0@', '@OUTPUT1@', '@OUTPUT2@',
   ],
   build_by_default: true,
   install: true,
-  install_dir: get_option('bindir'),
+  install_dir: [get_option('bindir'), get_option('bindir'), get_option('libdir')],
   install_mode: 'rwxr-xr-x',
 )
+
+# The standard library carries a hash in its name, which only the toolchain knows.
+libstd = run_command(sh, '-c', 'ls "$(rustc --print target-libdir)"/libstd-*.so', check: true).stdout().strip()
+install_data(libstd, install_dir: get_option('libdir'))
 
 third_party = custom_target(
   'third-party',
@@ -54,6 +59,12 @@ test(
   'metadata-desktop',
   desktop_file_validate,
   args: [meson.project_source_root() / pkg / f'@app_id@.desktop'],
+)
+# Both executables must load the shared library instead of carrying their own copy.
+test(
+  'shared',
+  sh,
+  args: ['-c', 'for f; do readelf -d "$f" | grep -q "NEEDED.*libhindsight" || exit 1; done', 'shared', executables[0], executables[1]],
 )
 test(
   'decode',
