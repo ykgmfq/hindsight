@@ -4,6 +4,9 @@ mod ui;
 
 use std::rc::Rc;
 
+#[cfg(feature = "shared")]
+use hindsight as _;
+
 use hindsight_app::{i18n, session};
 use libadwaita as adw;
 use libadwaita::prelude::*;

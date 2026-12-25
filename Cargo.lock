@@ -941,6 +941,7 @@ dependencies = [
  "hindsight-core",
  "hindsight-io",
  "hindsight-notation",
+ "hindsight-shared",
  "libadwaita",
  "serde_json",
 ]
@@ -961,6 +962,7 @@ dependencies = [
  "clap",
  "hindsight-core",
  "hindsight-io",
+ "hindsight-shared",
  "jsonschema",
  "serde",
  "serde_json",
@@ -1014,6 +1016,14 @@ dependencies = [
  "hindsight-core",
  "hindsight-notation",
  "tiny-skia",
+]
+
+[[package]]
+name = "hindsight-shared"
+version = "1.0.0"
+dependencies = [
+ "hindsight-core",
+ "hindsight-io",
 ]
 
 [[package]]

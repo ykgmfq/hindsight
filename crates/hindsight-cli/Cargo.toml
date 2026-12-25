@@ -13,12 +13,17 @@ workspace = true
 name = "hindsight"
 path = "src/main.rs"
 
+[features]
+# Link the engine and the audio IO from the shared library, as the bundle does.
+shared = ["dep:hindsight-shared"]
+
 [dependencies]
 hindsight-core = { path = "../hindsight-core" }
 hindsight-io = { path = "../hindsight-io" }
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+hindsight-shared = { path = "../hindsight-shared", optional = true }
 
 [dev-dependencies]
 jsonschema = { version = "0.30", default-features = false }

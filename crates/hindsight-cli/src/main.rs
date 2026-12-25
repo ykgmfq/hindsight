@@ -2,6 +2,9 @@
 //!
 //! Output and exit codes are described in the engine API contract.
 
+#[cfg(feature = "shared")]
+use hindsight as _;
+
 use clap::{Args, CommandFactory, Parser, Subcommand};
 use hindsight_core::{
     API_VERSION, AggregateReport, Analysis, AnalysisState, ConsistencyIssue, DeclaredProvenance,
