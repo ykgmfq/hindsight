@@ -23,7 +23,7 @@ The app is a native executable built from source for the GNOME desktop on Linux.
 - **Window**: the loaded score's page, with **Open Score…** in the header.
   There is no list of scores: opening a score loads it in place of the one before (FR-033).
   With no score yet, an empty state reads "Open a MusicXML score to begin" and offers **Open Score…**.
-- **Score page** (for the loaded score), with three views: **Score** (the notation, the consistency banner, the provenance and review row, the playing order), **Takes** (each take with its label, state in plain words and, while analysing, stage and progress fraction) and **Overview** (the overall report).
+- **Score page** (for the loaded score), with three views: **Score** (the notation, the consistency banner, the provenance and review rows), **Takes** (each take with its label, state in plain words and, while analysing, stage and progress fraction) and **Overview** (the overall report).
   The view switcher sits in the header when the window is wide and at the bottom when it is narrow.
 - **Take page**, opened from the take list: one page with no views to switch between.
   The **notation** with its deviation marks fills it, and a **side panel** sits on its start side (left), as in the system's document viewer: the **at-a-glance panel** of three tiles (concert pitch, tempo and accuracy, each one large figure or word with one short phrase) on top, and the **selected note's details** below it (FR-034).
@@ -69,7 +69,7 @@ Each shows its provenance and status, and no take can be added to the inconsiste
 1. **Given** a valid MusicXML file, **When** the player chooses it, **Then** the score appears at once as notation with its title, provenance and review status, as the loaded score.
 2. **Given** a score converted by OMR, **When** it is opened, **Then** the tool, version and recorded review status are shown, and the status is visible wherever the score is shown.
 3. **Given** a score whose measures do not add up to the time signature, **When** it is opened, **Then** the app flags it, lists the issues (measure, voice, expected and actual length), and offers no way to add a take to it.
-4. **Given** a score with repeats and endings, **When** it is shown, **Then** the written structure is shown and the playing order is available.
+4. **Given** a score with repeats and endings, **When** it is shown, **Then** its repeats and endings are in the notation.
 5. **Given** the loaded score's file, **When** the player opens it again, **Then** the app says it is already loaded and changes nothing.
    **Given** a different file, or a changed file with the same title, **Then** it replaces the loaded score (scenario 9).
 6. **Given** a score not reviewed by a person, **When** the player marks it as proofread, **Then** the status changes everywhere it is shown, and reports made earlier keep the status they were made with.
@@ -261,10 +261,13 @@ Inputs go missing, files fill disks and recordings run long; the player learns w
   Other MusicXML elements (dynamics, slurs, articulations, ornaments, text) are not drawn, and their absence MUST NOT prevent opening the score.
   The notation is drawn at one fixed size that follows the system's text scale; it has no zoom control.
 - **FR-005**: The app MUST show every score's provenance and review status wherever the score appears (score page, reports), and MUST show unreviewed scores as unreviewed.
+  On the score page the facts panel is where both are shown.
+- **FR-041**: The app MUST NOT show the same information twice on one screen.
+  The header MUST stay clean: the score's title and the actions, with no status badges.
 - **FR-006**: The app MUST let the player mark a score as proofread (`human`), and MUST NOT offer any other change of review status.
   A score whose file names no OMR tool counts as hand-authored.
 - **FR-007**: The app MUST flag a score whose measures do not fit its time signature on opening, show the issues, and MUST NOT allow a take to be added to it or analysed against it.
-- **FR-008**: The app MUST show the written structure and the unfolded playing order of a score.
+- **FR-008**: The Origin row MUST show the tool that made the file and its version where the file names one, and no written structure or playing order is listed beside the notation.
 - **FR-009**: Opening the file that is already loaded MUST say so and change nothing.
 - **FR-033**: The app MUST work on one loaded score at a time and MUST NOT offer a list of scores.
   Nothing of a replaced score survives, neither its takes, ratings and reports nor the stored copies of its recordings, and opening the same file again starts that score afresh ([ADR 0028](../../docs/adr/0028-an-engine-lives-exactly-as-long-as-its-score.md)).

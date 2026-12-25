@@ -116,6 +116,19 @@ fn a_file_without_the_fields_is_hand_authored_and_unreviewed() {
 }
 
 #[test]
+fn the_writing_software_is_kept() {
+    let engine = test_engine();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("software.musicxml");
+    let xml = std::fs::read_to_string(score_fixture("src/omr_piece/score.xml")).unwrap();
+    let named = "<identification><encoding><software>Audiveris 5.11.0</software>\
+                 <software>ProxyMusic 4.0.3</software></encoding>";
+    std::fs::write(&path, xml.replace("<identification>", named)).unwrap();
+    let s = engine.import_score(ImportScore::new(path)).unwrap();
+    assert_eq!(s.provenance.software.as_deref(), Some("Audiveris 5.11.0"));
+}
+
+#[test]
 fn a_bad_field_is_an_invalid_score_that_names_it() {
     let xml = std::fs::read_to_string(score_fixture("src/omr_piece/score.xml")).unwrap();
     let dir = tempfile::tempdir().unwrap();

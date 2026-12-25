@@ -99,6 +99,8 @@ pub struct Provenance {
     pub omr_tool: Option<String>,
     /// OMR tool version (OMR only).
     pub omr_tool_version: Option<String>,
+    /// The program that wrote the file, as `<encoding><software>` names it.
+    pub software: Option<String>,
     /// Always empty in this version.
     pub off_machine_uses: Vec<OffMachineUse>,
 }

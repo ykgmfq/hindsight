@@ -6,13 +6,13 @@ use std::rc::{Rc, Weak};
 
 use gtk4 as gtk;
 use hindsight_core::{
-    ConsistencyIssue, Measure, ReportId, ReviewStatus, Score, ScoreId, ScoreSummary,
-    SelectionReason, Settings, Take, TakeId,
+    ConsistencyIssue, Measure, ReportId, ReviewStatus, ScoreId, ScoreSummary, SelectionReason,
+    Settings, Take, TakeId,
 };
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
-use crate::i18n::{ntr, tr};
+use crate::i18n::tr;
 use crate::ui::dialogs;
 use crate::ui::overview::Overview;
 use crate::ui::recording_bar::RecordingView;
@@ -39,7 +39,6 @@ pub mod names {
     pub const VIEW_SWITCHER: &str = "score-view-switcher";
     pub const SWITCHER_BAR: &str = "score-switcher-bar";
     pub const HEADER_TITLE: &str = "score-title";
-    pub const HEADER_BADGE: &str = "score-status-badge";
     pub const ADD_TAKES: &str = "add-takes";
     pub const OPEN_BUTTON: &str = "score-open-score";
     pub const FULL_SCREEN_BUTTON: &str = "score-full-screen";
@@ -49,8 +48,6 @@ pub mod names {
     pub const ORIGIN_ROW: &str = "origin-row";
     pub const REVIEW_ROW: &str = "review-row";
     pub const PROOFREAD: &str = "mark-proofread";
-    pub const STRUCTURE_ROW: &str = "written-structure-row";
-    pub const ORDER_ROW: &str = "playing-order-row";
     pub const CANVAS: &str = "score-canvas";
     pub const SPLIT: &str = "score-split";
     pub const FACTS_TOGGLE: &str = "score-facts-toggle";
@@ -77,14 +74,6 @@ mod takes_pages {
     pub const LIST: &str = "list";
 }
 
-/// The colour class of a review status badge.
-fn status_css(status: ReviewStatus) -> &'static str {
-    match status {
-        ReviewStatus::Unreviewed => "warning",
-        ReviewStatus::Agent | ReviewStatus::Human => "success",
-    }
-}
-
 /// `first–last`, or just `first` when both are the same.
 fn en_dash_range(first: &str, last: &str) -> String {
     if first == last {
@@ -101,91 +90,16 @@ fn measure_number(measures: &[Measure], index: usize) -> String {
         .map_or_else(|| (index + 1).to_string(), |m| m.number.clone())
 }
 
-/// Runs of consecutive written measures, in the order they are played, and whether that is the
-/// written order. `None` without measures or an unfolded order.
-fn playing_runs(score: &Score) -> Option<(String, bool)> {
-    let measures = score.measures.as_deref()?;
-    let order = &score.unfolded.as_ref()?.measure_order;
-    let mut runs: Vec<(usize, usize)> = Vec::new();
-    for occurrence in order {
-        let index = occurrence.measure_index;
-        match runs.last_mut() {
-            Some((_, last)) if *last + 1 == index => *last = index,
-            _ => runs.push((index, index)),
-        }
-    }
-    let as_written = runs.len() <= 1 && order.len() == measures.len();
-    let text = runs
-        .iter()
-        .map(|(a, b)| en_dash_range(&measure_number(measures, *a), &measure_number(measures, *b)))
-        .collect::<Vec<_>>()
-        .join(", ");
-    Some((text, as_written))
-}
-
-/// The Playing order row's text.
-fn playing_order_words(score: &Score) -> String {
-    let Some((runs, as_written)) = playing_runs(score) else {
-        return tr("Not available");
-    };
-    let mut text = if as_written {
-        tr("As written, with no repeats or jumps")
-    } else {
-        tr("Measures {runs}").replace("{runs}", &runs)
-    };
-    if score.unfolded.as_ref().is_some_and(|u| u.fallback) {
-        text.push(' ');
-        text.push_str(&tr(
-            "The written order is used because the repeats could not be unfolded.",
-        ));
-    }
-    text
-}
-
-/// The Written structure row's text: the measure count, with the sections when known.
-fn written_structure_words(score: &Score) -> String {
-    let count = score.summary.measure_count;
-    let measures_text =
-        ntr("{n} measure", "{n} measures", count as u32).replace("{n}", &count.to_string());
-    let (Some(measures), Some(sections)) = (score.measures.as_deref(), score.sections.as_deref())
-    else {
-        return measures_text;
-    };
-    let parts: Vec<String> = sections
-        .iter()
-        .map(|s| {
-            let range = en_dash_range(
-                &measure_number(measures, s.first_measure_index),
-                &measure_number(measures, s.last_measure_index),
-            );
-            tr("{label} (measures {range})")
-                .replace("{label}", &s.label)
-                .replace("{range}", &range)
-        })
-        .collect();
-    if parts.is_empty() {
-        measures_text
-    } else {
-        tr("{measures}: {sections}")
-            .replace("{measures}", &measures_text)
-            .replace("{sections}", &parts.join(", "))
-    }
-}
-
-/// The Origin row's text, naming the OMR tool when there is one.
+/// The Origin row's text: the tool that made the file and its version, when the file says.
 fn origin_words(summary: &ScoreSummary) -> String {
     let provenance = &summary.provenance;
-    let mut text = provenance_words(provenance.kind);
-    if let Some(tool) = &provenance.omr_tool {
-        let tool = match &provenance.omr_tool_version {
-            Some(version) => format!("{tool} {version}"),
-            None => tool.clone(),
-        };
-        text = tr("{origin}: {tool}")
-            .replace("{origin}", &text)
-            .replace("{tool}", &tool);
+    match (&provenance.omr_tool, &provenance.omr_tool_version) {
+        (Some(tool), Some(version)) => format!("{tool} {version}"),
+        _ => provenance
+            .software
+            .clone()
+            .unwrap_or_else(|| provenance_words(provenance.kind)),
     }
-    text
 }
 
 /// The row for one failed time-signature check.
@@ -202,14 +116,6 @@ fn issue_row(issue: &ConsistencyIssue) -> adw::ActionRow {
                 .replace("{expected}", &issue.expected_length.to_string())
                 .replace("{actual}", &issue.actual_length.to_string()),
         )
-        .build()
-}
-
-/// An empty badge label; `css` picks its colour class.
-fn badge(css: &str) -> gtk::Label {
-    gtk::Label::builder()
-        .valign(gtk::Align::Center)
-        .css_classes(["caption-heading", css])
         .build()
 }
 
@@ -367,7 +273,6 @@ struct Inner {
     session: Rc<Session>,
     page: adw::NavigationPage,
     title: gtk::Label,
-    badge: gtk::Label,
     add_takes: gtk::Button,
     record: gtk::Button,
     open_button: gtk::Button,
@@ -391,10 +296,7 @@ struct Inner {
     issues_box: gtk::Box,
     origin_row: adw::ActionRow,
     review_row: adw::ActionRow,
-    review_badge: gtk::Label,
-    proofread: gtk::Button,
-    structure_row: adw::ActionRow,
-    order_row: adw::ActionRow,
+    proofread: adw::ButtonRow,
     canvas: ScoreCanvas,
 
     takes_stack: gtk::Stack,
@@ -439,11 +341,8 @@ impl ScorePage {
             .ellipsize(gtk::pango::EllipsizeMode::End)
             .max_width_chars(28)
             .build();
-        let header_badge = badge("warning");
-        header_badge.set_widget_name(names::HEADER_BADGE);
         let title_box = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         title_box.append(&title);
-        title_box.append(&header_badge);
         let add_takes = gtk::Button::builder()
             .name(names::ADD_TAKES)
             .label(tr("Add Takes…"))
@@ -511,23 +410,18 @@ impl ScorePage {
 
         let origin_row = info_row(names::ORIGIN_ROW, tr("Origin"));
         let review_row = info_row(names::REVIEW_ROW, tr("Review status"));
-        let review_badge = badge("warning");
-        review_row.add_suffix(&review_badge);
-        let proofread = gtk::Button::builder()
+        // A row of its own: beside the badge it would squeeze the title of the status row.
+        let proofread = adw::ButtonRow::builder()
             .name(names::PROOFREAD)
-            .label(tr("Mark as Proofread"))
-            .valign(gtk::Align::Center)
+            .title(tr("Mark as Proofread"))
             .build();
-        review_row.add_suffix(&proofread);
-        let structure_row = info_row(names::STRUCTURE_ROW, tr("Written structure"));
-        let order_row = info_row(names::ORDER_ROW, tr("Playing order"));
         let facts = gtk::ListBox::builder()
             .selection_mode(gtk::SelectionMode::None)
             .css_classes(["boxed-list"])
             .build();
-        for row in [&origin_row, &review_row, &structure_row, &order_row] {
-            facts.append(row);
-        }
+        facts.append(&origin_row);
+        facts.append(&review_row);
+        facts.append(&proofread);
 
         let canvas = ScoreCanvas::new();
         canvas.set_widget_name(names::CANVAS);
@@ -712,9 +606,6 @@ impl ScorePage {
         breakpoint.add_setter(&switcher_bar, "reveal", Some(&true.to_value()));
         breakpoint.add_setter(&switcher, "visible", Some(&false.to_value()));
         breakpoint.add_setter(&full_screen_slot, "visible", Some(&false.to_value()));
-        // The badge cannot shrink and the header has no room left for it once the window
-        // controls or the theme take more; the review row and the banners still say it.
-        breakpoint.add_setter(&header_badge, "visible", Some(&false.to_value()));
         // With a minimize and a maximize button beside close, and Record, the title would
         // squeeze the header past the minimum width; at that width it is only an ellipsis anyway.
         breakpoint.add_setter(&title_box, "visible", Some(&false.to_value()));
@@ -730,7 +621,6 @@ impl ScorePage {
             session,
             page,
             title,
-            badge: header_badge,
             add_takes,
             record,
             open_button,
@@ -753,10 +643,7 @@ impl ScorePage {
             issues_box,
             origin_row,
             review_row,
-            review_badge,
             proofread,
-            structure_row,
-            order_row,
             canvas,
             takes_stack,
             takes_empty,
@@ -784,7 +671,7 @@ impl ScorePage {
     /// Records the player's proofread when the button is pressed.
     fn connect_proofread(&self) {
         let weak = self.weak();
-        self.inner.proofread.connect_clicked(move |_| {
+        self.inner.proofread.connect_activated(move |_| {
             if let Some(inner) = weak.upgrade() {
                 ScorePage { inner }.mark_proofread();
             }
@@ -1046,6 +933,7 @@ impl ScorePage {
         inner.switcher_bar.set_sensitive(!locked);
         inner.takes_list.set_sensitive(!locked);
         inner.review_row.set_sensitive(!locked);
+        inner.proofread.set_sensitive(!locked);
     }
 
     /// The **Add Takes…** button in the header.
@@ -1056,11 +944,6 @@ impl ScorePage {
     /// The score title in the header.
     pub fn header_title(&self) -> &gtk::Label {
         &self.inner.title
-    }
-
-    /// The review status badge in the header.
-    pub fn header_badge(&self) -> &gtk::Label {
-        &self.inner.badge
     }
 
     /// The **Open Score…** button in the header.
@@ -1096,24 +979,9 @@ impl ScorePage {
         &self.inner.review_row
     }
 
-    /// The button that records the player's proofread.
-    pub fn proofread_button(&self) -> &gtk::Button {
+    /// The row that records the player's proofread.
+    pub fn proofread_row(&self) -> &adw::ButtonRow {
         &self.inner.proofread
-    }
-
-    /// The review status badge in the Review status row.
-    pub fn review_badge(&self) -> &gtk::Label {
-        &self.inner.review_badge
-    }
-
-    /// The Written structure row.
-    pub fn structure_row(&self) -> &adw::ActionRow {
-        &self.inner.structure_row
-    }
-
-    /// The Playing order row.
-    pub fn playing_order_row(&self) -> &adw::ActionRow {
-        &self.inner.order_row
     }
 
     /// The canvas that shows the written notation.
@@ -1158,22 +1026,17 @@ impl ScorePage {
             return;
         };
         self.show_summary(&summary);
-        self.show_structure(&id);
         self.show_notation(&id);
         self.refresh_takes(&summary);
         self.refresh_overview(&summary);
     }
 
-    /// Shows the title, badges, banners and facts that come from the score summary.
+    /// Shows the title, banners and facts that come from the score summary.
     fn show_summary(&self, summary: &ScoreSummary) {
         let inner = &self.inner;
         inner.title.set_label(&summary.title);
         inner.page.set_title(&summary.title);
         let words = review_status_words(summary.review_status);
-        for label in [&inner.badge, &inner.review_badge] {
-            label.set_label(&words);
-            label.set_css_classes(&["caption-heading", status_css(summary.review_status)]);
-        }
         inner.review_row.set_subtitle(&words);
         inner
             .proofread
@@ -1213,18 +1076,6 @@ impl ScorePage {
                 .unwrap_or_else(|| tr("Use Add Takes… to add a recording of your playing.")),
         ));
         *inner.refusal.borrow_mut() = refusal;
-    }
-
-    /// Fills the Written structure and Playing order rows.
-    fn show_structure(&self, id: &ScoreId) {
-        let inner = &self.inner;
-        let Ok(score) = inner.session.score(id) else {
-            return;
-        };
-        inner
-            .structure_row
-            .set_subtitle(&written_structure_words(&score));
-        inner.order_row.set_subtitle(&playing_order_words(&score));
     }
 
     /// Gives the canvas the notation, once per score.

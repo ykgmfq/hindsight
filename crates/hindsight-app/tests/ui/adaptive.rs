@@ -283,7 +283,7 @@ fn score_page() {
         support::wait_for(|| page.review_row().is_mapped()),
         "the review status is hidden"
     );
-    assert!(page.proofread_button().is_mapped());
+    assert!(page.proofread_row().is_mapped());
     assert!(page.canvas().is_mapped());
     assert_fits(&fx.window, fx.window.window(), "score view");
 

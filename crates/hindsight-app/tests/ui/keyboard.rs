@@ -723,7 +723,7 @@ fn dialog_responses() {
     assert_responses(&built.dialog, "import", "cancel");
 
     // Mark as Proofread is a button the keyboard can reach.
-    assert!(fx.window.score_page().proofread_button().is_focusable());
+    assert!(fx.window.score_page().proofread_row().is_focusable());
 
     // Quit?
     fx.window.window().close();

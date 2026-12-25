@@ -33,10 +33,6 @@ pub fn tests() -> Vec<Test> {
             inconsistent_score,
         ),
         Test::new(
-            "import::playing_order_is_shown_beside_the_written_structure",
-            playing_order,
-        ),
-        Test::new(
             "import::already_loaded_toasts_and_a_changed_file_replaces",
             already_loaded_and_changed,
         ),
@@ -227,8 +223,7 @@ fn choosing_shows_the_score() {
     let page = fx.window.score_page();
     assert_eq!(page.score(), Some(score.id.clone()));
     assert_eq!(page.header_title().label(), score.title);
-    assert_eq!(page.header_badge().label(), tr("Unreviewed"));
-    assert_eq!(page.review_badge().label(), tr("Unreviewed"));
+    assert_eq!(page.review_row().subtitle().unwrap(), tr("Unreviewed"));
     assert_eq!(page.origin_row().subtitle().unwrap(), tr("Written by hand"));
     assert!(
         support::wait_for(|| page.canvas().layout().is_some()),
@@ -261,19 +256,11 @@ fn omr_score_shows_its_fields() {
 
     let page = fx.window.score_page();
     let origin = page.origin_row().subtitle().unwrap().to_string();
-    assert!(
-        origin.contains(&tr("Optical music recognition")),
-        "{origin}"
+    assert_eq!(origin, "Audiveris 5.4.1");
+    assert_eq!(
+        page.review_row().subtitle().unwrap(),
+        tr("Reviewed by agent")
     );
-    assert!(
-        origin.contains(provenance.omr_tool.as_deref().unwrap()),
-        "{origin}"
-    );
-    assert!(
-        origin.contains(provenance.omr_tool_version.as_deref().unwrap()),
-        "{origin}"
-    );
-    assert_eq!(page.header_badge().label(), tr("Reviewed by agent"));
 }
 
 /// An inconsistent score lists its issues and refuses takes until another score is opened.
@@ -311,38 +298,6 @@ fn inconsistent_score() {
     assert!(page.add_takes_button().is_sensitive());
     assert!(!page.consistency_banner().is_revealed());
     assert!(page.issue_rows().is_empty());
-}
-
-/// The playing order differs from the written structure for a score with repeats.
-fn playing_order() {
-    let fx = Fixture::new();
-    let page = fx.window.score_page();
-    fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
-    assert_eq!(
-        page.playing_order_row().subtitle().unwrap(),
-        tr("As written, with no repeats or jumps")
-    );
-
-    let repeats = fx.open_with_defaults(&support::score("repeats_endings.musicxml"));
-    assert_eq!(page.score(), Some(repeats.id.clone()));
-
-    let score = fx.session.session.score(&repeats.id).unwrap();
-    let unfolded = score.unfolded.as_ref().unwrap();
-    assert!(
-        unfolded.measure_order.len() > repeats.measure_count,
-        "the fixture plays some measures twice"
-    );
-    let order = page.playing_order_row().subtitle().unwrap().to_string();
-    let written = page.structure_row().subtitle().unwrap().to_string();
-    assert!(
-        order.starts_with(&tr("Measures {runs}").replace("{runs}", "")),
-        "{order}"
-    );
-    assert!(
-        written.contains(&repeats.measure_count.to_string()),
-        "{written}"
-    );
-    assert_ne!(order, written);
 }
 
 /// The loaded file says so and changes nothing; a changed file with the same title replaces it,
@@ -522,8 +477,11 @@ fn review_status() {
     assert_eq!(earlier.common.score_review_status, ReviewStatus::Unreviewed);
 
     let page = fx.window.score_page();
-    assert!(page.proofread_button().is_visible());
-    page.proofread_button().emit_clicked();
+    assert!(page.proofread_row().is_visible());
+    // The title stays on one line, so the row stays low.
+    assert!(support::wait_for(|| page.review_row().height() > 0));
+    assert!(page.review_row().height() < 100);
+    page.proofread_row().emit_by_name::<()>("activated", &[]);
     assert!(support::wait_for(|| {
         session.summary(&score.id).unwrap().review_status == ReviewStatus::Human
     }));
@@ -532,14 +490,16 @@ fn review_status() {
         session.summary(&score.id).unwrap().review_status,
         ReviewStatus::Human
     );
-    assert_eq!(page.header_badge().label(), tr("Reviewed by human"));
-    assert_eq!(page.review_badge().label(), tr("Reviewed by human"));
+    assert_eq!(
+        page.review_row().subtitle().unwrap(),
+        tr("Reviewed by human")
+    );
 
     let kept = session.report_by_id(&earlier.common.id).unwrap();
     assert_eq!(kept.common.score_review_status, ReviewStatus::Unreviewed);
     assert_eq!(session.report_records(&take.id).len(), 1);
 
-    assert!(!page.proofread_button().is_visible());
+    assert!(!page.proofread_row().is_visible());
 }
 
 /// Invalid score files give an error sentence and add nothing.

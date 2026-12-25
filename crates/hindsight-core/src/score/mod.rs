@@ -85,6 +85,7 @@ fn build(
     let musicxml::Parsed {
         title,
         omr,
+        software,
         review_status,
         part,
         mut measures,
@@ -107,6 +108,7 @@ fn build(
         kind,
         omr_tool,
         omr_tool_version,
+        software,
         off_machine_uses: Vec::new(),
     };
     let issues = consistency::check(&measures, &voices);
