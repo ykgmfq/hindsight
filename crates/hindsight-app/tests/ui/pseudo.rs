@@ -21,7 +21,7 @@ use gtk4 as gtk;
 use hindsight_app::i18n;
 use hindsight_app::present::loss::LossSummary;
 use hindsight_app::present::take_status::{TakeStatus, media_error_sentence, stage_words};
-use hindsight_core::{DeclaredProvenance, MediaError, Reason, ReviewStatus, Stage, TakeId};
+use hindsight_core::{MediaError, Reason, Stage, TakeId};
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
@@ -31,7 +31,7 @@ use crate::import::{
 };
 use crate::report::{add_take, analysed, finish, import, open};
 use crate::support::{self, TestSession};
-use crate::ui::dialogs::{self, OriginDialog, PartDialog, QuitDialog, ReviewDialog};
+use crate::ui::dialogs::{self, PartDialog, QuitDialog};
 use crate::ui::preferences;
 use crate::ui::score_page::views;
 use crate::ui::take_page::{self, Content};
@@ -415,15 +415,12 @@ fn main_screens_and_import_dialogs() {
     scan_window(&mut audit, "empty state", &fx);
     assert!(fx.window.shows_empty_state());
 
-    // Score Origin, as the player first meets it, then the error for a file that is no score.
+    // The error for a file that is no score.
     let dir = support::TempDir::new("pseudo");
     let broken = dir.path().join("broken.musicxml");
     fs::write(&broken, "this is not xml").unwrap();
     audit.data("broken.musicxml");
     fx.window.open_score_path(broken);
-    let dialog = wait_for_dialog(&fx.window);
-    audit.scan("score origin", &dialog);
-    click(&dialog, &i18n::tr("Import"));
     let error = wait_for_dialog(&fx.window);
     audit.scan("error dialog", &error);
     click(&error, &i18n::tr("Close"));
@@ -432,7 +429,6 @@ fn main_screens_and_import_dialogs() {
     // Choose Part.
     fx.window
         .open_score_path(support::score("ambiguous_parts.musicxml"));
-    click(&wait_for_dialog(&fx.window), &i18n::tr("Import"));
     let dialog = wait_for_dialog(&fx.window);
     for button in check_buttons(&dialog.extra_child().unwrap()) {
         audit.data(button.label().unwrap_or_default());
@@ -450,7 +446,6 @@ fn main_screens_and_import_dialogs() {
     fx.open_with_defaults(&support::score("scale_g_major.musicxml"));
     fx.window
         .open_score_path(support::score("scale_g_major.musicxml"));
-    click(&wait_for_dialog(&fx.window), &i18n::tr("Import"));
     fx.finish();
     scan_window(&mut audit, "already loaded toast", &fx);
     fx.open_with_defaults(&support::score("scale_g_major_edited.musicxml"));
@@ -464,19 +459,11 @@ fn main_screens_and_import_dialogs() {
     show_view(&fx, views::SCORE);
     scan_window(&mut audit, "repeats score", &fx);
 
-    // Change Review Status.
-    ActionRowExt::activate(fx.window.score_page().review_row());
-    let dialog = wait_for_dialog(&fx.window);
-    audit.scan("review status", &dialog);
-    click(&dialog, &i18n::tr("Cancel"));
-    wait_for_no_dialog(&fx.window);
-
     audit.assert_saw(&[
         "Open a MusicXML score to begin",
         "Main Menu",
-        "Where does this score come from?",
         "Which part should be used?",
-        "Change Review Status",
+        "Mark as Proofread",
         "Written by hand",
     ]);
     audit.assert_clean();
@@ -744,17 +731,6 @@ fn dialogs_and_windows() {
         dialog.force_close();
         support::settle();
     };
-    let file = Path::new("etude.musicxml");
-    audit.data("etude.musicxml");
-    for sidecar in [false, true] {
-        let origin = OriginDialog::new(
-            file,
-            DeclaredProvenance::HandAuthored,
-            ReviewStatus::Unreviewed,
-            sidecar,
-        );
-        show(&mut audit, "origin dialog", &origin.dialog);
-    }
     let parts = [("P1", "Violoncello"), ("P2", "Viola")].map(|(id, name)| {
         audit.data(name);
         crate::session::PartChoice {
@@ -763,17 +739,6 @@ fn dialogs_and_windows() {
         }
     });
     show(&mut audit, "part dialog", &PartDialog::new(&parts).dialog);
-    for status in [
-        ReviewStatus::Unreviewed,
-        ReviewStatus::Checked,
-        ReviewStatus::Corrected,
-    ] {
-        show(
-            &mut audit,
-            "review dialog",
-            &ReviewDialog::new(status).dialog,
-        );
-    }
     for (takes, ratings, reports, running) in
         [(1, 0, 0, 0), (2, 1, 0, 0), (3, 2, 1, 1), (4, 0, 2, 3)]
     {
@@ -843,8 +808,6 @@ fn dialogs_and_windows() {
         "Preferences",
         "Hindsight",
         "Which part should be used?",
-        "Change Review Status",
-        "Add OMR sidecar…",
         "The score could not be opened",
     ]);
     audit.assert_clean();

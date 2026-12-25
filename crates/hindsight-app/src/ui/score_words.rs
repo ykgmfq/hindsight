@@ -8,8 +8,8 @@ use crate::i18n::tr;
 pub fn review_status_words(status: ReviewStatus) -> String {
     match status {
         ReviewStatus::Unreviewed => tr("Unreviewed"),
-        ReviewStatus::Checked => tr("Checked"),
-        ReviewStatus::Corrected => tr("Corrected"),
+        ReviewStatus::Agent => tr("Reviewed by agent"),
+        ReviewStatus::Human => tr("Reviewed by human"),
     }
 }
 

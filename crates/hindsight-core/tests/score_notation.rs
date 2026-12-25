@@ -514,7 +514,6 @@ fn importable_fixtures() -> Vec<(String, Engine, ScoreId)> {
     for name in names {
         let engine = test_engine();
         let mut req = ImportScore::new(score_fixture(&name));
-        req.detect_sidecar = false;
         req.provenance = Some(DeclaredProvenance::HandAuthored);
         if let Ok(s) = engine.import_score(req) {
             out.push((name, engine, s.id));
@@ -828,7 +827,7 @@ fn notation_is_the_same_value_every_time_and_survives_a_review_status_change() {
     let engine = test_engine();
     let (summary, _, before) = load(&engine, "scale_g_major.musicxml");
     engine
-        .set_review_status(&summary.id, ReviewStatus::Checked)
+        .set_review_status(&summary.id, ReviewStatus::Agent)
         .unwrap();
     assert_eq!(engine.notation(&summary.id).unwrap(), before);
     assert_eq!(engine.notation(&summary.id).unwrap(), before);

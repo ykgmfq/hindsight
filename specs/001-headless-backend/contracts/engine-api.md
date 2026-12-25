@@ -1,6 +1,6 @@
 # Contract: `hindsight-core` Engine API and `hindsight` CLI
 
-**Version**: API 2.1.0 (`hindsight_core::API_VERSION`) | **Types**: [hindsight-types.schema.json](./hindsight-types.schema.json) | **Sidecar**: [omr-sidecar.schema.json](./omr-sidecar.schema.json)
+**Version**: API 3.0.0 (`hindsight_core::API_VERSION`) | **Types**: [hindsight-types.schema.json](./hindsight-types.schema.json)
 
 This is the contract any client relies on (FR-002): the later in-process GUI, a Rust program, or a script using the CLI.
 The Rust signatures below are normative.
@@ -15,6 +15,7 @@ A public-API snapshot test enforces that.
 - 2.0.0 is the one major bump so far: `attach_media` is replaced by `attach_source` and `SystemInfo.decoder` is removed.
   The audio source API behind it is in the [005-io-module living spec](../../005-io-module/spec.md).
 - 2.1.0 adds the onset deviation in beats (FR-029): `Match.onset_deviation_beats`, `ReportNote.onset_deviation_beats` and `GroupStat.rhythm_beats`, in quarter notes.
+- 3.0.0 changes `ReviewStatus` to `none`, `agent` or `human`, and replaces the OMR sidecar with fields in the MusicXML.
   Results carry them from `analysis_version` 1.2.0; the milliseconds are unchanged.
 - Every top-level document the engine or CLI serialises carries `api_version`.
 - `analysis_version` and the reference `{id, version}` version the *results*, separately from the API (ADR 0007).
@@ -22,7 +23,7 @@ A public-API snapshot test enforces that.
 ## Construction and lifetime
 
 ```rust
-pub const API_VERSION: &str = "2.1.0";
+pub const API_VERSION: &str = "3.0.0";
 
 pub struct EngineConfig {
     pub ear_training_enabled: bool,  // default false
@@ -68,7 +69,7 @@ Their JSON `reason` is the snake_case name, for example `TakeNotComplete` become
 |---|---|---|---|
 | `settings(&self)` | `Settings` | – | |
 | `set_settings(&self, update: SettingsUpdate)` | `Settings` | – | Fields left as `None` are kept. |
-| `import_score(&self, req: ImportScore)` | `ScoreSummary` | `InvalidPath`, `InvalidScore`, `InvalidSidecar`, `AmbiguousPart`, `DuplicateScore` | Blocks. See below. |
+| `import_score(&self, req: ImportScore)` | `ScoreSummary` | `InvalidPath`, `InvalidScore`, `AmbiguousPart`, `DuplicateScore` | Blocks. See below. |
 | `scores(&self)` | `Vec<ScoreSummary>` | – | In import order. |
 | `score(&self, id: &ScoreId, include: Include)` | `Score` | `NotFound` | `Include::ALL` by default: measures, notes, unfolded, sections. |
 | `notation(&self, id: &ScoreId)` | `Notation` | `NotFound` | Non-blocking. The cello part as written, for drawing. See below. |
@@ -90,10 +91,8 @@ Their JSON `reason` is the snake_case name, for example `TakeNotComplete` become
 ```rust
 pub struct ImportScore {
     pub path: PathBuf,                        // absolute; .musicxml | .xml | .mxl
-    pub sidecar_path: Option<PathBuf>,        // explicit OMR sidecar
-    pub detect_sidecar: bool,                 // default true: use <stem>.omr.json next to the score if present
-    pub provenance: Option<DeclaredProvenance>, // HandAuthored | PublisherMusicXml; required if no sidecar is used
-    pub review_status: Option<ReviewStatus>,  // non-OMR only; default Unreviewed
+    pub provenance: Option<DeclaredProvenance>, // HandAuthored (default) | PublisherMusicXml; ignored for an OMR score
+    pub review_status: Option<ReviewStatus>,  // used when the file has no reviewed-by; default Unreviewed (`none`)
     pub part_id: Option<String>,              // when the cello part cannot be identified
 }
 
@@ -106,9 +105,8 @@ Identifiers (`ScoreId`, `TakeId`, `AnalysisId`, `ReportId`) are newtypes over st
 
 ### `import_score` behaviour
 
-- The score and sidecar are opened read-only, read once, and never written (FR-008).
-- If no `sidecar_path` is given and `detect_sidecar` is set, `<stem>.omr.json` next to the score is used when it exists.
-  `source.sidecar_detected` reports whether one was found.
+- The score is opened read-only, read once, and never written (FR-008).
+- `<identification><miscellaneous>` may hold `omr-tool` and `omr-tool-version` (both or neither) and `reviewed-by` (`none`, `agent` or `human`); a bad value gives `InvalidScore`.
 - Identical score bytes already imported give `DuplicateScore`, with `detail.existing_score_id`.
   The same title with different content is imported as a new score, with a `name_conflict` warning.
 - A score that fails the time-signature check **is imported**, with `consistency.consistent = false`.
@@ -183,7 +181,7 @@ pub struct Error { pub kind: ErrorKind, pub message: String, pub detail: serde_j
 
 #[non_exhaustive]
 pub enum ErrorKind {
-    InvalidArgument, NotFound, InvalidPath, InvalidScore, InvalidSidecar, AmbiguousPart, DuplicateScore,
+    InvalidArgument, NotFound, InvalidPath, InvalidScore, AmbiguousPart, DuplicateScore,
     ScoreInconsistent, TakeNotComplete, MediaAlreadyComplete, MediaInProgress, UndecodableMedia, NoAudioTrack,
     TooLarge, TooLong, Interrupted, SourceChanged, SourceNotFinished, AnalysisNotReady, RatingRequired,
     InvalidRating, RatingLocked, Internal,
@@ -200,12 +198,12 @@ The CLI is a thin layer over the API, for scripts (FR-002, SC-001).
 State lives only in memory, so each invocation creates an engine, runs one workflow, prints one JSON document to stdout, and exits.
 
 ```text
-hindsight run   --score PATH [--sidecar PATH | --no-sidecar] [--provenance hand_authored|publisher_musicxml]
+hindsight run   --score PATH [--provenance hand_authored|publisher_musicxml]
                 [--review-status S] [--part ID]
                 --take PATH [--take PATH …] [--label TEXT …]
                 [--ear-training --rating poor|average|above_average …]   # one --rating per --take, in order
                 [--no-aggregate] [--pretty]
-hindsight score PATH [--sidecar PATH] [--part ID] [--notation] [--pretty]
+hindsight score PATH [--part ID] [--notation] [--pretty]
                                                                # import only; prints Score (structure, status, consistency)
 hindsight info  [--pretty]                                     # prints CliSystemInfo: SystemInfo plus the decoder versions from hindsight-io
 ```

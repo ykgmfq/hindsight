@@ -70,7 +70,7 @@ Do not invent rationale to fill it, and describe only what the item is for.
   List unconfirmed rationale under "unsure".
   Do not delete a non-obvious comment merely because you cannot verify it, since the author may have learned it the hard way.
   Keep it and list it under "unsure".
-- **Non-deducible facts**: external constraints, FFmpeg version and binding quirks, MusicXML and OMR sidecar peculiarities, numeric-stability or determinism requirements, ordering requirements, security implications, upstream bugs (with enough detail to know when to remove the workaround), and intentional asymmetries between platforms.
+- **Non-deducible facts**: external constraints, FFmpeg version and binding quirks, MusicXML and OMR field peculiarities, numeric-stability or determinism requirements, ordering requirements, security implications, upstream bugs (with enough detail to know when to remove the workaround), and intentional asymmetries between platforms.
 - **Intent where the code is necessarily opaque**: DSP constants, magic numbers, regexes, and bit manipulation.
 - **Contracts**: what a function expects from its caller, if the type system or a check does not enforce it.
   Prefer converting such prose into an enforced check (a type, an assertion, a test) and flagging it to the user rather than doing it yourself.

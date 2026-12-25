@@ -21,8 +21,7 @@ use hindsight_app::present::onset;
 use hindsight_app::present::symbols::{self, CentsRange, ScaleKind, Symbol};
 use hindsight_app::session::{ImportReply, Session};
 use hindsight_core::{
-    AnalysisState, DeclaredProvenance, EngineConfig, MatchStatus, Outcome, ReviewStatus, ScoreId,
-    TakeId, TakeReport, Versions,
+    AnalysisState, EngineConfig, MatchStatus, Outcome, ScoreId, TakeId, TakeReport, Versions,
 };
 use libadwaita as adw;
 use libadwaita::prelude::*;
@@ -117,11 +116,10 @@ pub fn tests() -> Vec<Test> {
     ]
 }
 
-/// Imports a hand-authored score fixture without sidecar detection.
+/// Imports a score fixture.
 pub fn import(session: &Session, name: &str) -> ScoreId {
-    let mut pending = PendingImport::new(support::score(name), false);
+    let mut pending = PendingImport::new(support::score(name));
     pending.start();
-    pending.confirm_origin(DeclaredProvenance::HandAuthored, ReviewStatus::Unreviewed);
     match glib::MainContext::default().block_on(session.import(&mut pending)) {
         ImportReply::Imported(summary) => summary.id,
         other => panic!("{name}: {other:?}"),

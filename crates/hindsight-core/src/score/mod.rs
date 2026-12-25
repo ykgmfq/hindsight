@@ -7,16 +7,16 @@ pub(crate) mod musicxml;
 pub(crate) mod mxl;
 pub mod notation;
 pub(crate) mod sections;
-pub(crate) mod sidecar;
 pub(crate) mod unfold;
 
 use crate::error::{Error, ErrorKind, Result};
 use crate::paths;
-use crate::types::{ImportScore, ReviewStatus, ScoreId, ScoreSummary, Timestamp};
+use crate::types::{
+    DeclaredProvenance, ImportScore, ReviewStatus, ScoreId, ScoreSummary, Timestamp,
+};
 use model::*;
 use sha2::{Digest, Sha256};
 use std::io::Read;
-use std::path::{Path, PathBuf};
 
 /// Largest score file we read into memory.
 const MAX_SCORE_BYTES: u64 = 256 * 1024 * 1024;
@@ -28,20 +28,8 @@ pub(crate) struct Imported {
     pub notation: notation::Notation,
 }
 
-/// The `<stem>.omr.json` path next to `score`.
-fn sidecar_candidate(score: &Path) -> Option<PathBuf> {
-    let stem = score.file_stem()?.to_string_lossy().into_owned();
-    Some(score.with_file_name(format!("{stem}.omr.json")))
-}
-
-/// Read and parse a score (and its sidecar). Blocks on file reads; takes no locks.
+/// Read and parse a score. Blocks on file reads; takes no locks.
 pub(crate) fn import(req: &ImportScore) -> Result<Imported> {
-    // Everything the client gave us is checked before any file is read.
-    if let Some(p) = &req.sidecar_path
-        && !p.is_absolute()
-    {
-        return Err(Error::invalid_path(p, "path must be absolute"));
-    }
     let (file, meta) = paths::open_regular_file(&req.path)?;
     if meta.len() > MAX_SCORE_BYTES {
         return Err(Error::new(
@@ -72,62 +60,6 @@ pub(crate) fn import(req: &ImportScore) -> Result<Imported> {
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
 
-    // Sidecar: explicit, else detected next to the score.
-    let (sidecar_path, sidecar_detected) = match &req.sidecar_path {
-        Some(p) => (Some(p.clone()), false),
-        None if req.detect_sidecar => match sidecar_candidate(&req.path).filter(|c| c.is_file()) {
-            Some(c) => (Some(c), true),
-            None => (None, false),
-        },
-        None => (None, false),
-    };
-    let sidecar = match &sidecar_path {
-        Some(p) => Some(sidecar::read(p)?),
-        None => None,
-    };
-
-    let (provenance, review_status) = match (&sidecar, req.provenance) {
-        (Some(sc), _) => (
-            Provenance {
-                kind: ProvenanceKind::Omr,
-                omr_tool: Some(sc.tool.clone()),
-                omr_tool_version: Some(sc.tool_version.clone()),
-                source_pdf: sc.source_pdf.clone(),
-                converted_at: sc.converted_at,
-                sidecar_review_status: sc.review_status,
-                off_machine_uses: Vec::new(),
-            },
-            // An OMR score always starts unreviewed (FR-004).
-            ReviewStatus::Unreviewed,
-        ),
-        (None, Some(declared)) => (
-            Provenance {
-                kind: match declared {
-                    crate::types::DeclaredProvenance::HandAuthored => ProvenanceKind::HandAuthored,
-                    crate::types::DeclaredProvenance::PublisherMusicXml => {
-                        ProvenanceKind::PublisherMusicxml
-                    }
-                },
-                omr_tool: None,
-                omr_tool_version: None,
-                source_pdf: None,
-                converted_at: None,
-                sidecar_review_status: None,
-                off_machine_uses: Vec::new(),
-            },
-            req.review_status.unwrap_or(ReviewStatus::Unreviewed),
-        ),
-        (None, None) => {
-            return Err(Error::with_detail(
-                ErrorKind::InvalidArgument,
-                format!(
-                    "{file_name} has no OMR sidecar, so its provenance must be declared: pass provenance hand_authored or publisher_musicxml"
-                ),
-                serde_json::json!({ "argument": "provenance", "allowed": ["hand_authored", "publisher_musicxml"] }),
-            ));
-        }
-    };
-
     let (format, xml_bytes) = if bytes.starts_with(b"PK") {
         (SourceFormat::Mxl, mxl::extract_root(&bytes, &file_name)?)
     } else {
@@ -140,32 +72,20 @@ pub(crate) fn import(req: &ImportScore) -> Result<Imported> {
         )
     })?;
     let parsed = musicxml::parse(xml, &stem, req.part_id.as_deref(), &file_name)?;
-    build(
-        parsed,
-        req,
-        sha256,
-        format,
-        sidecar_path,
-        sidecar_detected,
-        provenance,
-        review_status,
-    )
+    build(parsed, req, sha256, format)
 }
 
-/// Assemble the imported score from the parsed document, its source facts and provenance.
-#[allow(clippy::too_many_arguments)]
+/// Assemble the imported score from the parsed document and its source facts.
 fn build(
     parsed: musicxml::Parsed,
     req: &ImportScore,
     sha256: String,
     format: SourceFormat,
-    sidecar_path: Option<PathBuf>,
-    sidecar_detected: bool,
-    provenance: Provenance,
-    review_status: ReviewStatus,
 ) -> Result<Imported> {
     let musicxml::Parsed {
         title,
+        omr,
+        review_status,
         part,
         mut measures,
         marks,
@@ -173,6 +93,22 @@ fn build(
         voices,
         notation,
     } = parsed;
+    // What the file records wins over what the client declares.
+    let review_status = review_status
+        .or(req.review_status)
+        .unwrap_or(ReviewStatus::Unreviewed);
+    let kind = match (&omr, req.provenance) {
+        (Some(_), _) => ProvenanceKind::Omr,
+        (None, Some(DeclaredProvenance::PublisherMusicXml)) => ProvenanceKind::PublisherMusicxml,
+        (None, _) => ProvenanceKind::HandAuthored,
+    };
+    let (omr_tool, omr_tool_version) = omr.unzip();
+    let provenance = Provenance {
+        kind,
+        omr_tool,
+        omr_tool_version,
+        off_machine_uses: Vec::new(),
+    };
     let issues = consistency::check(&measures, &voices);
     let consistency = Consistency {
         consistent: issues.is_empty(),
@@ -206,8 +142,6 @@ fn build(
             format,
             size_bytes,
             sha256,
-            sidecar_path: sidecar_path.map(|p| p.display().to_string()),
-            sidecar_detected,
         },
         part,
         provenance,

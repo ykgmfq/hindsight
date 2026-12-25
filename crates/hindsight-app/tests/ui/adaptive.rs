@@ -283,7 +283,7 @@ fn score_page() {
         support::wait_for(|| page.review_row().is_mapped()),
         "the review status is hidden"
     );
-    assert!(page.review_row().is_activatable());
+    assert!(page.proofread_button().is_mapped());
     assert!(page.canvas().is_mapped());
     assert_fits(&fx.window, fx.window.window(), "score view");
 
@@ -313,22 +313,15 @@ fn dialogs() {
     let win = fx.window.window();
 
     fx.window
-        .open_score_path(support::score("scale_g_major.musicxml"));
+        .open_score_path(support::score("ambiguous_parts.musicxml"));
     let dialog = wait_for_dialog(&fx.window);
     support::settle();
-    assert_fits(&fx.window, &dialog, "score origin dialog");
+    assert_fits(&fx.window, &dialog, "choose part dialog");
     assert!(mapped_button(&dialog, &tr("Import")));
     click(&dialog, &tr("Import"));
     fx.finish();
 
     support::settle();
-    ActionRowExt::activate(fx.window.score_page().review_row());
-    let dialog = wait_for_dialog(&fx.window);
-    support::settle();
-    assert_fits(&fx.window, &dialog, "review status dialog");
-    dialog.close();
-    wait_for_no_dialog(&fx.window);
-
     crate::ui::dialogs::show_error(win, &tr("The review status could not be changed"), LONG);
     let dialog = wait_for_dialog(&fx.window);
     support::settle();

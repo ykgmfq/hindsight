@@ -23,9 +23,9 @@
     "ReviewStatus": {
       "type": "string",
       "enum": [
-        "unreviewed",
-        "checked",
-        "corrected"
+        "none",
+        "agent",
+        "human"
       ]
     },
     "Rating": {
@@ -187,42 +187,6 @@
             }
           ]
         },
-        "source_pdf": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "converted_at": {
-          "oneOf": [
-            {
-              "type": "string",
-              "format": "date-time"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "sidecar_review_status": {
-          "oneOf": [
-            {
-              "type": "string",
-              "enum": [
-                "unreviewed",
-                "checked",
-                "corrected"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "off_machine_uses": {
           "type": "array",
           "items": {
@@ -252,9 +216,6 @@
         "kind",
         "omr_tool",
         "omr_tool_version",
-        "source_pdf",
-        "converted_at",
-        "sidecar_review_status",
         "off_machine_uses"
       ]
     },
@@ -337,28 +298,13 @@
         "sha256": {
           "type": "string",
           "pattern": "^[0-9a-f]{64}$"
-        },
-        "sidecar_path": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "sidecar_detected": {
-          "type": "boolean"
         }
       },
       "required": [
         "path",
         "format",
         "size_bytes",
-        "sha256",
-        "sidecar_path",
-        "sidecar_detected"
+        "sha256"
       ]
     },
     "ScoreSummary": {
@@ -3084,7 +3030,6 @@
             "not_found",
             "invalid_path",
             "invalid_score",
-            "invalid_sidecar",
             "ambiguous_part",
             "duplicate_score",
             "score_inconsistent",
@@ -3104,7 +3049,7 @@
             "rating_locked",
             "internal"
           ],
-          "description": "invalid_argument: An argument is malformed (e.g. unknown id format); detail says which.; not_found: Unknown score, take, analysis or report id.; invalid_path: Path is not absolute, does not exist, is not a regular file, or is not readable.; invalid_score: File is not valid MusicXML / MXL.; invalid_sidecar: Sidecar does not match omr-sidecar.schema.json.; ambiguous_part: Several parts and none identifiable as cello; pass part_id.; duplicate_score: Identical score already imported; data.existing_score_id names it.; score_inconsistent: Score failed the time-signature check; it cannot be analysed.; take_not_complete: Take is still receiving its media; no analysis or report is available.; media_already_complete: Take already has its media; it cannot be replaced.; media_in_progress: A media copy for this take is already running.; undecodable_media: No decoder could read the file.; no_audio_track: The file has no audio track to analyse.; too_large: File exceeds the configured size limit.; too_long: Audio exceeds the configured duration limit.; interrupted: Reading the file failed part-way; the partial copy was discarded.; source_changed: The file changed while being copied (still being written?).; source_not_finished: The source is still being captured; it can be attached after it ends.; analysis_not_ready: No successful analysis yet; data.latest_analysis gives state and progress.; rating_required: Ear training is on: submit a rating (poor, average, above_average) first.; invalid_rating: Rating must be one of poor, average, above_average.; rating_locked: The report was already shown; the rating can no longer change.; internal: Unexpected engine failure; the take and score are unchanged."
+          "description": "invalid_argument: An argument is malformed (e.g. unknown id format); detail says which.; not_found: Unknown score, take, analysis or report id.; invalid_path: Path is not absolute, does not exist, is not a regular file, or is not readable.; invalid_score: File is not valid MusicXML / MXL.; ambiguous_part: Several parts and none identifiable as cello; pass part_id.; duplicate_score: Identical score already imported; data.existing_score_id names it.; score_inconsistent: Score failed the time-signature check; it cannot be analysed.; take_not_complete: Take is still receiving its media; no analysis or report is available.; media_already_complete: Take already has its media; it cannot be replaced.; media_in_progress: A media copy for this take is already running.; undecodable_media: No decoder could read the file.; no_audio_track: The file has no audio track to analyse.; too_large: File exceeds the configured size limit.; too_long: Audio exceeds the configured duration limit.; interrupted: Reading the file failed part-way; the partial copy was discarded.; source_changed: The file changed while being copied (still being written?).; source_not_finished: The source is still being captured; it can be attached after it ends.; analysis_not_ready: No successful analysis yet; data.latest_analysis gives state and progress.; rating_required: Ear training is on: submit a rating (poor, average, above_average) first.; invalid_rating: Rating must be one of poor, average, above_average.; rating_locked: The report was already shown; the rating can no longer change.; internal: Unexpected engine failure; the take and score are unchanged."
         },
         "message": {
           "type": "string"

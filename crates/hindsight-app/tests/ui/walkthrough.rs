@@ -31,10 +31,6 @@ pub fn tests() -> Vec<Test> {
             scores_untouched,
         ),
         Test::new(
-            "walkthrough::an_explicit_sidecar_that_is_invalid_adds_nothing",
-            explicit_sidecar,
-        ),
-        Test::new(
             "walkthrough::recordings_are_only_read_in_every_take_scenario",
             recordings_untouched,
         ),
@@ -91,11 +87,6 @@ fn scores_untouched() {
         "g_major.musicxml",
     );
     let omr = copy_into(&dir, &support::score("omr_piece.mxl"), "omr_piece.mxl");
-    copy_into(
-        &dir,
-        &support::score("omr_piece.omr.json"),
-        "omr_piece.omr.json",
-    );
     let bad = copy_into(
         &dir,
         &support::score("bad_measure.musicxml"),
@@ -124,7 +115,11 @@ fn scores_untouched() {
 
     fx.window.open_score_path(omr);
     fx.finish();
-    assert_eq!(fx.scores().len(), 1, "the sidecar score replaced the first");
+    assert_eq!(
+        fx.scores().len(),
+        1,
+        "the converted score replaced the first"
+    );
     watch.assert_unchanged("scenario 2");
 
     fx.open_with_defaults(&bad);
@@ -134,71 +129,24 @@ fn scores_untouched() {
     watch.assert_unchanged("scenario 4");
 
     fx.window.open_score_path(plain.clone());
-    click(&wait_for_dialog(&fx.window), &tr("Import"));
     fx.finish();
     assert_eq!(fx.scores().len(), 1, "there is only the loaded score");
     fx.open_with_defaults(&edited);
     watch.assert_unchanged("scenario 5");
 
     fx.window.open_score_path(broken);
-    click(&wait_for_dialog(&fx.window), &tr("Import"));
     let sentence = error_sentence(&fx);
     assert!(sentence.contains("broken.musicxml"), "{sentence}");
     assert_eq!(fx.scores().len(), 1, "nothing was added");
     watch.assert_unchanged("scenario 7");
 
     fx.window.open_score_path(parts);
-    click(&wait_for_dialog(&fx.window), &tr("Import"));
     let dialog = wait_for_dialog(&fx.window);
     assert_eq!(dialog.heading().unwrap(), tr("Which part should be used?"));
     click(&dialog, &tr("Import"));
     fx.finish();
     assert_eq!(fx.scores().len(), 1);
     watch.assert_unchanged("scenario 8");
-}
-
-/// The window reaches this path when the player answers the origin dialog with
-/// **Add OMR sidecar…**: the chooser itself cannot be driven headless, the import after it can.
-fn explicit_sidecar() {
-    let fx = Fixture::new();
-    let dir = TempDir::new("walk-sidecar");
-    let omr = copy_into(&dir, &support::score("omr_piece.mxl"), "omr_piece.mxl");
-    let bad = copy_into(
-        &dir,
-        &support::score("omr_bad.omr.json"),
-        "omr_bad.omr.json",
-    );
-    let good = copy_into(
-        &dir,
-        &support::score("omr_piece.omr.json"),
-        "omr_good.omr.json",
-    );
-    let watch = Untouched::watch(dir.path());
-    let session = &fx.session.session;
-
-    let mut pending = hindsight_app::present::import::PendingImport::new(&omr, true);
-    pending.start();
-    let reply = glib::MainContext::default().block_on(session.import_with(&mut pending, Some(bad)));
-    let hindsight_app::session::ImportReply::Failed(sentence) = reply else {
-        panic!("an invalid sidecar must fail: {reply:?}");
-    };
-    assert!(sentence.contains("omr_bad.omr.json"), "{sentence}");
-    assert!(sentence.contains("is not valid"), "{sentence}");
-    assert!(sentence.ends_with("Nothing was added."), "{sentence}");
-    assert!(fx.scores().is_empty());
-    watch.assert_unchanged("scenario 7, invalid sidecar");
-
-    let mut pending = hindsight_app::present::import::PendingImport::new(&omr, true);
-    pending.start();
-    let reply =
-        glib::MainContext::default().block_on(session.import_with(&mut pending, Some(good)));
-    assert!(
-        matches!(reply, hindsight_app::session::ImportReply::Imported(_)),
-        "{reply:?}"
-    );
-    let score = &fx.scores()[0];
-    assert_eq!(score.provenance.kind, hindsight_core::ProvenanceKind::Omr);
-    watch.assert_unchanged("scenario 7, valid sidecar");
 }
 
 /// The take rows of the score page.

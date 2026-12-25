@@ -9,8 +9,7 @@ The generator only saves typing XML; the expected structure of each score is wri
 | `scale_g_major.musicxml` | G major scale, some notes with string and fingering markings |
 | `bad_measure.musicxml` | the same piece with measure 5 overfull |
 | `scale_g_major_edited.musicxml` | same title, changed content (name conflict) |
-| `omr_piece.mxl`, `omr_piece.omr.json` | OMR sidecar detection |
-| `omr_bad.omr.json` | a sidecar missing `tool_version` |
+| `omr_piece.mxl` | a converted score: OMR tool, version and review status |
 | `repeats_endings.musicxml`, `repeats_jumps.musicxml` | unfolding (expected order in `../truth/`) |
 | `unfold_broken.musicxml` | a D.S. with no segno: written-order fallback |
 | `special_notes.musicxml` | ties, chord, grace, ornament, harmonic, tuplet, transpose, divisions change |

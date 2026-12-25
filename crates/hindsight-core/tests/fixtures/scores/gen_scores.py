@@ -133,10 +133,10 @@ def part(pid, measures):
     return '<part id="%s">%s</part>' % (pid, "".join(measures))
 
 
-def score(title, parts, part_list):
+def score(title, parts, part_list, identification=""):
     pl = "".join('<score-part id="%s"><part-name>%s</part-name></score-part>' % (i, esc(n)) for i, n in part_list)
     t = "<work><work-title>%s</work-title></work>" % esc(title) if title else ""
-    return HEAD + '<score-partwise version="4.0">%s<part-list>%s</part-list>%s</score-partwise>\n' % (t, pl, "".join(parts))
+    return HEAD + '<score-partwise version="4.0">%s%s<part-list>%s</part-list>%s</score-partwise>\n' % (t, identification, pl, "".join(parts))
 
 
 def write(name, text):
@@ -227,7 +227,10 @@ def gen():
         body = attrs(2, 2, 4, 4) if m == 0 else ""
         body += four([pitches[(m + k) % 8] for k in range(4)])
         ms.append(measure(m + 1, body))
-    omr = score("OMR Etude", [part("P1", ms)], [("P1", "Violoncello")])
+    fields = [("omr-tool", "Audiveris"), ("omr-tool-version", "5.4.1"), ("reviewed-by", "agent")]
+    misc = "".join('<miscellaneous-field name="%s">%s</miscellaneous-field>' % f for f in fields)
+    ident = "<identification><miscellaneous>%s</miscellaneous></identification>" % misc
+    omr = score("OMR Etude", [part("P1", ms)], [("P1", "Violoncello")], ident)
     with open(os.path.join(HERE, "src", "omr_piece", "score.xml"), "w", encoding="utf-8") as f:
         f.write(omr)
     with open(os.path.join(HERE, "src", "omr_piece", "META-INF", "container.xml"), "w", encoding="utf-8") as f:

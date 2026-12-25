@@ -13,12 +13,10 @@ use libadwaita as adw;
 use libadwaita::prelude::*;
 
 use crate::i18n::tr;
-use crate::import::{
-    Fixture, check_buttons, click, descendants, wait_for_dialog, wait_for_no_dialog,
-};
+use crate::import::{Fixture, click, descendants, wait_for_dialog, wait_for_no_dialog};
 use crate::report;
 use crate::support::{self, TestSession};
-use crate::ui::dialogs::{self, PartDialog, QuitDialog, ReviewDialog};
+use crate::ui::dialogs::{self, PartDialog, QuitDialog};
 use crate::ui::glance_panel::names as panel_names;
 use crate::ui::score_canvas::ScoreCanvas;
 use crate::ui::score_page::views as score_views;
@@ -711,25 +709,9 @@ fn dialog_responses() {
     let fx = &s.fx;
     let before = fx.scores().len();
 
-    // Score Origin.
-    fx.window
-        .open_score_path(support::score("other_piece.musicxml"));
-    let origin = wait_for_dialog(&fx.window);
-    assert_responses(&origin, "import", "cancel");
-    dialog_reachable(fx, &origin, 2);
-    assert!(
-        check_buttons(&origin.extra_child().unwrap())
-            .iter()
-            .all(|b| b.label().is_some_and(|l| !l.is_empty()))
-    );
-    escape(fx, &origin);
-    fx.finish();
-    assert_eq!(fx.scores().len(), before, "Escape adds nothing");
-
     // Choose Part.
     fx.window
         .open_score_path(support::score("ambiguous_parts.musicxml"));
-    click(&wait_for_dialog(&fx.window), &tr("Import"));
     let part = wait_for_dialog(&fx.window);
     assert_eq!(part.heading().unwrap(), tr("Which part should be used?"));
     assert_responses(&part, "import", "cancel");
@@ -740,15 +722,8 @@ fn dialog_responses() {
     let built = PartDialog::new(&[]);
     assert_responses(&built.dialog, "import", "cancel");
 
-    // Change Review Status.
-    adw::prelude::ActionRowExt::activate(fx.window.score_page().review_row());
-    let review = wait_for_dialog(&fx.window);
-    assert_eq!(review.heading().unwrap(), tr("Change Review Status"));
-    assert_responses(&review, "apply", "cancel");
-    dialog_reachable(fx, &review, 2);
-    escape(fx, &review);
-    let built = ReviewDialog::new(hindsight_core::ReviewStatus::Unreviewed);
-    assert_responses(&built.dialog, "apply", "cancel");
+    // Mark as Proofread is a button the keyboard can reach.
+    assert!(fx.window.score_page().proofread_button().is_focusable());
 
     // Quit?
     fx.window.window().close();

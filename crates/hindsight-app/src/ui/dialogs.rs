@@ -1,21 +1,16 @@
 //! The import and review dialogs. Each has a builder that returns the dialog with its controls,
 //! and an async function that shows it and returns the player's choice.
 
-use std::path::Path;
-
 use gtk4 as gtk;
-use hindsight_core::{DeclaredProvenance, ReviewStatus};
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
 use crate::i18n::tr;
 use crate::session::PartChoice;
-use crate::ui::score_words::review_status_words;
 use hindsight_app::present::loss::{LossSummary, replace_button, replace_heading};
 
 const IMPORT: &str = "import";
 const CANCEL: &str = "cancel";
-const SIDECAR: &str = "sidecar";
 const APPLY: &str = "apply";
 const QUIT: &str = "quit";
 const REPLACE: &str = "replace";
@@ -24,174 +19,12 @@ const KEEP: &str = "keep";
 const DISCARD: &str = "discard";
 const OK: &str = "ok";
 
-const STATUSES: [ReviewStatus; 3] = [
-    ReviewStatus::Unreviewed,
-    ReviewStatus::Checked,
-    ReviewStatus::Corrected,
-];
-
-/// What the player decided in the Score Origin dialog.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum OriginAnswer {
-    Import {
-        provenance: DeclaredProvenance,
-        review_status: ReviewStatus,
-    },
-    /// The player wants to pick an OMR sidecar file instead.
-    AddSidecar,
-    Cancel,
-}
-
-/// A group of radio buttons; the first is active.
-struct Choices<T: Copy> {
-    buttons: Vec<(gtk::CheckButton, T)>,
-}
-
-impl<T: Copy + PartialEq> Choices<T> {
-    /// Radio buttons for `options`, with `selected` active.
-    fn new(options: &[(String, T)], selected: T) -> Choices<T> {
-        let mut buttons: Vec<(gtk::CheckButton, T)> = Vec::new();
-        for (label, value) in options {
-            let button = gtk::CheckButton::with_label(label);
-            if let Some((first, _)) = buttons.first() {
-                button.set_group(Some(first));
-            }
-            button.set_active(*value == selected);
-            buttons.push((button, *value));
-        }
-        Choices { buttons }
-    }
-
-    /// The value of the active button.
-    fn selected(&self) -> T {
-        self.buttons
-            .iter()
-            .find(|(b, _)| b.is_active())
-            .map_or(self.buttons[0].1, |(_, v)| *v)
-    }
-
-    /// Adds a heading and the buttons to `container`.
-    fn pack(&self, container: &gtk::Box, heading: &str) {
-        let label = gtk::Label::builder()
-            .label(heading)
-            .xalign(0.0)
-            .css_classes(["heading"])
-            .build();
-        container.append(&label);
-        for (button, _) in &self.buttons {
-            container.append(button);
-        }
-    }
-}
-
 /// The vertical box that holds a dialog's controls.
 fn column() -> gtk::Box {
     gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .spacing(6)
         .build()
-}
-
-/// The review statuses with their labels, in the order the dialogs list them.
-fn status_options() -> Vec<(String, ReviewStatus)> {
-    STATUSES
-        .iter()
-        .map(|s| (review_status_words(*s), *s))
-        .collect()
-}
-
-/// Score Origin: asks where a score without an OMR sidecar comes from.
-pub struct OriginDialog {
-    pub dialog: adw::AlertDialog,
-    origin: Choices<DeclaredProvenance>,
-    status: Choices<ReviewStatus>,
-}
-
-impl OriginDialog {
-    /// Defaults come from `provenance` and `review_status`. `offer_sidecar` adds
-    /// **Add OMR sidecar…** for when the app cannot tell whether a sidecar exists.
-    pub fn new(
-        file: &Path,
-        provenance: DeclaredProvenance,
-        review_status: ReviewStatus,
-        offer_sidecar: bool,
-    ) -> OriginDialog {
-        let name = file.file_name().map_or_else(
-            || file.display().to_string(),
-            |n| n.to_string_lossy().into(),
-        );
-        let dialog = adw::AlertDialog::new(
-            Some(&tr("Where does this score come from?")),
-            Some(
-                &tr("“{file}” has no OMR sidecar, so the origin is yours to state.")
-                    .replace("{file}", &name),
-            ),
-        );
-        dialog.add_response(CANCEL, &tr("Cancel"));
-        if offer_sidecar {
-            dialog.add_response(SIDECAR, &tr("Add OMR sidecar…"));
-        }
-        dialog.add_response(IMPORT, &tr("Import"));
-        dialog.set_response_appearance(IMPORT, adw::ResponseAppearance::Suggested);
-        dialog.set_default_response(Some(IMPORT));
-        dialog.set_close_response(CANCEL);
-
-        let origin = Choices::new(
-            &[
-                (tr("Written by hand"), DeclaredProvenance::HandAuthored),
-                (
-                    tr("Publisher MusicXML"),
-                    DeclaredProvenance::PublisherMusicXml,
-                ),
-            ],
-            provenance,
-        );
-        let status = Choices::new(&status_options(), review_status);
-        let body = column();
-        origin.pack(&body, &tr("Origin"));
-        status.pack(&body, &tr("Review status"));
-        dialog.set_extra_child(Some(&body));
-        OriginDialog {
-            dialog,
-            origin,
-            status,
-        }
-    }
-
-    /// The origin radio buttons.
-    pub fn provenance_buttons(&self) -> Vec<&gtk::CheckButton> {
-        self.origin.buttons.iter().map(|(b, _)| b).collect()
-    }
-
-    /// The review status radio buttons.
-    pub fn status_buttons(&self) -> Vec<&gtk::CheckButton> {
-        self.status.buttons.iter().map(|(b, _)| b).collect()
-    }
-
-    /// The answer a response id of the dialog stands for, with the controls as they are now.
-    pub fn answer(&self, response: &str) -> OriginAnswer {
-        match response {
-            IMPORT => OriginAnswer::Import {
-                provenance: self.origin.selected(),
-                review_status: self.status.selected(),
-            },
-            SIDECAR => OriginAnswer::AddSidecar,
-            _ => OriginAnswer::Cancel,
-        }
-    }
-}
-
-/// Shows Score Origin over `parent`.
-pub async fn score_origin(
-    parent: &impl IsA<gtk::Widget>,
-    file: &Path,
-    provenance: DeclaredProvenance,
-    review_status: ReviewStatus,
-    offer_sidecar: bool,
-) -> OriginAnswer {
-    let origin = OriginDialog::new(file, provenance, review_status, offer_sidecar);
-    let response = origin.dialog.clone().choose_future(Some(parent)).await;
-    origin.answer(&response)
 }
 
 /// Choose Part: a radio list of the parts the engine cannot choose between.
@@ -254,57 +87,6 @@ impl PartDialog {
 /// Shows Choose Part over `parent`; the id of the chosen part, or `None` for Cancel.
 pub async fn choose_part(parent: &impl IsA<gtk::Widget>, parts: &[PartChoice]) -> Option<String> {
     let dialog = PartDialog::new(parts);
-    let response = dialog.dialog.clone().choose_future(Some(parent)).await;
-    dialog.answer(&response)
-}
-
-/// Change Review Status: Unreviewed, Checked or Corrected.
-pub struct ReviewDialog {
-    pub dialog: adw::AlertDialog,
-    status: Choices<ReviewStatus>,
-}
-
-impl ReviewDialog {
-    /// The dialog with `current` chosen.
-    pub fn new(current: ReviewStatus) -> ReviewDialog {
-        let dialog = adw::AlertDialog::new(
-            Some(&tr("Change Review Status")),
-            Some(&tr(
-                "Earlier reports keep the review status they were made with.",
-            )),
-        );
-        dialog.add_response(CANCEL, &tr("Cancel"));
-        dialog.add_response(APPLY, &tr("Change"));
-        dialog.set_response_appearance(APPLY, adw::ResponseAppearance::Suggested);
-        dialog.set_default_response(Some(APPLY));
-        dialog.set_close_response(CANCEL);
-
-        let status = Choices::new(&status_options(), current);
-        let body = column();
-        for (button, _) in &status.buttons {
-            body.append(button);
-        }
-        dialog.set_extra_child(Some(&body));
-        ReviewDialog { dialog, status }
-    }
-
-    /// The review status radio buttons.
-    pub fn buttons(&self) -> Vec<&gtk::CheckButton> {
-        self.status.buttons.iter().map(|(b, _)| b).collect()
-    }
-
-    /// The chosen status for **Change**, `None` for anything else.
-    pub fn answer(&self, response: &str) -> Option<ReviewStatus> {
-        (response == APPLY).then(|| self.status.selected())
-    }
-}
-
-/// Shows Change Review Status over `parent`; the new status, or `None` for Cancel.
-pub async fn change_review_status(
-    parent: &impl IsA<gtk::Widget>,
-    current: ReviewStatus,
-) -> Option<ReviewStatus> {
-    let dialog = ReviewDialog::new(current);
     let response = dialog.dialog.clone().choose_future(Some(parent)).await;
     dialog.answer(&response)
 }

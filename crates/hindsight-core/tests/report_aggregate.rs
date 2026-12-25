@@ -479,11 +479,9 @@ fn the_review_status_of_the_score_goes_into_the_aggregate_and_old_aggregates_kee
     four_takes(&engine, &id, &score);
     let before = aggregate_of(&engine, &id);
     assert!(before.common.unreviewed_notice.is_some());
-    engine
-        .set_review_status(&id, ReviewStatus::Checked)
-        .unwrap();
+    engine.set_review_status(&id, ReviewStatus::Agent).unwrap();
     let after = aggregate_of(&engine, &id);
-    assert_common(&after.common, ReviewStatus::Checked, ReportKind::Aggregate);
+    assert_common(&after.common, ReviewStatus::Agent, ReportKind::Aggregate);
     let Report::Aggregate(old) = engine.report(&before.common.id).unwrap() else {
         panic!("not an aggregate")
     };

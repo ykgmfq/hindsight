@@ -8,14 +8,13 @@ use std::rc::Rc;
 use hindsight_app::present::import::{ImportState, PendingImport};
 use hindsight_app::session::{ImportReply, Session};
 use hindsight_core::{
-    AnalysisState, DeclaredProvenance, EngineConfig, ErrorKind, ReviewStatus, ScoreId, TakeId,
-    TakeState,
+    AnalysisState, EngineConfig, ErrorKind, ReviewStatus, ScoreId, TakeId, TakeState,
 };
 use libadwaita::prelude::*;
 
 use crate::Test;
 use crate::support::{self, TempDir, TestSession};
-use crate::ui::dialogs::{OriginAnswer, OriginDialog, PartDialog, ReviewDialog};
+use crate::ui::dialogs::PartDialog;
 
 /// The tests of this module.
 pub fn tests() -> Vec<Test> {
@@ -65,8 +64,7 @@ pub fn tests() -> Vec<Test> {
             "session::gate_withholds_the_report_until_rated",
             gate_holds_report,
         ),
-        Test::new("session::origin_dialog_defaults_and_answers", origin_dialog),
-        Test::new("session::part_and_review_dialogs", part_and_review_dialogs),
+        Test::new("session::part_dialog", part_dialog),
     ]
 }
 
@@ -75,17 +73,16 @@ fn block_on<T>(future: impl std::future::Future<Output = T>) -> T {
     glib::MainContext::default().block_on(future)
 }
 
-/// Imports a hand-authored score fixture with the given review status.
-fn import(session: &Session, name: &str, status: ReviewStatus) -> ImportReply {
-    let mut pending = PendingImport::new(support::score(name), false);
+/// Imports a score fixture.
+fn import(session: &Session, name: &str) -> ImportReply {
+    let mut pending = PendingImport::new(support::score(name));
     pending.start();
-    pending.confirm_origin(DeclaredProvenance::HandAuthored, status);
     block_on(session.import(&mut pending))
 }
 
 /// The id of a score fixture imported without complaint.
 fn imported(session: &Session, name: &str) -> ScoreId {
-    match import(session, name, ReviewStatus::Unreviewed) {
+    match import(session, name) {
         ImportReply::Imported(s) => s.id,
         other => panic!("{name}: {other:?}"),
     }
@@ -125,20 +122,18 @@ fn engine_dirs(ts: &TestSession) -> usize {
 fn import_replies() {
     let ts = TestSession::new();
     let session = &ts.session;
-    let mut pending = PendingImport::new(support::score("scale_g_major.musicxml"), false);
+    let mut pending = PendingImport::new(support::score("scale_g_major.musicxml"));
     pending.start();
-    pending.confirm_origin(DeclaredProvenance::PublisherMusicXml, ReviewStatus::Checked);
     let first = match block_on(session.import(&mut pending)) {
         ImportReply::Imported(summary) => summary,
         other => panic!("{other:?}"),
     };
     assert_eq!(pending.state(), ImportState::Imported);
-    assert_eq!(first.review_status, ReviewStatus::Checked);
+    assert_eq!(first.review_status, ReviewStatus::Unreviewed);
     assert_eq!(session.loaded().unwrap().id, first.id);
 
-    let mut again = PendingImport::new(support::score("scale_g_major.musicxml"), false);
+    let mut again = PendingImport::new(support::score("scale_g_major.musicxml"));
     again.start();
-    again.confirm_origin(DeclaredProvenance::HandAuthored, ReviewStatus::Unreviewed);
     assert_eq!(
         block_on(session.import(&mut again)),
         ImportReply::AlreadyLoaded
@@ -147,11 +142,7 @@ fn import_replies() {
     assert_eq!(session.loaded().unwrap().id, first.id);
     assert_eq!(engine_dirs(&ts), 1, "the second engine is shut down");
 
-    let ImportReply::Staged(edited) = import(
-        session,
-        "scale_g_major_edited.musicxml",
-        ReviewStatus::Unreviewed,
-    ) else {
+    let ImportReply::Staged(edited) = import(session, "scale_g_major_edited.musicxml") else {
         panic!("a changed file is staged");
     };
     assert_eq!(edited.title, first.title);
@@ -196,9 +187,7 @@ fn commit_staged() {
     assert_eq!(session.report_records(&take.id).len(), 1);
     let before = session.generation();
 
-    let ImportReply::Staged(new) =
-        import(session, "bad_measure.musicxml", ReviewStatus::Unreviewed)
-    else {
+    let ImportReply::Staged(new) = import(session, "bad_measure.musicxml") else {
         panic!("a different file is staged");
     };
     assert!(
@@ -232,9 +221,7 @@ fn commit_staged() {
     );
 
     // The first file is a new score again, without its takes.
-    let ImportReply::Staged(back) =
-        import(session, "scale_g_major.musicxml", ReviewStatus::Unreviewed)
-    else {
+    let ImportReply::Staged(back) = import(session, "scale_g_major.musicxml") else {
         panic!("staged");
     };
     assert_eq!(back.take_count, 0);
@@ -246,7 +233,7 @@ fn discard_staged() {
     let session = &ts.session;
     let id = imported(session, "scale_g_major.musicxml");
     let before = session.generation();
-    import(session, "bad_measure.musicxml", ReviewStatus::Unreviewed);
+    import(session, "bad_measure.musicxml");
     assert_eq!(engine_dirs(&ts), 2);
 
     session.discard_staged();
@@ -256,12 +243,8 @@ fn discard_staged() {
     assert_eq!(session.generation(), before);
 
     // A later import replaces a score that was left staged.
-    import(session, "bad_measure.musicxml", ReviewStatus::Unreviewed);
-    import(
-        session,
-        "scale_g_major_edited.musicxml",
-        ReviewStatus::Unreviewed,
-    );
+    import(session, "bad_measure.musicxml");
+    import(session, "scale_g_major_edited.musicxml");
     assert_eq!(engine_dirs(&ts), 2, "at most one staged engine");
 }
 
@@ -281,18 +264,16 @@ fn failed_import_keeps_loaded() {
     let dir = TempDir::new("broken");
     let path = dir.path().join("broken.musicxml");
     fs::write(&path, "this is not xml").unwrap();
-    let mut pending = PendingImport::new(&path, false);
+    let mut pending = PendingImport::new(&path);
     pending.start();
-    pending.confirm_origin(DeclaredProvenance::HandAuthored, ReviewStatus::Unreviewed);
     assert!(matches!(
         block_on(session.import(&mut pending)),
         ImportReply::Failed(_)
     ));
     assert_eq!(engine_dirs(&ts), 1, "the new engine is shut down at once");
 
-    let mut part = PendingImport::new(support::score("ambiguous_parts.musicxml"), false);
+    let mut part = PendingImport::new(support::score("ambiguous_parts.musicxml"));
     part.start();
-    part.confirm_origin(DeclaredProvenance::HandAuthored, ReviewStatus::Unreviewed);
     assert!(matches!(
         block_on(session.import(&mut part)),
         ImportReply::NeedsPart(_)
@@ -334,7 +315,7 @@ fn ear_training_setting() {
             .unwrap()
             .ear_training_enabled
     );
-    import(session, "bad_measure.musicxml", ReviewStatus::Unreviewed);
+    import(session, "bad_measure.musicxml");
     session.set_ear_training(true).unwrap();
     session.commit_staged().unwrap();
     assert!(
@@ -351,9 +332,8 @@ fn ear_training_setting() {
 fn import_part() {
     let ts = TestSession::new();
     let session = &ts.session;
-    let mut pending = PendingImport::new(support::score("ambiguous_parts.musicxml"), false);
+    let mut pending = PendingImport::new(support::score("ambiguous_parts.musicxml"));
     pending.start();
-    pending.confirm_origin(DeclaredProvenance::HandAuthored, ReviewStatus::Unreviewed);
     let ImportReply::NeedsPart(parts) = block_on(session.import(&mut pending)) else {
         panic!("expected the part question");
     };
@@ -374,9 +354,8 @@ fn import_failure() {
     let dir = TempDir::new("broken");
     let path = dir.path().join("broken.musicxml");
     fs::write(&path, "this is not xml").unwrap();
-    let mut pending = PendingImport::new(&path, false);
+    let mut pending = PendingImport::new(&path);
     pending.start();
-    pending.confirm_origin(DeclaredProvenance::HandAuthored, ReviewStatus::Unreviewed);
     let ImportReply::Failed(sentence) = block_on(ts.session.import(&mut pending)) else {
         panic!("expected a failure");
     };
@@ -415,23 +394,19 @@ fn cached_reads() {
     let changes = Rc::new(Cell::new(0));
     let seen = changes.clone();
     let handler = session.connect_changed(move || seen.set(seen.get() + 1));
-    session
-        .set_review_status(&id, ReviewStatus::Corrected)
-        .unwrap();
+    session.set_review_status(&id, ReviewStatus::Human).unwrap();
     assert_eq!(changes.get(), 1);
     assert_eq!(
         session.summary(&id).unwrap().review_status,
-        ReviewStatus::Corrected
+        ReviewStatus::Human
     );
     assert_eq!(
         session.score(&id).unwrap().summary.review_status,
-        ReviewStatus::Corrected
+        ReviewStatus::Human
     );
 
     session.disconnect_changed(handler);
-    session
-        .set_review_status(&id, ReviewStatus::Checked)
-        .unwrap();
+    session.set_review_status(&id, ReviewStatus::Agent).unwrap();
     assert_eq!(changes.get(), 1);
 }
 
@@ -664,57 +639,8 @@ fn gate_holds_report() {
     assert_ne!(ErrorKind::RatingRequired, ErrorKind::NotFound);
 }
 
-/// The Score Origin dialog starts at its defaults and answers with the controls as set.
-fn origin_dialog() {
-    let dialog = OriginDialog::new(
-        Path::new("/scores/etude.musicxml"),
-        DeclaredProvenance::HandAuthored,
-        ReviewStatus::Unreviewed,
-        true,
-    );
-    let origin = dialog.provenance_buttons();
-    let status = dialog.status_buttons();
-    assert_eq!(origin.len(), 2);
-    assert_eq!(status.len(), 3);
-    assert!(origin[0].is_active() && !origin[1].is_active());
-    assert!(status[0].is_active());
-    assert_eq!(origin[1].label().unwrap(), "Publisher MusicXML");
-    assert_eq!(
-        dialog.answer("import"),
-        OriginAnswer::Import {
-            provenance: DeclaredProvenance::HandAuthored,
-            review_status: ReviewStatus::Unreviewed
-        }
-    );
-
-    origin[1].set_active(true);
-    status[2].set_active(true);
-    assert_eq!(
-        dialog.answer("import"),
-        OriginAnswer::Import {
-            provenance: DeclaredProvenance::PublisherMusicXml,
-            review_status: ReviewStatus::Corrected
-        }
-    );
-    assert_eq!(dialog.answer("sidecar"), OriginAnswer::AddSidecar);
-    assert_eq!(dialog.answer("cancel"), OriginAnswer::Cancel);
-    assert!(dialog.dialog.has_response("sidecar"));
-    assert_eq!(dialog.dialog.default_response().as_deref(), Some("import"));
-    assert_eq!(dialog.dialog.close_response(), "cancel");
-
-    let without = OriginDialog::new(
-        Path::new("/scores/etude.musicxml"),
-        DeclaredProvenance::PublisherMusicXml,
-        ReviewStatus::Checked,
-        false,
-    );
-    assert!(!without.dialog.has_response("sidecar"));
-    assert!(without.provenance_buttons()[1].is_active());
-    assert!(without.status_buttons()[1].is_active());
-}
-
-/// The Choose Part and Change Review Status dialogs answer only for their confirm response.
-fn part_and_review_dialogs() {
+/// The Choose Part dialog answers only for its confirm response.
+fn part_dialog() {
     use hindsight_app::session::PartChoice;
     let parts = [
         PartChoice {
@@ -733,12 +659,4 @@ fn part_and_review_dialogs() {
     buttons[1].set_active(true);
     assert_eq!(dialog.answer("import").as_deref(), Some("P2"));
     assert_eq!(dialog.answer("cancel"), None);
-
-    let review = ReviewDialog::new(ReviewStatus::Checked);
-    let buttons = review.buttons();
-    assert!(buttons[1].is_active());
-    assert_eq!(review.answer("apply"), Some(ReviewStatus::Checked));
-    buttons[2].set_active(true);
-    assert_eq!(review.answer("apply"), Some(ReviewStatus::Corrected));
-    assert_eq!(review.answer("cancel"), None);
 }

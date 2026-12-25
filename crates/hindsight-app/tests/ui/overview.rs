@@ -443,13 +443,13 @@ fn unreviewed() {
 
     etude
         .session()
-        .set_review_status(&etude.score, ReviewStatus::Checked)
+        .set_review_status(&etude.score, ReviewStatus::Agent)
         .unwrap();
     support::settle();
     assert!(!etude.overview().unreviewed_banner().is_revealed());
     assert!(has(
         &all_text(etude.overview().widget()),
-        &overview::review_status_text(ReviewStatus::Checked)
+        &overview::review_status_text(ReviewStatus::Agent)
     ));
 }
 

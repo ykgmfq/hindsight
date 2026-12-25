@@ -105,10 +105,9 @@ pub fn assert_serialises_valid<T: serde::Serialize>(def_name: &str, value: &T) {
     assert_valid(def_name, &serde_json::to_value(value).expect("serialise"));
 }
 
-/// Import a score fixture as hand-authored (no sidecar detection) and return its summary.
+/// Import a score fixture as hand-authored and return its summary.
 pub fn import_hand(engine: &Engine, name: &str) -> hindsight_core::ScoreSummary {
     let mut req = hindsight_core::ImportScore::new(score_fixture(name));
-    req.detect_sidecar = false;
     req.provenance = Some(hindsight_core::DeclaredProvenance::HandAuthored);
     engine
         .import_score(req)

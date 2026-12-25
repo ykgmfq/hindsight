@@ -8,7 +8,7 @@
 //! ## Workflow
 //!
 //! 1. [`Engine::new`] creates an engine, with its own worker thread and private work directory.
-//! 2. [`Engine::import_score`] reads a MusicXML or MXL score (and its OMR sidecar, if any).
+//! 2. [`Engine::import_score`] reads a MusicXML or MXL score.
 //! 3. [`Engine::create_take`] makes an empty take, and [`Engine::attach_source`] hands over a
 //!    finished [`AudioSource`]. Only then is the take `complete`. The engine knows no file format:
 //!    `hindsight-io` provides the file source, and [`hindsight_audio::MemorySource`] needs no
@@ -27,8 +27,6 @@
 //! let engine = Engine::new(EngineConfig::default())?;
 //! let score = engine.import_score(ImportScore {
 //!     path: PathBuf::from("/music/suite.musicxml"),
-//!     sidecar_path: None,
-//!     detect_sidecar: true,
 //!     provenance: Some(DeclaredProvenance::HandAuthored),
 //!     review_status: None,
 //!     part_id: None,
@@ -76,7 +74,7 @@ use std::sync::{Arc, Mutex};
 use store::{MemoryStore, Store, WorkDir};
 
 /// The version of this API and its JSON types.
-pub const API_VERSION: &str = "2.1.0";
+pub const API_VERSION: &str = "3.0.0";
 
 /// Configuration of an [`Engine`].
 #[derive(Debug, Clone)]

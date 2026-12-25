@@ -114,12 +114,6 @@ pub fn error_sentence(err: &Error, ctx: &ErrorContext) -> String {
                 &[("{file}", &f), ("{problem}", &problem(err, ctx))],
             )
         }),
-        ErrorKind::InvalidSidecar => file().map(|f| {
-            fill(
-                tr("The OMR sidecar “{file}” is not valid: {problem}. Nothing was added."),
-                &[("{file}", &f), ("{problem}", &problem(err, ctx))],
-            )
-        }),
         ErrorKind::ScoreInconsistent => ctx.inconsistent_measures.map(|n| {
             let count = u32::try_from(n).unwrap_or(u32::MAX);
             ntr(

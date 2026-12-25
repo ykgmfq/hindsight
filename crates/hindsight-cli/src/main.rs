@@ -43,16 +43,10 @@ enum Command {
 struct ScoreArgs {
     /// MusicXML (`.musicxml`, `.xml`) or compressed (`.mxl`) score.
     path: PathBuf,
-    /// OMR sidecar (default: `<name>.omr.json` next to the score when it exists).
-    #[arg(long)]
-    sidecar: Option<PathBuf>,
-    /// Ignore any `<name>.omr.json` next to the score.
-    #[arg(long, conflicts_with = "sidecar")]
-    no_sidecar: bool,
-    /// Provenance for a score without a sidecar.
+    /// Provenance for a score that names no OMR tool.
     #[arg(long, value_parser = parse_provenance, default_value = "hand_authored")]
     provenance: DeclaredProvenance,
-    /// Review status for a score without a sidecar.
+    /// Review status for a score that records none.
     #[arg(long, value_parser = parse_review_status)]
     review_status: Option<ReviewStatus>,
     /// Part id, when the cello part cannot be identified.
@@ -72,16 +66,10 @@ struct RunArgs {
     /// MusicXML (`.musicxml`, `.xml`) or compressed (`.mxl`) score.
     #[arg(long, value_name = "PATH")]
     score: PathBuf,
-    /// OMR sidecar (default: `<name>.omr.json` next to the score when it exists).
-    #[arg(long)]
-    sidecar: Option<PathBuf>,
-    /// Ignore any `<name>.omr.json` next to the score.
-    #[arg(long, conflicts_with = "sidecar")]
-    no_sidecar: bool,
-    /// Provenance for a score without a sidecar.
+    /// Provenance for a score that names no OMR tool.
     #[arg(long, value_parser = parse_provenance, default_value = "hand_authored")]
     provenance: DeclaredProvenance,
-    /// Review status for a score without a sidecar.
+    /// Review status for a score that records none.
     #[arg(long, value_parser = parse_review_status)]
     review_status: Option<ReviewStatus>,
     /// Part id, when the cello part cannot be identified.
@@ -155,15 +143,11 @@ fn fail(error: &Error, pretty: bool) -> ExitCode {
 /// The import request shared by `score` and `run`.
 fn import_request(
     path: &Path,
-    sidecar: Option<&Path>,
-    no_sidecar: bool,
     provenance: DeclaredProvenance,
     review_status: Option<ReviewStatus>,
     part: Option<String>,
 ) -> ImportScore {
     let mut req = ImportScore::new(absolute(path));
-    req.sidecar_path = sidecar.map(absolute);
-    req.detect_sidecar = !no_sidecar;
     req.provenance = Some(provenance);
     req.review_status = review_status;
     req.part_id = part;
@@ -176,14 +160,7 @@ fn score(args: ScoreArgs) -> ExitCode {
         Ok(e) => e,
         Err(e) => return fail(&e, args.pretty),
     };
-    let req = import_request(
-        &args.path,
-        args.sidecar.as_deref(),
-        args.no_sidecar,
-        args.provenance,
-        args.review_status,
-        args.part,
-    );
+    let req = import_request(&args.path, args.provenance, args.review_status, args.part);
     let imported = engine.import_score(req).and_then(|s| {
         let score = engine.score(&s.id, Include::ALL)?;
         let notation = args.notation.then(|| engine.notation(&s.id)).transpose()?;
@@ -358,8 +335,6 @@ fn run(args: RunArgs) -> ExitCode {
     };
     let req = import_request(
         &args.score,
-        args.sidecar.as_deref(),
-        args.no_sidecar,
         args.provenance,
         args.review_status,
         args.part.clone(),

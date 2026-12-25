@@ -1,15 +1,13 @@
-//! The state of the Score Origin and Choose Part dialogs for one chosen score file.
+//! The state of the import of one chosen score file.
 
 use std::path::PathBuf;
 
-use hindsight_core::{DeclaredProvenance, ErrorKind, ImportScore, ReviewStatus};
+use hindsight_core::{ErrorKind, ImportScore};
 
-/// Where a chosen score file is on its way through the import dialogs.
+/// Where a chosen score file is on its way through the import.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImportState {
     Chosen,
-    /// The Score Origin dialog is open.
-    Origin,
     Importing,
     /// The Choose Part dialog is open.
     NeedsPart,
@@ -38,27 +36,21 @@ impl ImportOutcome {
     }
 }
 
-/// One chosen score file and the answers collected for it.
+/// One chosen score file and the part chosen for it.
 ///
 /// Transition methods return whether they applied; a call in the wrong state changes nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PendingImport {
     pub path: PathBuf,
-    pub has_sidecar: bool,
-    pub provenance: DeclaredProvenance,
-    pub review_status: ReviewStatus,
     pub part_id: Option<String>,
     state: ImportState,
 }
 
 impl PendingImport {
-    /// A freshly chosen file, defaulting to a hand-authored, unreviewed score.
-    pub fn new(path: impl Into<PathBuf>, has_sidecar: bool) -> PendingImport {
+    /// A freshly chosen file.
+    pub fn new(path: impl Into<PathBuf>) -> PendingImport {
         PendingImport {
             path: path.into(),
-            has_sidecar,
-            provenance: DeclaredProvenance::HandAuthored,
-            review_status: ReviewStatus::Unreviewed,
             part_id: None,
             state: ImportState::Chosen,
         }
@@ -69,36 +61,12 @@ impl PendingImport {
         self.state
     }
 
-    /// An OMR sidecar already declares the origin, so the dialog is for files without one.
-    pub fn needs_origin(&self) -> bool {
-        !self.has_sidecar
-    }
-
-    /// `Chosen` moves to the origin dialog, or straight to importing when a sidecar exists.
+    /// `Chosen` moves to importing.
     pub fn start(&mut self) -> ImportState {
         if self.state == ImportState::Chosen {
-            self.state = if self.needs_origin() {
-                ImportState::Origin
-            } else {
-                ImportState::Importing
-            };
+            self.state = ImportState::Importing;
         }
         self.state
-    }
-
-    /// Records the declared origin and moves from the origin dialog to importing.
-    pub fn confirm_origin(
-        &mut self,
-        provenance: DeclaredProvenance,
-        review_status: ReviewStatus,
-    ) -> bool {
-        if self.state != ImportState::Origin {
-            return false;
-        }
-        self.provenance = provenance;
-        self.review_status = review_status;
-        self.state = ImportState::Importing;
-        true
     }
 
     /// Leaves `Importing` for the state `outcome` stands for.
@@ -128,7 +96,7 @@ impl PendingImport {
     /// Only an open dialog can be cancelled: a running import is committed.
     pub fn cancel(&mut self) -> bool {
         match self.state {
-            ImportState::Chosen | ImportState::Origin | ImportState::NeedsPart => {
+            ImportState::Chosen | ImportState::NeedsPart => {
                 self.state = ImportState::Cancelled;
                 true
             }
@@ -136,13 +104,9 @@ impl PendingImport {
         }
     }
 
-    /// The origin is declared only without a sidecar, which the engine would otherwise reject.
+    /// The engine reads everything else from the file.
     pub fn request(&self) -> ImportScore {
         let mut req = ImportScore::new(self.path.clone());
-        if !self.has_sidecar {
-            req.provenance = Some(self.provenance);
-            req.review_status = Some(self.review_status);
-        }
         req.part_id = self.part_id.clone();
         req
     }

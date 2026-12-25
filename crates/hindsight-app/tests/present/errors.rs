@@ -54,19 +54,6 @@ fn invalid_score_keeps_a_message_that_does_not_start_with_the_file() {
 }
 
 #[test]
-fn invalid_sidecar_names_the_sidecar_from_the_detail() {
-    let e = Error::with_detail(
-        ErrorKind::InvalidSidecar,
-        "/home/u/scores/suite.omr.json: missing field `title`",
-        json!({ "path": "/home/u/scores/suite.omr.json" }),
-    );
-    assert_eq!(
-        error_sentence(&e, &with_file("suite.musicxml")),
-        "The OMR sidecar \u{201c}suite.omr.json\u{201d} is not valid: missing field `title`. Nothing was added."
-    );
-}
-
-#[test]
 fn score_inconsistent_counts_the_measures() {
     let e = Error::with_detail(
         ErrorKind::ScoreInconsistent,

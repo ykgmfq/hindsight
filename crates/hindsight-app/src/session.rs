@@ -601,23 +601,13 @@ impl Session {
         self.score_cache.borrow_mut().clear();
     }
 
-    /// Opens a score file. The caller has moved `pending` to `Importing` (`start`,
-    /// `confirm_origin` or `choose_part`); it is finished here with the outcome.
-    pub async fn import(&self, pending: &mut PendingImport) -> ImportReply {
-        self.import_with(pending, None).await
-    }
-
-    /// Like [`import`](Session::import), with an OMR sidecar the player chose explicitly.
+    /// Imports the chosen file; `pending` must be in the `Importing` state (the caller drives
+    /// `start` or `choose_part`) and is finished here with the outcome.
     ///
     /// The file goes into a new engine. It becomes the loaded score at once when none is loaded;
     /// otherwise it is staged for the caller to commit or discard.
-    pub async fn import_with(
-        &self,
-        pending: &mut PendingImport,
-        sidecar: Option<PathBuf>,
-    ) -> ImportReply {
-        let mut request = pending.request();
-        request.sidecar_path = sidecar;
+    pub async fn import(&self, pending: &mut PendingImport) -> ImportReply {
+        let request = pending.request();
         let file = file_name(&request.path);
         self.discard_staged();
         let mut config = self.config.clone();

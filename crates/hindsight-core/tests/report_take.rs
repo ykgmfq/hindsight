@@ -202,15 +202,13 @@ fn scenario_4_3_an_unreviewed_score_gives_a_notice_and_old_reports_keep_it() {
     assert!(notice.contains("unreviewed"), "{notice}");
     assert_common(&before.common, ReviewStatus::Unreviewed, ReportKind::Take);
 
-    // The score is checked: a new report has no notice and says so.
-    engine
-        .set_review_status(&id, ReviewStatus::Checked)
-        .unwrap();
+    // The score is reviewed: a new report has no notice and says so.
+    engine.set_review_status(&id, ReviewStatus::Agent).unwrap();
     let after = report_of(&engine, &take);
     assert_ne!(after.common.id, before.common.id, "a new report");
-    assert_eq!(after.common.score_review_status, ReviewStatus::Checked);
+    assert_eq!(after.common.score_review_status, ReviewStatus::Agent);
     assert!(after.common.unreviewed_notice.is_none());
-    assert_common(&after.common, ReviewStatus::Checked, ReportKind::Take);
+    assert_common(&after.common, ReviewStatus::Agent, ReportKind::Take);
     // The figures are the same: only the status changed.
     assert_eq!(after.analysis_id, before.analysis_id);
     assert_eq!(after.notes, before.notes);
@@ -228,15 +226,10 @@ fn scenario_4_3_an_unreviewed_score_gives_a_notice_and_old_reports_keep_it() {
         Some(notice.as_str())
     );
 
-    // `corrected` also drops the notice.
-    engine
-        .set_review_status(&id, ReviewStatus::Corrected)
-        .unwrap();
+    // `human` also drops the notice.
+    engine.set_review_status(&id, ReviewStatus::Human).unwrap();
     let corrected = report_of(&engine, &take);
-    assert_eq!(
-        corrected.common.score_review_status,
-        ReviewStatus::Corrected
-    );
+    assert_eq!(corrected.common.score_review_status, ReviewStatus::Human);
     assert!(corrected.common.unreviewed_notice.is_none());
     assert_json_report_shape(&serde_json::to_value(&corrected).unwrap());
 }
@@ -255,9 +248,7 @@ fn reports_are_immutable_records_until_the_analysis_or_the_review_status_changes
     assert_eq!(r1.analysis_id, first.id);
 
     // The review status changes: a new record. The old one stays as it was.
-    engine
-        .set_review_status(&id, ReviewStatus::Checked)
-        .unwrap();
+    engine.set_review_status(&id, ReviewStatus::Agent).unwrap();
     let r2 = report_of(&engine, &take);
     assert_ne!(r2.common.id, r1.common.id);
     assert_eq!(r2.analysis_id, first.id);
@@ -279,7 +270,7 @@ fn reports_are_immutable_records_until_the_analysis_or_the_review_status_changes
     assert_ne!(r3.common.id, r2.common.id);
     assert_ne!(r3.common.id, r1.common.id);
     assert_eq!(r3.analysis_id, second.id);
-    assert_eq!(r3.common.score_review_status, ReviewStatus::Checked);
+    assert_eq!(r3.common.score_review_status, ReviewStatus::Agent);
     assert_eq!(
         r3.common.groups, r2.common.groups,
         "the same result gives the same figures"
@@ -296,7 +287,7 @@ fn reports_are_immutable_records_until_the_analysis_or_the_review_status_changes
             .report(&r2.common.id)
             .map(|r| r.common().score_review_status)
             .unwrap(),
-        ReviewStatus::Checked
+        ReviewStatus::Agent
     );
 
     // An unknown report id is `not_found`.

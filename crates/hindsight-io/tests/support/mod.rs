@@ -37,10 +37,9 @@ pub fn test_engine() -> Engine {
     Engine::new(EngineConfig::default()).expect("engine")
 }
 
-/// Import a score fixture as hand-authored (no sidecar detection).
+/// Import a score fixture as hand-authored.
 pub fn import_hand(engine: &Engine, name: &str) -> ScoreSummary {
     let mut req = ImportScore::new(score_fixture(name));
-    req.detect_sidecar = false;
     req.provenance = Some(DeclaredProvenance::HandAuthored);
     engine
         .import_score(req)
