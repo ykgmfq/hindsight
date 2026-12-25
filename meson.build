@@ -8,16 +8,16 @@ licensedir = get_option('datadir') / 'licenses' / app_id
 cargo = find_program('cargo')
 sh = find_program('sh')
 
-# cargo-build stays stable: --artifact-dir is nightly-only, so the executable is copied out of the target dir.
-app = custom_target(
-  'hindsight-app',
-  output: 'hindsight-app',
+# cargo-build stays stable: --artifact-dir is nightly-only, so the executables are copied out of the target dir.
+executables = custom_target(
+  'executables',
+  output: ['hindsight-app', 'hindsight'],
   console: true,
   build_always_stale: true,
   command: [
     sh, '-c',
-    '"$1" build --release --locked -p hindsight-app --manifest-path "$2/Cargo.toml" --target-dir "$3" && cp "$3/release/hindsight-app" "$4"',
-    'cargo-build', cargo, meson.project_source_root(), meson.project_build_root() / 'cargo-target', '@OUTPUT@',
+    '"$1" build --release --locked -p hindsight-app -p hindsight-cli --manifest-path "$2/Cargo.toml" --target-dir "$3" && cp "$3/release/hindsight-app" "$4" && cp "$3/release/hindsight" "$5"',
+    'cargo-build', cargo, meson.project_source_root(), meson.project_build_root() / 'cargo-target', '@OUTPUT0@', '@OUTPUT1@',
   ],
   build_by_default: true,
   install: true,

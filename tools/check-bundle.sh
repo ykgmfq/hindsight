@@ -1,8 +1,9 @@
 #!/bin/sh
 # Usage: check-bundle.sh <app id>
-# Checks the installed app (user installation, honouring FLATPAK_USER_DIR) in three steps that stop at the first failure:
+# Checks the installed app (user installation, honouring FLATPAK_USER_DIR) in four steps that stop at the first failure:
 #   permissions  the permission set equals packaging/flatpak/permissions.expected
 #   sandbox      only the loopback interface exists, and the host home is not visible
+#   cli          the command-line tool verifies a score from a folder granted for that run
 #   start        under a private session bus and headless mutter the app owns its bus name and quits on app.quit
 # Everything runs in a private runtime directory, session bus and compositor, so the check never touches the
 # desktop session it runs in (a bus started with the real XDG_RUNTIME_DIR would remount the real document portal).
@@ -70,6 +71,15 @@ touch "$marker"
 visible=$(flatpak run --user --env=MARKER="$marker" --command=sh "$id" -c 'test -e "$MARKER" && echo yes || echo no')
 rm -f "$marker"
 [ "$visible" = no ] || fail sandbox "a file in the host home is visible inside the sandbox"
+
+echo "== cli"
+scores=$root/crates/hindsight-core/tests/fixtures/scores
+out=$(flatpak run --user --filesystem="$scores":ro --command=hindsight "$id" verify "$scores/omr_piece.mxl") ||
+    fail cli "hindsight verify failed: $out"
+case $out in
+    *'"omr_tool":"Audiveris"'*) ;;
+    *) fail cli "hindsight verify did not report the OMR tool: $out" ;;
+esac
 
 echo "== start"
 WAYLAND_DISPLAY=$display flatpak run --user "$id" >"$dir/app.log" 2>&1 &

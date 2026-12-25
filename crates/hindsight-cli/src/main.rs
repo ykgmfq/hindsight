@@ -4,9 +4,9 @@
 
 use clap::{Args, CommandFactory, Parser, Subcommand};
 use hindsight_core::{
-    API_VERSION, AggregateReport, Analysis, AnalysisState, DeclaredProvenance, Engine,
-    EngineConfig, Error, ErrorKind, ImportScore, Include, Progress, Rating, ReviewStatus,
-    ScoreSummary, ScoreWithNotation, SystemInfo, Take, TakeReport,
+    API_VERSION, AggregateReport, Analysis, AnalysisState, ConsistencyIssue, DeclaredProvenance,
+    Engine, EngineConfig, Error, ErrorKind, ImportScore, Include, IssueKind, Progress, Rating,
+    Rational, ReviewStatus, ScoreSummary, ScoreWithNotation, SystemInfo, Take, TakeReport,
 };
 use hindsight_io::{DecoderVersions, FileSource};
 use serde::Serialize;
@@ -32,10 +32,25 @@ struct Cli {
 enum Command {
     /// Import a score, analyse one or more takes against it and print the reports.
     Run(RunArgs),
+    /// Check a score file without analysing anything; exit 1 if it is unreadable or inconsistent.
+    Verify(VerifyArgs),
     /// Import a score and print its structure, status and consistency.
     Score(ScoreArgs),
     /// Print the engine, analysis, reference and decoder versions.
     Info(InfoArgs),
+}
+
+/// Arguments of `verify`.
+#[derive(Args)]
+struct VerifyArgs {
+    /// MusicXML (`.musicxml`, `.xml`) or compressed (`.mxl`) score.
+    path: PathBuf,
+    /// Part id, when the cello part cannot be identified.
+    #[arg(long)]
+    part: Option<String>,
+    /// Indent the JSON.
+    #[arg(long)]
+    pretty: bool,
 }
 
 /// Arguments of `score`.
@@ -152,6 +167,56 @@ fn import_request(
     req.review_status = review_status;
     req.part_id = part;
     req
+}
+
+/// The `verify` subcommand: print the summary and fail on measures that do not add up.
+fn verify(args: VerifyArgs) -> ExitCode {
+    let engine = match Engine::new(EngineConfig::default()) {
+        Ok(e) => e,
+        Err(e) => return fail(&e, args.pretty),
+    };
+    let req = import_request(
+        &args.path,
+        DeclaredProvenance::HandAuthored,
+        None,
+        args.part,
+    );
+    match engine.import_score(req) {
+        Ok(summary) => {
+            print(&summary, args.pretty);
+            for warning in &summary.warnings {
+                eprintln!("warning: {}", warning.message);
+            }
+            for issue in &summary.consistency.issues {
+                eprintln!("{}", describe(issue));
+            }
+            if summary.consistency.consistent {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::from(1)
+            }
+        }
+        Err(e) => {
+            eprintln!("{}", e.message);
+            fail(&e, args.pretty)
+        }
+    }
+}
+
+/// One measure that does not add up, in words. Lengths are in quarter notes.
+fn describe(issue: &ConsistencyIssue) -> String {
+    let problem = match issue.kind {
+        IssueKind::Overfull => "too long",
+        IssueKind::Underfull => "too short",
+    };
+    let quarters = |r: Rational| r.0.to_string();
+    format!(
+        "measure {} (voice {}) is {problem}: {} quarter notes, the time signature asks for {}",
+        issue.measure_number,
+        issue.voice,
+        quarters(issue.actual_length),
+        quarters(issue.expected_length),
+    )
 }
 
 /// The `score` subcommand: import only and print the score, with its notation on request.
@@ -404,6 +469,7 @@ fn info(args: InfoArgs) -> ExitCode {
 fn main() -> ExitCode {
     match Cli::parse().command {
         Command::Run(a) => run(a),
+        Command::Verify(a) => verify(a),
         Command::Score(a) => score(a),
         Command::Info(a) => info(a),
     }

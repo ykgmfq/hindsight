@@ -119,6 +119,26 @@ fn score_with_notation_still_prints_notation_for_an_inconsistent_score() {
 }
 
 #[test]
+fn verify_exits_by_whether_the_score_holds_up() {
+    for (name, code) in [("omr_piece.mxl", 0), ("bad_measure.musicxml", 1)] {
+        let out = bin()
+            .arg("verify")
+            .arg(score_fixture(name))
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(code), "{name}");
+        let v = stdout_json(&out);
+        assert_eq!(v["consistency"]["consistent"], code == 0, "{name}");
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(
+            said.contains("measure 5 (voice 1) is too long: 5 quarter notes"),
+            code == 1,
+            "{name}: {said}"
+        );
+    }
+}
+
+#[test]
 fn score_reads_the_omr_fields_of_the_score() {
     let out = bin()
         .arg("score")

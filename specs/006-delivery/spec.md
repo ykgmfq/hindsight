@@ -13,7 +13,7 @@ Design rationale is in the ADRs listed under [Related decisions](#related-decisi
 Every release of Hindsight comes with a Flatpak bundle for each supported machine type.
 A cellist downloads one file, installs it and starts Hindsight like any other desktop application, without a toolchain and without installing media libraries.
 
-The bundle carries the desktop app of [002-desktop-app](../002-desktop-app/spec.md) and nothing else: no command-line tool is shipped.
+The bundle carries the desktop app of [002-desktop-app](../002-desktop-app/spec.md) and the `hindsight` command-line tool of the [engine API](../001-headless-backend/contracts/engine-api.md), which verifies MusicXML scores.
 It adds no product behaviour. The app inside the bundle does what the app built from source does, and it keeps everything on the player's machine.
 
 The release page is the delivery channel. Publishing to an app store (Flathub) is not part of this contract.
@@ -94,9 +94,9 @@ In the application menu, in software centres and in the window switcher, Hindsig
 
 **The bundle**
 
-- **FR-001**: Every release MUST include one installable Flatpak bundle of the desktop app per supported machine type (x86_64 and aarch64), each with a published checksum, and the version in each file name. No release file carries the command-line tool.
+- **FR-001**: Every release MUST include one installable Flatpak bundle of the desktop app per supported machine type (x86_64 and aarch64), each with a published checksum, and the version in each file name.
 - **FR-002**: A bundle MUST install on a machine that has Flatpak and nothing else from the project, with no manual installation of media libraries or toolchains.
-- **FR-003**: A bundle MUST contain the desktop app of [002-desktop-app](../002-desktop-app/spec.md) and everything it needs at run time, including the media decoding and the Opus encoding it needs, so that behaviour does not depend on libraries on the host.
+- **FR-003**: A bundle MUST contain the desktop app of [002-desktop-app](../002-desktop-app/spec.md), the `hindsight` command-line tool, and everything they need at run time, including the media decoding and the Opus encoding it needs, so that behaviour does not depend on libraries on the host.
 - **FR-004**: The components shipped in a bundle MUST be ones that may be redistributed, and each shipped third-party component and its licence MUST be listed for the player.
 - **FR-005**: Installing a bundle of a newer release over an older one MUST replace it, and uninstalling MUST remove the app without touching the player's own score and recording files.
 
@@ -123,7 +123,7 @@ In the application menu, in software centres and in the window switcher, Hindsig
 - **FR-014**: The same build and smoke test MUST also run on a proposed change that bumps the workspace version, and merging that change MUST require it to pass, so that a broken bundle is found before the release commit is merged. Other proposed changes do not build the bundle.
 - **FR-015**: The release page MUST state which machine types are covered and how to install the bundle, in plain words.
 - **FR-016**: The bundle MUST build and install through a declared build system, not through a list of shell commands in the manifest.
-  The build files state what is installed (the executable, the desktop entry, the icons, the metainfo and the licence texts) and what the build checks.
+  The build files state what is installed (the executables, the desktop entry, the icons, the metainfo and the licence texts) and what the build checks.
   The metadata validation, the decode check and the encode check MUST run as tests of that build, so that the build files are the one place that says what the build checks. The script that builds the bundle only builds and packs.
   Third-party crates are built as published, with no patch or overlay of ours inside them.
 
@@ -146,16 +146,19 @@ For each release `v<version>`, and for each of `x86_64` and `aarch64`:
 | `hindsight-<version>-<arch>.flatpak.sha256` | One line in `sha256sum` format, checked with `sha256sum -c`. |
 
 The release page text states the covered machine types, the install command (`flatpak install --user hindsight-<version>-<arch>.flatpak`), that the first install fetches the GNOME runtime from Flathub, and the release notes.
-No other file is attached: no command-line tool, no signature, and no source archive beyond what the hosting adds on its own.
+No other file is attached: no separate command-line tool, no signature, and no source archive beyond what the hosting adds on its own.
 
 ### What the installed app provides
 
 - Application id `io.github.ykgmfq.Hindsight`, launched by `flatpak run io.github.ykgmfq.Hindsight` or from the application menu.
+- The command-line tool `hindsight`, run with `flatpak run --command=hindsight io.github.ykgmfq.Hindsight`.
+  `hindsight verify` checks a MusicXML or MXL score without analysing anything, and says what is faulty.
+  The sandbox hides the player's files from it too, so the caller grants a folder for that run, for example `--filesystem="$PWD":ro`.
 - A desktop entry named "Hindsight" in the Music category, and a full-colour and a symbolic icon under the application id.
 - Metainfo that passes `appstreamcli validate --no-net` with no error and no warning, and `desktop-file-validate` for the desktop entry.
 - The licence texts and the third-party list under `/app/share/licenses/io.github.ykgmfq.Hindsight/`.
 - The permissions below, and no others.
-- No FFmpeg, no command-line tool and no translations (English only; no language is shipped yet).
+- No FFmpeg and no translations (English only; no language is shipped yet).
 
 ### The permission set
 
@@ -175,7 +178,7 @@ A change to this file is a change to what the app may reach and is reviewed as s
 
 ### What the checks cover
 
-Each step of a run reports pass or fail by name, so a failed run says where it stopped: `version`, `build`, `metadata`, `decode`, `encode`, `install`, `permissions`, `sandbox`, `start`.
+Each step of a run reports pass or fail by name, so a failed run says where it stopped: `version`, `build`, `metadata`, `decode`, `encode`, `install`, `permissions`, `sandbox`, `cli`, `start`.
 
 | Step | Proves |
 |---|---|
@@ -187,6 +190,7 @@ Each step of a run reports pass or fail by name, so a failed run says where it s
 | `install` | The bundle installs into an empty Flatpak installation from the file alone. |
 | `permissions` | The installed app's permissions equal the permission set above. |
 | `sandbox` | Only the loopback interface exists inside the sandbox, and a marker file in the host's home is not visible. |
+| `cli` | The installed `hindsight` verifies an OMR fixture from a folder granted for that run and reports its OMR tool. |
 | `start` | Under a private session bus and a headless compositor, the app owns its bus name within 20 seconds and exits with status 0 when asked to quit. |
 
 Seeded failures are caught before a bundle exists (`metadata`, `decode` and `encode` run in the build, after the compile) or at the named step: an executable that is not installed fails the build; `--share=network`, `--filesystem=home` or any filesystem entry other than the audio socket added to the manifest fails `permissions`.
@@ -226,7 +230,6 @@ The walkthrough in `crates/hindsight-app/tests/manual/flatpak-bundle.md` (instal
 - Flathub, a project-hosted Flatpak repository, and any auto-update mechanism.
 - Signing of bundles, and bit-identical reproducible bundles.
 - Other machine types, other runtimes, macOS and Windows.
-- Shipping the command-line tool.
 - Translations, until the first language exists.
 - Hermetic offline builds (vendored crates), until Flathub is wanted.
 
