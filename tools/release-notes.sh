@@ -37,6 +37,16 @@ The first install fetches the GNOME runtime from Flathub, so it needs a network 
 
 Hindsight needs a Wayland session, the default on current GNOME desktops. It has no X11 access.
 
+## Check a score
+
+The bundle includes the \`hindsight\` command-line tool. In the folder of the score, run:
+
+\`\`\`sh
+flatpak run --filesystem="\$PWD":ro --command=hindsight io.github.ykgmfq.Hindsight verify score.mxl --pretty
+\`\`\`
+
+It analyses nothing. If the file cannot be read or its measures do not add up, it says what is wrong and exits with an error.
+
 ## Check the download
 
 Download the matching \`.sha256\` file into the same folder and run:

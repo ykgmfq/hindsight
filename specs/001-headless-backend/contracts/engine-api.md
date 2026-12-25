@@ -203,11 +203,15 @@ hindsight run   --score PATH [--provenance hand_authored|publisher_musicxml]
                 --take PATH [--take PATH …] [--label TEXT …]
                 [--ear-training --rating poor|average|above_average …]   # one --rating per --take, in order
                 [--no-aggregate] [--pretty]
+hindsight verify PATH [--part ID] [--pretty]                  # checks a score file, no analysis; prints ScoreSummary
 hindsight score PATH [--part ID] [--notation] [--pretty]
                                                                # import only; prints Score (structure, status, consistency)
 hindsight info  [--pretty]                                     # prints CliSystemInfo: SystemInfo plus the decoder versions from hindsight-io
 ```
 
+- `verify` prints `$defs/ScoreSummary`, or the error.
+  It exits `0` only for a readable score whose measures add up, and `1` otherwise.
+  **stderr** says what is faulty in words: the error, or one line per measure that does not add up.
 - `score` prints `$defs/Score`.
   With `--notation` it prints `$defs/ScoreWithNotation` instead: the same score under `score`, and the written notation under `notation`.
 - `run` prints `$defs/RunOutput`.
